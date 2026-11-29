@@ -1,0 +1,85 @@
+from unittest.mock import patch
+
+from django.test import Client, SimpleTestCase, override_settings
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class HomeworkTests(SimpleTestCase):
+    def setUp(self):
+        self.client.cookies["go_session"] = "session"
+
+    @patch("backend_client.get_json")
+    def test_issue_forwards_deadline_in_moscow_time(self, api):
+        api.return_value = {"id": 8}
+        response = self.client.post("/teacher/assignments/issue/", {
+            "worksheet_id": 3, "recipient": "student:7", "feedback_mode": "immediate",
+            "distribution": "34a09dc1-32de-499a-aef4-33a373890123", "due_at": "2026-12-20T18:00",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(api.call_args.args[3]["due_at"], "2026-12-20T18:00:00+03:00")
+
+    @patch("backend_client.get_json")
+    def test_deadline_and_withdrawal_use_go_assignment_actions(self, api):
+        for data, action, payload in (
+            ({"action": "deadline", "due_at": ""}, "deadline", {"due_at": None}),
+            ({"action": "deadline", "due_at": "2026-12-20T18:00"}, "deadline", {"due_at": "2026-12-20T18:00:00+03:00"}),
+            ({"action": "withdraw"}, "status", {"status": "cancelled"}),
+        ):
+            with self.subTest(data=data):
+                response = self.client.post("/teacher/assignments/8/manage/", data)
+                self.assertRedirects(response, "/teacher/assignments/?assignment=8", fetch_redirect_response=False)
+                api.assert_called_with(f"/api/v1/assignments/8/{action}", "session", "PUT", payload)
+        api.reset_mock()
+        response = self.client.post("/teacher/assignments/8/manage/", {"action": "deadline", "due_at": "invalid"})
+        self.assertEqual(response.status_code, 400)
+        api.assert_not_called()
+
+    @patch("backend_client.get_json")
+    def test_teacher_shares_invitation_and_student_accepts_code(self, api):
+        code = "a" * 64
+        api.return_value = {"token": code}
+        response = self.client.post("/teacher/students/invite/")
+        self.assertContains(response, code)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(api.call_args.args[:3], ("/api/v1/teacher/invitations", "session", "POST"))
+        response = self.client.post("/student/invitations/accept/", {"token": f" {code} "})
+        self.assertRedirects(response, "/student/assignments/", fetch_redirect_response=False)
+        api.assert_called_with("/api/v1/invitations/accept", "session", "POST", {"token": code})
+
+    def test_photo_upload_requires_csrf(self):
+        response = Client(enforce_csrf_checks=True).post(
+            "/solve/attempt/13/answer/7/photo/?expected_revision=2", b"image", content_type="image/png",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    @patch("backend_client.post_private_photo", create=True)
+    def test_photo_upload_forwards_raw_image_and_revision(self, api):
+        api.return_value = {"filename": "a" * 64 + ".png", "answer_revision": 3}
+        response = self.client.post(
+            "/solve/attempt/13/answer/7/photo/?expected_revision=2", b"image", content_type="image/png",
+        )
+        self.assertEqual(response.json()["answer_revision"], 3)
+        api.assert_called_once_with("/api/v1/attempts/13/answers/7/photos?expected_revision=2", "session", b"image")
+
+    @patch("backend_client.get_json")
+    def test_refresh_keeps_private_photos_attached_to_each_task(self, api):
+        name = "a" * 64 + ".png"
+        api.side_effect = [
+            {"id": 13, "title": "Пробная", "can_answer": True, "tasks": [{"id": 7}]},
+            [{"worksheet_item_id": 7, "answer_data": {"photos": [name, "invalid.png"]}}],
+        ]
+        response = self.client.get("/solve/?attempt=13")
+        self.assertEqual(response.context["variant"]["tasks"][0]["photo_urls"], [f"/attempts/13/answers/7/photos/{name}/"])
+
+    @patch("backend_client.get_json")
+    def test_teacher_sees_saved_progress_for_the_selected_attempt(self, api):
+        api.side_effect = [
+            {"id": 2, "role": "teacher"},
+            [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active"}],
+            {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+            [{"id": 13, "status": "draft", "attempt_no": 1}],
+            [{"live_state": -1}, {"live_state": None}, {"live_state": 1}],
+        ]
+        response = self.client.get("/teacher/assignments/?assignment=8")
+        self.assertContains(response, "Сохранено ответов: 2 из 3")
+        api.assert_called_with("/api/v1/attempts/13/answers", "session")

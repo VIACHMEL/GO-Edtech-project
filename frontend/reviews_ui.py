@@ -1,17 +1,12 @@
 """Views for teacher grading and the student's published result."""
 
-import re
-
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 import backend_client as backend
-from learning_ui import assignment_list, request_error
-
-
-PHOTO_NAME = re.compile(r"[a-f0-9]{64}\.(?:jpg|png)")
+from learning_ui import PHOTO_NAME, answer_photo_urls, assignment_list, request_error
 
 
 def attempt_context(request, attempt_id, role):
@@ -27,13 +22,9 @@ def attempt_context(request, attempt_id, role):
     answers = backend.get_json(path + "/answers", token)
     is_teacher = role == "teacher"
     for answer in answers:
-        data = (answer.get("data" if is_teacher else "answer_data") or {})
-        photos = data.get("photos")
-        if isinstance(photos, list):
-            answer["photo_urls"] = [
-                reverse("attempt-photo", args=[attempt_id, answer["worksheet_item_id"], name])
-                for name in photos if isinstance(name, str) and PHOTO_NAME.fullmatch(name)
-            ]
+        data = answer.get("data" if is_teacher else "answer_data")
+        if data:
+            answer["photo_urls"] = answer_photo_urls(attempt_id, answer["worksheet_item_id"], data)
     return {"profile": profile, "attempt": attempt, "assignment": assignment, "answers": answers}
 
 

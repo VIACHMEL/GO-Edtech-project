@@ -1,6 +1,8 @@
 const variant = JSON.parse(document.getElementById("variant-data").textContent);
 let canAnswer = variant.can_answer;
 const answerInput = document.getElementById("solve-answer");
+const photoInput = document.getElementById("solve-photo");
+const photos = document.getElementById("solve-photos");
 const solveStatus = document.getElementById("solve-status");
 const previousButton = document.getElementById("solve-previous");
 const nextButton = document.getElementById("solve-next");
@@ -98,11 +100,30 @@ window.addEventListener("beforeunload", event => {
     }
 });
 
+function hasAnswer(task) {
+    return Boolean((answers[task.id] || "").trim() || task.photo_urls?.length);
+}
+
+function showPhotos(task) {
+    photos.replaceChildren();
+    for (const [index, url] of (task.photo_urls || []).entries()) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "Фото решения " + (index + 1);
+        item.append(link);
+        photos.append(item);
+    }
+    photos.hidden = !photos.childElementCount;
+}
+
 function updateNavigator() {
     for (const button of document.querySelectorAll("[data-task-index]")) {
         const index = Number(button.dataset.taskIndex);
         const task = variant.tasks[index];
-        const answered = Boolean((answers[task.id] || "").trim());
+        const answered = hasAnswer(task);
         button.disabled = false;
         button.classList.toggle("answered", answered);
         button.classList.toggle("current", index === currentIndex);
@@ -162,6 +183,7 @@ function showTask(index) {
         materials.append(item);
     }
     materials.hidden = !materials.childElementCount;
+    showPhotos(task);
     answerInput.value = answers[task.id] || "";
     answerInput.disabled = !canAnswer || busy;
     previousButton.disabled = index === 0;
@@ -189,7 +211,7 @@ previousButton.addEventListener("click", function () {
 nextButton.addEventListener("click", function () {
     if (currentIndex < variant.tasks.length - 1) showTask(currentIndex + 1);
 });
-async function attemptRequest(path, body) {
+async function attemptRequest(path, body, query = "") {
     const cookie = document.cookie.split(";").map(value => value.trim())
         .find(value => value.startsWith("csrftoken="));
     const token = cookie ? cookie.slice("csrftoken=".length)
@@ -197,11 +219,16 @@ async function attemptRequest(path, body) {
     const headers = { "X-CSRFToken": token };
     const options = { method: "POST", headers };
     if (body !== undefined) {
-        headers["Content-Type"] = "application/json";
-        options.body = JSON.stringify(body);
+        const isFile = body instanceof Blob;
+        headers["Content-Type"] = isFile ? "application/octet-stream" : "application/json";
+        options.body = isFile ? body : JSON.stringify(body);
     }
-    const response = await fetch("/solve/attempt/" + variant.id + path + "/", options);
+    const response = await fetch("/solve/attempt/" + variant.id + path + "/" + query, options);
     if (!response.ok) {
+        if ([413, 415].includes(response.status)) {
+            const data = await response.json();
+            throw new Error(data.error);
+        }
         const message = response.status === 409
             ? "Попытка или ответ изменились. Обновите страницу перед сохранением."
             : [401, 403, 404].includes(response.status)
@@ -212,25 +239,59 @@ async function attemptRequest(path, body) {
     return response.json();
 }
 
+async function saveTaskAnswer(task) {
+    const text = answers[task.id];
+    if (text === savedAnswers.get(task.id)) return;
+    const saved = await attemptRequest("/answer/" + task.id, {
+        text, expected_revision: revisions.get(task.id),
+    });
+    revisions.set(task.id, saved.answer_revision);
+    savedAnswers.set(task.id, saved.answer_text ?? text);
+}
+
 async function saveAttemptAnswers() {
-    for (const task of variant.tasks) {
-        const text = answers[task.id];
-        if (text === savedAnswers.get(task.id)) continue;
-        const saved = await attemptRequest("/answer/" + task.id, {
-            text, expected_revision: revisions.get(task.id),
-        });
-        revisions.set(task.id, saved.answer_revision);
-        savedAnswers.set(task.id, saved.answer_text ?? text);
-    }
+    for (const task of variant.tasks) await saveTaskAnswer(task);
 }
 
 function updateControls() {
     answerInput.disabled = !canAnswer || busy;
+    if (photoInput) photoInput.disabled = !canAnswer || busy;
     saveAnswersButton.disabled = !canAnswer || busy;
     finishButton.disabled = !canAnswer || busy;
     document.getElementById("solve-confirm").disabled = busy;
     document.getElementById("solve-continue").disabled = busy;
 }
+
+photoInput?.addEventListener("change", async function () {
+    const file = photoInput.files[0];
+    if (!file || busy || !canAnswer) return;
+    if (file.size > 8 * 1024 * 1024) {
+        solveStatus.textContent = "Фото должно быть не больше 8 МиБ.";
+        photoInput.value = "";
+        return;
+    }
+    const task = variant.tasks[currentIndex];
+    busy = true;
+    updateControls();
+    solveStatus.textContent = "Загружаем фото…";
+    try {
+        await saveTaskAnswer(task);
+        const query = "?expected_revision=" + revisions.get(task.id);
+        const result = await attemptRequest("/answer/" + task.id + "/photo", file, query);
+        revisions.set(task.id, result.answer_revision);
+        task.photo_urls.push("/attempts/" + variant.id + "/answers/" + task.id
+            + "/photos/" + encodeURIComponent(result.filename) + "/");
+        if (task === variant.tasks[currentIndex]) showPhotos(task);
+        solveStatus.textContent = "Фото прикреплено";
+    } catch (error) {
+        solveStatus.textContent = error.message;
+    } finally {
+        photoInput.value = "";
+        busy = false;
+        updateNavigator();
+        updateControls();
+    }
+});
 
 saveAnswersButton.addEventListener("click", async function () {
     if (busy || !canAnswer) return;
@@ -251,7 +312,7 @@ saveAnswersButton.addEventListener("click", async function () {
 function answeredCount() {
     let count = 0;
     for (const task of variant.tasks) {
-        if ((answers[task.id] || "").trim()) count += 1;
+        if (hasAnswer(task)) count += 1;
     }
     return count;
 }

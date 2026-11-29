@@ -80,6 +80,14 @@
                     <button class="button" id="solve-save" type="button" disabled>Сохранить черновик</button>
                 </div>
             </div>
+            <div>
+                {% if variant.can_answer %}
+                    <label class="field-label" for="solve-photo">Прикрепить фото решения</label>
+                    <input id="solve-photo" type="file" accept="image/jpeg,image/png" aria-describedby="solve-photo-hint" disabled>
+                    <span class="field-hint" id="solve-photo-hint">JPEG или PNG, до 8 МиБ</span>
+                {% endif %}
+                <ul class="task-materials solve-materials" id="solve-photos" aria-label="Прикреплённые фото решения" hidden></ul>
+            </div>
             <p class="save-status" id="solve-status" role="status"></p>
             <p class="save-status" id="solve-board-navigation-status" role="status" hidden></p>
         </section>

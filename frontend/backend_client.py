@@ -20,15 +20,22 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def get_json(path, token="", method="GET", data=None):
+    body = json.dumps(data).encode("utf-8") if data is not None else None
+    return request_json(path, token, method, body, "application/json")
+
+
+def post_private_photo(path, token, content):
+    return request_json(path, token, "POST", content, "application/octet-stream")
+
+
+def request_json(path, token, method, body, content_type):
     if not path.startswith("/") or path.startswith("//"):
         raise ValueError("Ожидается путь с одним начальным /")
     headers = {"Accept": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    body = None
-    if data is not None:
-        body = json.dumps(data).encode("utf-8")
-        headers["Content-Type"] = "application/json"
+    if body is not None:
+        headers["Content-Type"] = content_type
     request = Request(settings.BACKEND_BASE_URL.rstrip("/") + path,
                       data=body, headers=headers, method=method)
     try:
@@ -36,7 +43,7 @@ def get_json(path, token="", method="GET", data=None):
         with opener.open(request, timeout=settings.BACKEND_TIMEOUT) as response:
             return json.load(response)
     except HTTPError as error:
-        status = error.code if error.code in (400, 401, 403, 404, 409) else 503
+        status = error.code if error.code in (400, 401, 403, 404, 409, 413, 415) else 503
         message = "Go backend недоступен"
         if status != 503:
             try:

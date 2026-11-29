@@ -11,8 +11,9 @@ from pages import login, logout, account, backend_error
 from backend_client import get_teacher_groups, get_teacher_students
 from pages import index, register, teacher_builder, not_connected, solve
 from learning_ui import (
-    assign_worksheet, teacher_assignments, student_assignments,
-    start_attempt, save_answer, submit_attempt, save_worksheet,
+    accept_invitation, assign_worksheet, create_invitation, manage_assignment,
+    save_answer, save_worksheet, start_attempt, student_assignments, submit_attempt,
+    teacher_assignments, upload_answer_photo,
 )
 from reviews_ui import attempt_photo, publish_result, review_answer, student_result, teacher_review, teacher_reviews
 from task_bank import teacher_bank
@@ -139,6 +140,7 @@ urlpatterns = [
     path("register/", register),
     path("teacher/", account),
     path("teacher/students/", teacher_students),
+    path("teacher/students/invite/", create_invitation, name="teacher-invite"),
     path("teacher/groups/", teacher_groups),
     path("teacher/reviews/", teacher_reviews, name="teacher-reviews"),
     path("teacher/reviews/<int:attempt>/", teacher_review, name="teacher-review"),
@@ -152,14 +154,17 @@ urlpatterns = [
     path("student/", account),
     path("student/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
     path("student/assignments/", student_assignments),
+    path("student/invitations/accept/", accept_invitation, name="student-accept-invitation"),
     path("student/comments/", not_connected, {"title": "Комментарии", "active": "comments"}),
     path("student/statistics/", not_connected, {"title": "Статистика", "active": "statistics"}),
     path("solve/", solve),
     path("teacher/assignments/", teacher_assignments),
     path("teacher/assignments/issue/", assign_worksheet),
+    path("teacher/assignments/<int:assignment>/manage/", manage_assignment, name="teacher-manage-assignment"),
     path("student/assignments/<int:assignment>/start/", start_attempt),
     path("student/attempts/<int:attempt>/result/", student_result, name="student-result"),
     path("attempts/<int:attempt>/answers/<int:item>/photos/<str:filename>/", attempt_photo, name="attempt-photo"),
     path("solve/attempt/<int:attempt>/answer/<int:item>/", save_answer),
+    path("solve/attempt/<int:attempt>/answer/<int:item>/photo/", upload_answer_photo),
     path("solve/attempt/<int:attempt>/submit/", submit_attempt),
 ]

@@ -2,7 +2,10 @@
 {% block content %}
 <div class="page-heading">
     <div><h1>Студенты <span class="heading-count">{{ total }}</span></h1><p class="page-subtitle">Ученики, их занятия и текущие результаты</p></div>
-    <div class="pending-action"><button class="button" type="button" disabled>+ Пригласить</button><span>Приглашения подключим позже</span></div>
+    <form method="post" action="{% url 'teacher-invite' %}">
+        {% csrf_token %}
+        <button class="button" type="submit">Пригласить ученика</button>
+    </form>
 </div>
 
 <form class="search-form" method="get" action="/teacher/students/" role="search">

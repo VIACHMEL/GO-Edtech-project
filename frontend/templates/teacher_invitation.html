@@ -1,0 +1,11 @@
+{% extends "teacher_base.html" %}
+{% block content %}
+<div class="page-heading"><h1>Приглашение ученика</h1></div>
+<section class="bank-card" aria-label="Код приглашения">
+    <p>Передайте код ученику. Он введёт его в своём кабинете в разделе «Принять приглашение».</p>
+    <label class="field-label" for="invitation-code">Одноразовый код</label>
+    <input class="text-input" id="invitation-code" value="{{ invitation_code }}" readonly>
+    <p class="field-hint">Код действует семь дней.</p>
+    <a class="text-link" href="/teacher/students/">Вернуться к ученикам</a>
+</section>
+{% endblock %}

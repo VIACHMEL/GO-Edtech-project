@@ -107,7 +107,14 @@ def solve(request):
     if not attempt.isascii() or not attempt.isdecimal() or len(attempt) > 19:
         raise Http404("Попытка не найдена")
     try:
-        variant = backend.get_json(f"/api/v1/attempts/{int(attempt)}/solve", request.COOKIES.get("go_session", ""))
+        token = request.COOKIES.get("go_session", "")
+        path = f"/api/v1/attempts/{int(attempt)}"
+        variant = backend.get_json(path + "/solve", token)
+        if variant.get("can_answer"):
+            answers = backend.get_json(path + "/answers", token)
+            by_item = {answer["worksheet_item_id"]: answer.get("answer_data") for answer in answers}
+            for task in variant["tasks"]:
+                task["photo_urls"] = learning_ui.answer_photo_urls(int(attempt), task["id"], by_item.get(task["id"]))
     except backend.BackendError as error:
         if error.status == 404:
             raise Http404("Попытка не найдена") from error

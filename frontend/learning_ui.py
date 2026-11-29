@@ -1,13 +1,37 @@
 """HTTP calls from Django forms to the existing Go learning API."""
 
 import json
+import re
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
 import backend_client as backend
+
+MOSCOW = ZoneInfo("Europe/Moscow")
+PHOTO_NAME = re.compile(r"[a-f0-9]{64}\.(?:jpg|png)")
+
+
+def form_deadline(value):
+    if not value:
+        return None
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(tzinfo=MOSCOW).isoformat()
+
+
+def answer_photo_urls(attempt, item, data):
+    photos = (data or {}).get("photos")
+    if not isinstance(photos, list):
+        return []
+    return [
+        reverse("attempt-photo", args=[attempt, item, name])
+        for name in photos if isinstance(name, str) and PHOTO_NAME.fullmatch(name)
+    ]
 
 
 @require_POST
@@ -44,6 +68,35 @@ def request_error(error):
 
 
 @require_POST
+def create_invitation(request):
+    try:
+        invitation = backend.get_json(
+            "/api/v1/teacher/invitations", request.COOKIES.get("go_session", ""), "POST",
+            {"expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()},
+        )
+    except backend.BackendError as error:
+        return request_error(error)
+    response = render(request, "teacher_invitation.html", {
+        "page_title": "Приглашение ученика", "active_page": "students",
+        "invitation_code": invitation["token"],
+    })
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_POST
+def accept_invitation(request):
+    code = request.POST.get("token", "").strip()
+    if not re.fullmatch(r"[a-f0-9]{64}", code):
+        return request_error(backend.BackendError(400, "Проверьте код приглашения."))
+    try:
+        backend.get_json("/api/v1/invitations/accept", request.COOKIES.get("go_session", ""), "POST", {"token": code})
+    except backend.BackendError as error:
+        return request_error(error)
+    return redirect("/student/assignments/")
+
+
+@require_POST
 def assign_worksheet(request):
     token = request.COOKIES.get("go_session", "")
     recipient = request.POST.get("recipient", "")
@@ -61,14 +114,21 @@ def assign_worksheet(request):
         return request_error(backend.BackendError(400, "Выберите вариант и получателя."))
     if mode not in ("teacher_review", "immediate"):
         return request_error(backend.BackendError(400, "Выберите режим проверки."))
+    try:
+        due_at = form_deadline(request.POST.get("due_at", ""))
+    except ValueError:
+        return request_error(backend.BackendError(400, "Укажите дату и время сдачи."))
     path = "/api/v1/teacher/assignments"
     if kind == "group":
         path += "/group"
+    payload = {
+        "worksheet_id": worksheet_id, f"{kind}_id": target_id,
+        "distribution": distribution, "feedback_mode": mode,
+    }
+    if due_at:
+        payload["due_at"] = due_at
     try:
-        assignment = backend.get_json(path, token, "POST", {
-            "worksheet_id": worksheet_id, f"{kind}_id": target_id,
-            "distribution": distribution, "feedback_mode": mode,
-        })
+        assignment = backend.get_json(path, token, "POST", payload)
     except backend.BackendError as error:
         return request_error(error)
     if kind == "group":
@@ -76,20 +136,52 @@ def assign_worksheet(request):
     return redirect(f"/teacher/assignments/?assignment={assignment['id']}")
 
 
+@require_POST
+def manage_assignment(request, assignment):
+    action = request.POST.get("action")
+    if action == "deadline":
+        try:
+            payload = {"due_at": form_deadline(request.POST.get("due_at", ""))}
+        except ValueError:
+            return request_error(backend.BackendError(400, "Укажите дату и время сдачи."))
+    elif action == "withdraw":
+        action, payload = "status", {"status": "cancelled"}
+    else:
+        raise Http404("Действие не найдено.")
+    try:
+        backend.get_json(
+            f"/api/v1/assignments/{assignment}/{action}", request.COOKIES.get("go_session", ""), "PUT", payload,
+        )
+    except backend.BackendError as error:
+        return request_error(error)
+    return redirect(f"/teacher/assignments/?assignment={assignment}")
+
+
 def assignment_list(request, role, review_mode=False):
     token = request.COOKIES.get("go_session", "")
+    progress = None
     try:
         profile = backend.get_json("/api/v1/me", token)
         assignments = backend.get_json(f"/api/v1/{role}/assignments", token)
         students = {}
         if role == "teacher":
-            students = {s["id"]: s["name"] for s in backend.get_teacher_students(token=token)["students"]}
+            students = {s["id"]: s for s in backend.get_teacher_students(token=token)["students"]}
         selected = next((a for a in assignments if str(a["id"]) == request.GET.get("assignment")), None)
         attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected else []
+        if role == "teacher" and not review_mode and selected and selected["status"] == "active" and attempts:
+            latest = max(attempts, key=lambda attempt: attempt["attempt_no"])
+            answers = backend.get_json(f"/api/v1/attempts/{latest['id']}/answers", token)
+            if answers:
+                progress = {"total": len(answers), "saved": sum(answer["live_state"] != -1 for answer in answers)}
     except backend.BackendError as error:
         return request_error(error)
     for assignment in assignments:
-        assignment["student_name"] = students.get(assignment["student_id"], "")
+        assignment["student"] = students.get(assignment["student_id"])
+        due_at = assignment.get("due_at")
+        deadline = parse_datetime(due_at).astimezone(MOSCOW) if due_at else None
+        if deadline:
+            assignment["local_deadline"] = deadline.strftime("%d.%m.%Y, %H:%M")
+            assignment["deadline_input"] = deadline.strftime("%Y-%m-%dT%H:%M")
     base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
     title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
     if review_mode:
@@ -99,6 +191,7 @@ def assignment_list(request, role, review_mode=False):
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
         "page_title": title, "active_page": "reviews" if review_mode else "assignments", "base_url": base,
         "assignments": assignments, "selected": selected, "attempts": attempts,
+        "progress": progress,
         "is_teacher": role == "teacher", "review_mode": review_mode,
         "can_start": selected and selected["status"] == "active" and role == "student"
         and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected["max_attempts"]),
@@ -157,6 +250,19 @@ def save_answer(request, attempt, item):
         })
 
     return go_json_response(save)
+
+
+@require_POST
+def upload_answer_photo(request, attempt, item):
+    revision = request.GET.get("expected_revision", "")
+    if not re.fullmatch(r"[0-9]{1,10}", revision) or int(revision) > 2147483647:
+        return JsonResponse({"error": "Обновите страницу, чтобы получить текущую версию ответа."}, status=400)
+    limit = 8 * 1024 * 1024
+    content = request.read(limit + 1)
+    if len(content) > limit:
+        return JsonResponse({"error": "Фото должно быть не больше 8 МиБ."}, status=413)
+    path = f"/api/v1/attempts/{attempt}/answers/{item}/photos?expected_revision={revision}"
+    return go_json_response(lambda: backend.post_private_photo(path, request.COOKIES.get("go_session", ""), content))
 
 
 @require_POST

@@ -21,7 +21,7 @@ class AppearanceTests(SimpleTestCase):
             {"id": 3, "title": "Граф", "prompt": "Исходное условие",
              "board": {"id": 1, "ws_path": "/ws/boards/1"}},
         ]}
-        with patch("backend_client.get_json", return_value=attempt), patch("pages.finders.find", return_value="bundle"):
+        with patch("backend_client.get_json", side_effect=[attempt, []]), patch("pages.finders.find", return_value="bundle"):
             response = self.client.get("/solve/?attempt=12")
         self.assert_theme_picker(response)
         self.assertContains(response, 'id="solve-answer"', count=1)

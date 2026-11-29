@@ -5,21 +5,51 @@
 </div></div>
 <div class="collection-layout{% if selected %} with-inspector{% endif %}">
     <section class="collection-main" aria-label="Список работ">
-        <table class="data-table">
-            <thead><tr><th scope="col">Вариант</th><th scope="col">Ученик</th></tr></thead>
+        {% if is_teacher and not review_mode %}<p><a class="text-link" href="/teacher/builder/">Собрать и назначить работу</a></p>{% endif %}
+        <div class="table-scroll"><table class="data-table">
+            <thead><tr><th scope="col">Вариант</th><th scope="col">{% if is_teacher %}Ученик{% else %}Доступ{% endif %}</th>
+                <th scope="col">Срок сдачи, МСК</th>{% if is_teacher %}<th scope="col">Доступ</th>{% endif %}</tr></thead>
             <tbody>
                 {% for work in assignments %}
                     <tr><td><a href="{{ base_url }}?assignment={{ work.id }}">{{ work.worksheet_title }}</a></td>
-                        <td>{{ work.student_name|default:profile.name }}</td></tr>
+                        {% if is_teacher %}<td>
+                            {% if work.student.initials %}<span class="small-avatar" aria-hidden="true">{{ work.student.initials }}</span>{% endif %}
+                            {{ work.student.name|default:"—" }}
+                        </td>{% else %}<td>{% include "assignment_status.html" %}</td>{% endif %}
+                        <td>{{ work.local_deadline|default:"Без срока" }}</td>
+                        {% if is_teacher %}<td>{% include "assignment_status.html" %}</td>{% endif %}</tr>
                 {% empty %}
-                    <tr><td colspan="2">Назначенных работ пока нет.</td></tr>
+                    <tr><td colspan="{% if is_teacher %}4{% else %}3{% endif %}">Назначенных работ пока нет.</td></tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
     </section>
     {% if selected %}
     <section class="inspector" aria-label="Попытки">
         <h2>{{ selected.worksheet_title }}</h2>
+        {% if progress %}
+            <div>
+                <label for="assignment-progress">Сохранено ответов: {{ progress.saved }} из {{ progress.total }}</label>
+                <progress id="assignment-progress" value="{{ progress.saved }}" max="{{ progress.total }}"></progress>
+            </div>
+        {% endif %}
+        {% if is_teacher and not review_mode and selected.status == "active" %}
+            <form class="review-form" method="post" action="{% url 'teacher-manage-assignment' selected.id %}">
+                {% csrf_token %}
+                <label>Срок сдачи, МСК
+                    <input name="due_at" type="datetime-local" class="text-input" value="{{ selected.deadline_input|default:'' }}">
+                </label>
+                <div><button class="secondary-button" type="submit" name="action" value="deadline">Сохранить срок</button></div>
+            </form>
+            <details>
+                <summary>Отозвать работу</summary>
+                <p>Ученик потеряет возможность продолжить решение. Сданные попытки сохранятся.</p>
+                <form method="post" action="{% url 'teacher-manage-assignment' selected.id %}">
+                    {% csrf_token %}
+                    <button class="secondary-button" type="submit" name="action" value="withdraw">Подтвердить отзыв</button>
+                </form>
+            </details>
+        {% endif %}
         {% if can_start %}
             <form method="post" action="/student/assignments/{{ selected.id }}/start/">
                 {% csrf_token %}
@@ -39,7 +69,7 @@
                         {% if attempt.status == "reviewed" %} · Опубликован{% else %} · На проверке{% endif %}
                     {% endif %}
                 </li>
-            {% empty %}<li>{% if review_mode %}Сданных попыток пока нет.{% else %}Ученик ещё не начал работу.{% endif %}</li>{% endfor %}
+            {% empty %}<li>{% if review_mode %}Сданных попыток пока нет.{% elif is_teacher %}Ученик ещё не начал работу.{% else %}Вы ещё не начали работу.{% endif %}</li>{% endfor %}
         </ul>
     </section>
     {% endif %}

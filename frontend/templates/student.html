@@ -4,4 +4,13 @@
     <div><h1>{{ profile.name }}</h1><p class="page-subtitle">{{ profile.email }}</p></div>
     <a class="button" href="/student/assignments/">Открыть мои задания</a>
 </div>
+<details class="bank-card">
+    <summary>Принять приглашение</summary>
+    <form class="review-form" method="post" action="{% url 'student-accept-invitation' %}">
+        {% csrf_token %}
+        <label>Код от преподавателя <input class="text-input" name="token" autocomplete="off"
+            autocapitalize="none" spellcheck="false" required></label>
+        <div><button class="button" type="submit">Принять</button></div>
+    </form>
+</details>
 {% endblock %}
