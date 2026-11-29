@@ -1,0 +1,54 @@
+{% extends "teacher_base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-heading">
+    <div><h1>Автоподбор варианта</h1><p class="page-subtitle">Укажите номера, количество и сложность</p></div>
+    <a class="secondary-button" href="{% url 'teacher-bank' %}">Банк заданий</a>
+</div>
+<section class="bank-card">
+    <form method="post" class="review-form">
+        {% csrf_token %}
+        {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+        <div class="pick-row">
+            <label>Предмет <select name="subject" class="text-input">{% for code, label in subjects.items %}<option value="{{ code }}"{% if subject == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label>Экзамен <select name="exam_type" class="text-input">{% for code, label in exams.items %}<option value="{{ code }}"{% if exam == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label>Общая сложность <select name="difficulty" class="text-input"><option value="">Любая</option>{% for code, label in difficulties.items %}<option value="{{ code }}"{% if common == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        </div>
+        <div id="pick-rules">
+            {% for number, count, level in rows %}
+            <fieldset class="pick-row">
+                <legend class="visually-hidden">Условие подбора</legend>
+                <label>Номер задачи <input name="number" type="number" min="1" max="1000" class="text-input" value="{{ number }}" required></label>
+                <label>Количество <input name="count" type="number" min="1" max="100" class="text-input" value="{{ count }}" required></label>
+                <label>Сложность <select name="level" class="text-input"><option value="">Как в общей настройке</option><option value="any"{% if level == "any" %} selected{% endif %}>Любая</option>{% for code, label in difficulties.items %}<option value="{{ code }}"{% if level == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                <button class="secondary-button" type="button" data-remove-rule hidden>Убрать</button>
+            </fieldset>
+            {% endfor %}
+        </div>
+        <div class="review-actions"><button class="secondary-button" id="pick-add-rule" type="button" hidden>Добавить условие</button><button class="button" type="submit">Подобрать задачи</button></div>
+    </form>
+</section>
+{% if groups %}
+<section class="bank-results" aria-label="Результаты подбора">
+    <div class="page-heading"><div><h2>Найдено {{ found }} задач</h2>{% if missing %}<p class="form-notice">По заданным условиям не хватило задач: {{ missing }}.</p>{% endif %}</div></div>
+    <form action="{% url 'teacher-bank' %}" method="post">
+        {% csrf_token %}
+        {% for group in groups %}
+        <details class="bank-card"{% if forloop.first %} open{% endif %}>
+            <summary>№ {{ group.task_number }} · {{ group.level_label }} · найдено {{ group.tasks|length }} из {{ group.count }}</summary>
+            {% for task in group.tasks %}
+            <article class="pick-task">
+                <input type="hidden" name="task" value="{{ task.current_version_id }}:{{ task.subject }}">
+                <h3>Задание ID {{ task.id }}</h3>
+                {% include "task_difficulty.html" %}
+                {% include "task_condition.html" %}
+            </article>
+            {% empty %}<p>По этому условию задач нет.</p>{% endfor %}
+        </details>
+        {% endfor %}
+        {% if found %}<button class="button" type="submit">{% if missing %}Сохранить найденные задачи{% else %}Сохранить черновик{% endif %}</button>{% endif %}
+    </form>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'task-pick.js' %}" defer></script>{% endblock %}

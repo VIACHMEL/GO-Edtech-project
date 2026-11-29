@@ -35,9 +35,11 @@ func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, b
 	tasks, err := db.queryFilteredTasks(ctx, filter, `
 		AND ($5::bigint = 0 OR t.id = $5)
 		AND ($6::bigint = 0 OR t.id < $6)
+		AND ($7 = '' OR t.exam_type = $7)
+		AND ($8 = '' OR `+taskDifficultySQL+` = $8)
 		ORDER BY t.id DESC
-		LIMIT $7
-	`, exactID, beforeID, limit+1)
+		LIMIT $9
+	`, exactID, beforeID, filter.ExamType, filter.Difficulty, limit+1)
 	if err != nil {
 		return TaskCatalogPage{}, err
 	}

@@ -13,6 +13,7 @@ Go управляет паролями, сессиями, правами и Post
 | GET /api/v1/teacher/students | StudentListResponse |
 | GET /api/v1/teacher/groups | GroupListResponse |
 | GET /api/v1/teacher/tasks | фильтры → случайный массив задач или страница каталога при `view=catalog` |
+| POST /api/v1/teacher/tasks/pick | предмет, экзамен, условия и исключённые ID → кандидаты и нехватка в каждой группе |
 | POST /api/v1/teacher/groups | `{name,subject?}` → `{id,name,subject}`, 201 |
 | PUT /api/v1/teacher/groups/{id} | `{name,subject?}` → `{id,name,subject}` |
 | POST /api/v1/teacher/groups/{id}/members | `{student_id}` → `{ok:true}` |
@@ -57,6 +58,10 @@ Django: GET/POST `/login/`, POST `/logout/`, профиль `/teacher/` и `/stu
 поиска и `before_id` для продолжения страницы. Оба ID положительные, одновременно
 передаётся один из них. При наличии следующей страницы `next_before_id` содержит
 внутренний ID последней отданной задачи.
+В режиме каталога доступны фильтры `exam_type` и `difficulty`. Публичная
+карточка содержит нормализованный уровень и код экзамена. `/tasks/pick`
+проверяет сессию преподавателя, подбирает без повторов и возвращает нехватку
+до сохранения черновика. [Структуры и пример](../frontend-redesign-guide.md#автоподбор-и-список-вариантов)
 
 В обоих режимах у задания одни и те же публичные поля. Баллы хранятся в позиции
 варианта. Полный пример запроса и ответа, схема функций и порядок загрузки

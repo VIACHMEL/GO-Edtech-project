@@ -35,7 +35,14 @@ class AppearanceTests(SimpleTestCase):
             ("student", "Открыть мои задания", "/student/assignments/"),
         ):
             with self.subTest(role=role):
-                with patch("backend_client.get_json", return_value={"id": 4, "role": role, "name": "Лев"}):
+                def api(route, *_args):
+                    if route == "/api/v1/me":
+                        return {"id": 4, "role": role, "name": "Лев"}
+                    if route == "/api/v1/student/assignments":
+                        return []
+                    return {"total": 0}
+
+                with patch("backend_client.get_json", side_effect=api):
                     response = self.client.get(f"/{role}/")
                 self.assertContains(response, f'<a class="button" href="{href}">{action}</a>', html=True)
                 self.assertContains(response, 'aria-current="page"', count=1)

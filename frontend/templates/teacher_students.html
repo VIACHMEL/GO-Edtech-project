@@ -53,6 +53,7 @@
             <div><dt>Класс</dt><dd>{{ selected_student.grade|default_if_none:"—" }}</dd></div>
             <div><dt>Группы</dt><dd>{% for group in selected_student.groups %}{{ group.name }}{% if not forloop.last %}, {% endif %}{% empty %}Нет{% endfor %}</dd></div>
         </dl>
+        <a class="secondary-button" href="{% url 'teacher-student-detail' selected_student.id %}">Открыть карточку ученика</a>
     </aside>
     {% endif %}
 </div>

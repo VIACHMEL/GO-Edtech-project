@@ -1,5 +1,6 @@
 const builderData = JSON.parse(document.getElementById("builder-data").textContent);
 const bankTasks = new Map(builderData.tasks.map(task => [String(task.id), task]));
+const replacementMarks = new Set();
 const titleInput = document.getElementById("variant-title");
 const selectedList = document.getElementById("selected-tasks");
 const builderStatus = document.getElementById("builder-status");
@@ -10,6 +11,10 @@ const resetButton = document.getElementById("builder-reset");
 const importButton = document.getElementById("builder-import");
 const replacementPanel = document.getElementById("builder-replacement");
 const replacementMessage = document.getElementById("builder-replacement-message");
+const replacementForm = document.getElementById("builder-replacement-search");
+const replacementPreview = document.getElementById("builder-replacement-preview");
+const autoPanel = document.getElementById("builder-auto-panel");
+const autoForm = document.getElementById("builder-auto-replace");
 const draftKey = "go-edtech:builder:" + builderData.user_id + ":v2";
 let worksheetId = builderData.worksheet_id;
 let revision = builderData.revision;
@@ -17,6 +22,7 @@ let selected = structuredClone(builderData.selected_tasks);
 let busy = false;
 let importedLegacy = false;
 let replacementIndex = null;
+let lookedUpTask = null;
 maxAttempts.value = builderData.max_attempts;
 
 function snapshot() {
@@ -38,6 +44,7 @@ function taskButton(label, action, index, disabled) {
 function renderSelectedTasks() {
     const replacing = replacementIndex !== null;
     replacementPanel.hidden = !replacing;
+    replacementPreview.hidden = !replacing || !lookedUpTask;
     replacementMessage.textContent = replacing
         ? "Выберите в банке задание взамен позиции № " + (replacementIndex + 1) + "." : "";
     selectedList.replaceChildren();
@@ -55,12 +62,25 @@ function renderSelectedTasks() {
             taskButton("Ниже", "down", index, index === selected.length - 1 || busy),
             taskButton("Заменить", "replace", index, busy),
             taskButton("Удалить", "remove", index, busy));
+        const label = document.createElement("label");
+        label.className = "bank-select";
+        const mark = document.createElement("input");
+        mark.type = "checkbox";
+        mark.value = String(task.id);
+        mark.dataset.replacementMark = "";
+        mark.checked = replacementMarks.has(mark.value);
+        mark.disabled = busy;
+        label.append(mark, "Для автозамены");
+        controls.append(label);
         content.append(title, prompt, controls);
         row.append(content);
         selectedList.append(row);
     });
     document.getElementById("builder-empty").hidden = selected.length !== 0;
     document.getElementById("builder-summary").textContent = selected.length + " заданий";
+    autoPanel.hidden = replacementMarks.size === 0;
+    autoForm.querySelector("button").disabled = busy;
+    replacementForm.querySelector("button[type='submit']").disabled = busy;
     for (const button of document.querySelectorAll("[data-add-task]")) {
         const added = selected.some(task => String(task.id) === button.dataset.addTask);
         const candidate = bankTasks.get(button.dataset.addTask);
@@ -74,6 +94,15 @@ function renderSelectedTasks() {
     titleInput.disabled = busy;
     maxAttempts.disabled = busy;
     publishForm.querySelector("button").disabled = busy || !selected.length;
+}
+function replacePosition(index, task) {
+    const previous = selected[index];
+    replacementMarks.delete(String(previous.id));
+    selected[index] = {...task, task_version_id: task.current_version_id, max_score: previous.max_score ?? "1.00", settings: {}};
+}
+
+function canReplace(index, task) {
+    return task && selected[index]?.subject === task.subject && !selected.some(item => item.id === task.id);
 }
 function validateSelection() {
     const subject = selected[0]?.subject;
@@ -94,6 +123,7 @@ async function saveDraft(publish) {
             items: selected.map(task => ({task_version_id: task.task_version_id,
                 max_score: task.max_score ?? "1.00", settings: task.settings ?? {}})) };
         replacementIndex = null;
+        lookedUpTask = null;
         busy = true;
         renderSelectedTasks();
         builderStatus.textContent = "Сохраняем вариант…";
@@ -144,10 +174,10 @@ for (const button of document.querySelectorAll("[data-add-task]")) {
         const item = {...task, task_version_id: task.current_version_id, max_score: "1.00", settings: {}};
         if (replacementIndex === null) selected.push(item);
         else {
-            const previous = selected[replacementIndex];
-            if (task.subject !== previous.subject) return;
-            selected[replacementIndex] = {...item, max_score: previous.max_score ?? "1.00"};
+            if (!canReplace(replacementIndex, task)) return;
+            replacePosition(replacementIndex, task);
             replacementIndex = null;
+            lookedUpTask = null;
         }
         renderSelectedTasks(); changed();
     });
@@ -158,12 +188,18 @@ selectedList.addEventListener("click", event => {
     const index = Number(button.dataset.index);
     if (button.dataset.action === "replace") {
         replacementIndex = index;
+        lookedUpTask = null;
+        replacementForm.reset();
         renderSelectedTasks();
         replacementMessage.focus();
         return;
     }
     replacementIndex = null;
-    if (button.dataset.action === "remove") selected.splice(index, 1);
+    lookedUpTask = null;
+    if (button.dataset.action === "remove") {
+        replacementMarks.delete(String(selected[index].id));
+        selected.splice(index, 1);
+    }
     else {
         const next = index + (button.dataset.action === "up" ? -1 : 1);
         if (next < 0 || next >= selected.length) return;
@@ -174,8 +210,105 @@ selectedList.addEventListener("click", event => {
 document.getElementById("builder-cancel-replacement").addEventListener("click", () => {
     const index = replacementIndex;
     replacementIndex = null;
+    lookedUpTask = null;
     renderSelectedTasks();
     selectedList.querySelector(`[data-action="replace"][data-index="${index}"]`)?.focus();
+});
+selectedList.addEventListener("change", event => {
+    const mark = event.target.closest("[data-replacement-mark]");
+    if (!mark) return;
+    if (mark.checked) replacementMarks.add(mark.value);
+    else replacementMarks.delete(mark.value);
+    autoPanel.hidden = replacementMarks.size === 0;
+});
+replacementForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy || replacementIndex === null) return;
+    const index = replacementIndex;
+    lookedUpTask = null;
+    replacementPreview.hidden = true;
+    busy = true;
+    renderSelectedTasks();
+    let message = "";
+    try {
+        const params = new URLSearchParams({id: replacementForm.elements.id.value, subject: selected[index].subject});
+        const response = await fetch("/teacher/bank/?" + params, {headers: {Accept: "application/json"}});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        const task = result.tasks[0];
+        if (!canReplace(index, task)) throw new Error("Задание недоступно для этой позиции или уже добавлено.");
+        lookedUpTask = task;
+        const condition = document.getElementById("builder-replacement-condition");
+        // Go already sanitizes condition_html and rewrites image URLs to private routes.
+        if (task.condition_html) condition.innerHTML = task.condition_html;
+        else condition.textContent = task.content_text;
+        const materials = document.getElementById("builder-replacement-materials");
+        materials.replaceChildren();
+        for (const material of task.materials || []) {
+            if (material.inline && task.condition_html?.includes(material.url)) continue;
+            const row = document.createElement("li");
+            const link = document.createElement("a");
+            link.href = material.url;
+            link.textContent = material.name;
+            row.append(link);
+            materials.append(row);
+        }
+        materials.hidden = materials.childElementCount === 0;
+        message = "Найдено задание ID " + task.id + ".";
+    } catch (error) {
+        message = error.message || "Не удалось найти задачу.";
+    } finally {
+        busy = false;
+        replacementForm.querySelector("button[type='submit']").disabled = false;
+        renderSelectedTasks();
+        replacementMessage.textContent = message;
+    }
+});
+document.getElementById("builder-apply-replacement").addEventListener("click", () => {
+    if (busy || !canReplace(replacementIndex, lookedUpTask)) return;
+    replacePosition(replacementIndex, lookedUpTask);
+    replacementIndex = lookedUpTask = null;
+    renderSelectedTasks(); changed();
+});
+autoForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy || !replacementMarks.size) return;
+    const positions = selected.map((task, index) => ({task, index}))
+        .filter(({task}) => replacementMarks.has(String(task.id)));
+    const subject = positions[0]?.task.subject;
+    if (!subject || selected.some(task => task.subject !== subject)) {
+        builderStatus.textContent = "Выберите задачи одного предмета.";
+        return;
+    }
+    busy = true;
+    renderSelectedTasks();
+    builderStatus.textContent = "Подбираем замену…";
+    try {
+        const response = await fetch("/teacher/bank/pick/", {
+            method: "POST",
+            headers: {"Content-Type": "application/json",
+                "X-CSRFToken": publishForm.querySelector("[name=csrfmiddlewaretoken]").value},
+            body: JSON.stringify({
+                subject, exam_type: autoForm.elements.exam_type.value,
+                exclude_task_ids: selected.map(task => task.id),
+                requirements: positions.map(({task}) => ({
+                    task_number: task.task_number, difficulty: autoForm.elements.difficulty.value, count: 1,
+                })),
+            }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        const missing = result.groups.filter(group => group.missing).map(group => group.task_number);
+        if (missing.length) throw new Error("Не хватает задач для номеров: " + [...new Set(missing)].join(", ") + ".");
+        positions.forEach(({index}, i) => replacePosition(index, result.groups[i].tasks[0]));
+        replacementIndex = lookedUpTask = null;
+        builderStatus.textContent = "Замены готовы. Сохраните черновик.";
+    } catch (error) {
+        builderStatus.textContent = error.message || "Не удалось подобрать замены.";
+    } finally {
+        busy = false;
+        renderSelectedTasks();
+    }
 });
 titleInput.addEventListener("input", changed);
 maxAttempts.addEventListener("input", changed);
@@ -184,6 +317,7 @@ resetButton.addEventListener("click", () => {
     titleInput.value = saved.title;
     maxAttempts.value = saved.attempts;
     selected = saved.selected;
+    replacementMarks.clear();
     replacementIndex = null;
     importedLegacy = false;
     renderSelectedTasks(); changed();
@@ -199,6 +333,7 @@ importButton.addEventListener("click", () => {
         const restored = saved.task_ids.map(id => candidates.find(task => String(task?.id) === String(id)));
         if (!restored.length || restored.some(task => !task || !Number.isSafeInteger(task.current_version_id))) throw new Error();
         selected = restored.map(task => ({...task, task_version_id: task.current_version_id, max_score: "1.00", settings: {}}));
+        replacementMarks.clear();
         replacementIndex = null;
         titleInput.value = saved.title.slice(0, 120);
         importedLegacy = true;

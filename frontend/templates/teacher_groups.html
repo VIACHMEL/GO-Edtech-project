@@ -38,7 +38,9 @@
                 <tbody>
                     {% for group in groups %}
                     <tr{% if selected_group.id == group.id %} class="selected-row"{% endif %}>
-                        <td><a class="group-link" href="{{ group.url }}"{% if selected_group.id == group.id %} aria-current="true"{% endif %}><span class="cell-title">{{ group.name }}</span><span class="cell-secondary">{{ group.subject|default_if_none:"—" }}</span></a></td>
+                        <td><a class="group-link with-group-icon" href="{{ group.url }}"{% if selected_group.id == group.id %} aria-current="true"{% endif %}>
+                            <span class="small-avatar" aria-hidden="true"><svg class="nav-icon" viewBox="0 0 16 16"><circle cx="6" cy="5" r="2"/><path d="M2 14v-1a4 4 0 0 1 8 0v1M11 3a2 2 0 0 1 0 4M12 9a4 4 0 0 1 2 4"/></svg></span>
+                            <span><span class="cell-title">{{ group.name }}</span><span class="cell-secondary">{{ group.subject|default_if_none:"—" }}</span></span></a></td>
                         <td><span class="member-count">{{ group.member_count }}</span></td>
                         <td class="secondary-cell">{{ group.subject|default_if_none:"—" }}</td>
                         <td><span class="entity-status"><span aria-hidden="true"></span>{% if group.state == 'archived' %}Архив{% else %}Активна{% endif %}</span></td>
@@ -76,7 +78,7 @@
             <h3>Ученики</h3>
             {% for member in selected_group.members %}
             <div class="member-row">
-                <a href="/teacher/students/?student={{ member.id }}">{{ member.name }}</a>
+                <a href="{% url 'teacher-student-detail' member.id %}">{{ member.name }}</a>
                 {% if selected_group.state == 'active' %}
                 <form method="post">
                     {% csrf_token %}

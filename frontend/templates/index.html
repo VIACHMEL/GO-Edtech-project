@@ -7,13 +7,37 @@
     <title>GO · Платформа обучения</title>
     {% include "appearance_head.html" %}
 </head>
-<body>
-<main class="registration-page">
-    <div class="public-header">{% include "appearance_picker.html" %}</div>
-    <h1>GO · Платформа обучения</h1>
-    <p>Рабочее пространство преподавателя и ученика</p>
-    <a class="button button-link" href="/login/">Войти</a>
-    <a class="text-link" href="/register/">Создать аккаунт</a>
-</main>
+<body class="landing-page">
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
+    <header class="landing-header">
+        <a class="auth-brand" href="/"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
+        <div class="auth-header-actions">
+            {% include "appearance_picker.html" %}
+            <a class="secondary-button" href="/login/">Войти</a>
+        </div>
+    </header>
+    <main class="landing-main" id="main" tabindex="-1">
+        <section class="landing-hero" aria-labelledby="landing-title">
+            <div class="landing-intro">
+                <p class="landing-exams">ОГЭ и ЕГЭ · Математика и информатика</p>
+                <h1 id="landing-title">От первого задания до проверенной работы</h1>
+                <p>Преподаватель собирает варианты и выдаёт задания. Ученик решает их с доской под рукой и получает результат в своём кабинете.</p>
+                <div class="review-actions">
+                    <a class="button button-link" href="/register/">Создать аккаунт</a>
+                    <a class="text-link" href="#possibilities">Посмотреть возможности</a>
+                </div>
+            </div>
+            <img class="landing-photo" src="{% static 'images/study-desk.webp' %}" width="660" height="880" alt="Открытая тетрадь и учебные материалы на столе">
+        </section>
+        <section class="landing-features" id="possibilities" aria-labelledby="landing-features">
+            <h2 id="landing-features">В работе каждый день</h2>
+            <dl>
+                <div><dt>Банк заданий</dt><dd>Находите задачи по ID и фильтрам. Просматривайте условия с рисунками, таблицами и файлами.</dd></div>
+                <div><dt>Варианты и домашние работы</dt><dd>Собирайте подборки, назначайте индивидуально или группе, сверяйте ответы и публикуйте оценку.</dd></div>
+                <div><dt>Условие рядом с доской</dt><dd>Держите условие открытым, рисуйте решение на доске и прикрепляйте фотографии из тетради.</dd></div>
+            </dl>
+        </section>
+    </main>
+</body>
 </body>
 </html>

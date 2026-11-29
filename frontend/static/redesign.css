@@ -100,11 +100,46 @@
 .bank-selection li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .bank-choice-status { margin: 0; }
 .bank-choice-status:empty { display: none; }
+.auth-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.with-group-icon, .student-identity-row, .student-work-card { display: flex; align-items: center; gap: 12px; }
+.student-work-card { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.homework-deliveries { display: grid; gap: 10px; }
+.homework-deliveries summary { cursor: pointer; }
+.landing-page { margin: 0; background: var(--bg-main); color: var(--text-primary); }
+.landing-header, .landing-main { width: min(1120px, calc(100% - 36px)); margin-inline: auto; }
+.landing-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; }
+.landing-hero { display: grid; grid-template-columns: 1.15fr .85fr; min-height: min(610px, 72vh); align-items: stretch; border: 1px solid var(--border); background: var(--surface); border-radius: 18px; overflow: hidden; }
+.landing-intro { align-self: center; padding: clamp(24px, 5vw, 72px); }
+.landing-intro h1 { font-size: clamp(36px, 5.8vw, 70px); line-height: 1.03; margin: 12px 0 20px; letter-spacing: -.04em; }
+.landing-intro p { max-width: 52ch; color: var(--text-secondary); }
+.landing-intro .review-actions { align-items: center; margin-top: 26px; gap: 14px; }
+.landing-exams { font-weight: 650; font-size: .9rem; }
+.landing-photo { display: block; width: 100%; height: 100%; max-height: 680px; object-fit: cover; object-position: center 60%; }
+.landing-features { margin-block: 42px 60px; }
+.landing-features dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.landing-features dl > div { border-top: 1px solid var(--border); padding: 12px 0; }
+.landing-features dt { font-weight: 700; font-size: 1.08rem; }
+.landing-features dd { margin: 6px 0 0; color: var(--text-secondary); }
+@media (max-width: 760px) {
+    .landing-hero, .landing-features dl { grid-template-columns: 1fr; }
+    .landing-photo { height: 240px; }
+    .landing-header { flex-wrap: wrap; }
+}
 .bank-results, .review-answers { display: grid; gap: 12px; margin-top: 16px; min-width: 0; }
 .bank-card { min-width: 0; padding: 17px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .bank-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .bank-card-head h2 { font-size: 17px; font-weight: 650; }
 .bank-meta { color: var(--text-muted); font-size: 13px; }
+.task-difficulty { display: inline-flex; gap: 7px; align-items: center; color: var(--text-secondary); font-size: 13px; }
+.difficulty-dots { letter-spacing: 2px; }
+.task-difficulty.base .difficulty-dots { color: var(--success, #298056); }
+.task-difficulty.advanced .difficulty-dots { color: #a47819; }
+.task-difficulty.high .difficulty-dots { color: var(--danger, #b1483a); }
+.pick-row { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 8px 0; }
+.pick-row label { display: grid; gap: 4px; min-width: min(100%, 130px); }
+.pick-row input { max-width: 120px; }
+.pick-task { padding-block: 12px; border-top: 1px solid var(--border); margin-block: 8px; }
+.bank-results form > .bank-card { margin-bottom: 10px; }
 .bank-select {
     padding: 6px 11px;
     border: 1px solid var(--control-border);

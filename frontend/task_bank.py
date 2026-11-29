@@ -1,18 +1,36 @@
-"""Task bank backed by the existing Go catalog and worksheet draft endpoints."""
+"""Task bank and preview backed by the Go catalog and worksheet API."""
 
+import json
 from urllib.parse import urlencode
 
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 import backend_client as backend
 from learning_ui import request_error
 
 
-FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id")
+FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty")
 SUBJECTS = {"math": "Математика", "informatics": "Информатика"}
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
+EXAMS = {"ege": "ЕГЭ", "oge": "ОГЭ"}
+DIFFICULTIES = {"base": "Базовый", "advanced": "Средний", "high": "Сложный", "unknown": "Сложность не указана"}
+
+
+def label_tasks(tasks):
+    for task in tasks:
+        task["subject_label"] = SUBJECTS.get(task["subject"], task["subject"])
+        task["type_label"] = TASK_TYPES.get(task["task_type"], task["task_type"])
+        task["difficulty_label"] = DIFFICULTIES.get(task.get("difficulty"), DIFFICULTIES["unknown"])
+        task["exam_label"] = EXAMS.get(task.get("exam_type"), "")
+
+
+def teacher_profile(token):
+    profile = backend.get_json("/api/v1/me", token)
+    if profile["role"] != "teacher":
+        raise backend.BackendError(403, "Требуется роль преподавателя.")
+    return profile
 
 
 def draft_from_bank(request, token):
@@ -59,21 +77,111 @@ def teacher_bank(request):
     if before_id:
         query["before_id"] = before_id
     try:
-        profile = backend.get_json("/api/v1/me", token)
-        if profile["role"] != "teacher":
-            raise backend.BackendError(403, "Требуется роль преподавателя.")
+        profile = teacher_profile(token)
         page = backend.get_json("/api/v1/teacher/tasks?" + urlencode(query), token)
     except backend.BackendError as error:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": error.message}, status=error.status)
         return request_error(error)
-    for task in page["tasks"]:
-        task["subject_label"] = SUBJECTS.get(task["subject"], task["subject"])
-        task["type_label"] = TASK_TYPES.get(task["task_type"], task["task_type"])
+    label_tasks(page["tasks"])
+    if request.headers.get("Accept") == "application/json":
+        response = JsonResponse(page)
+        response["Cache-Control"] = "no-store"
+        return response
     response = render(request, "teacher_bank.html", {
         "profile": profile, "page_title": "Банк заданий", "active_page": "bank",
         "tasks": page["tasks"], "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
+        "exams": EXAMS, "difficulties": DIFFICULTIES,
         "first_url": "?" + urlencode(active_filters) if before_id else "",
         "next_url": "?" + urlencode({**active_filters, "before_id": page["next_before_id"]})
         if page["next_before_id"] else "",
+    })
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_POST
+def pick_bank_tasks(request):
+    try:
+        payload = json.loads(request.body)
+        if not isinstance(payload, dict):
+            raise ValueError
+    except (ValueError, UnicodeError):
+        return JsonResponse({"error": "Некорректные условия подбора."}, status=400)
+    try:
+        result = backend.get_json(
+            "/api/v1/teacher/tasks/pick", request.COOKIES.get("go_session", ""), "POST", payload,
+        )
+    except backend.BackendError as error:
+        return JsonResponse({"error": error.message}, status=error.status)
+    response = JsonResponse(result)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_http_methods(["GET", "POST"])
+def teacher_generate(request):
+    token = request.COOKIES.get("go_session", "")
+    try:
+        profile = teacher_profile(token)
+    except backend.BackendError as error:
+        return request_error(error)
+    subject = request.POST.get("subject", "informatics")
+    exam = request.POST.get("exam_type", "ege")
+    common = request.POST.get("difficulty", "")
+    columns = tuple(request.POST.getlist(field) for field in ("number", "count", "level"))
+    rows = list(zip(*columns)) or [("", "1", "")]
+    groups, error, status = [], "", 200
+    if request.method == "POST":
+        try:
+            if len({len(column) for column in columns}) != 1:
+                raise ValueError
+            requirements = [
+                {"task_number": int(number), "count": int(count),
+                 "difficulty": "" if level == "any" else level or common}
+                for number, count, level in rows
+            ]
+            result = backend.get_json("/api/v1/teacher/tasks/pick", token, "POST", {
+                "subject": subject, "exam_type": exam, "requirements": requirements,
+            })
+            groups = result["groups"]
+            for group in groups:
+                group["level_label"] = DIFFICULTIES.get(group["difficulty"], "Любая сложность")
+                label_tasks(group["tasks"])
+        except ValueError:
+            error, status = "Укажите номер и количество в каждой строке.", 400
+        except backend.BackendError as failure:
+            error, status = failure.message, failure.status
+    response = render(request, "teacher_generate.html", {
+        "profile": profile, "page_title": "Автоподбор варианта", "active_page": "bank",
+        "subjects": SUBJECTS, "exams": EXAMS, "difficulties": DIFFICULTIES,
+        "subject": subject, "exam": exam, "common": common, "rows": rows,
+        "groups": groups, "error": error,
+        "found": sum(len(group["tasks"]) for group in groups),
+        "missing": sum(group["missing"] for group in groups),
+    }, status=status)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_GET
+def teacher_worksheets(request):
+    before = request.GET.get("before_id", "0")
+    if len(before) > 19 or not before.isascii() or not before.isdecimal() or int(before) >= 2**63:
+        return request_error(backend.BackendError(400, "Некорректная страница вариантов."))
+    token = request.COOKIES.get("go_session", "")
+    try:
+        profile = teacher_profile(token)
+        result = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "before_id": before}), token)
+    except backend.BackendError as error:
+        return request_error(error)
+    worksheets = result["worksheets"]
+    for worksheet in worksheets:
+        worksheet["subject_label"] = SUBJECTS.get(worksheet["subject"], worksheet["subject"])
+    response = render(request, "teacher_worksheets.html", {
+        "profile": profile, "page_title": "Варианты", "active_page": "worksheets",
+        "worksheets": worksheets[:20], "total": result.get("total"),
+        "before": before != "0", "next_before": worksheets[19]["id"] if len(worksheets) > 20 else None,
     })
     response["Cache-Control"] = "no-store"
     return response

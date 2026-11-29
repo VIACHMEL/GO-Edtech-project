@@ -9,14 +9,14 @@ import backend_client as backend
 from pages import login, logout, account, backend_error
 
 from backend_client import get_teacher_groups, get_teacher_students
-from pages import index, register, teacher_builder, not_connected, solve
+from pages import index, login_help, register, teacher_builder, not_connected, solve
 from learning_ui import (
     accept_invitation, assign_worksheet, create_invitation, manage_assignment,
-    save_answer, save_worksheet, start_attempt, student_assignments, submit_attempt,
+    save_answer, save_worksheet, start_attempt, student_assignments, submit_attempt, teacher_assignment_progress,
     teacher_assignments, upload_answer_photo,
 )
 from reviews_ui import attempt_photo, publish_result, review_answer, student_result, teacher_review, teacher_reviews
-from task_bank import teacher_bank
+from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheets
 
 
 @require_GET
@@ -56,6 +56,26 @@ def teacher_students(request):
         "selected_student": selected_student,
         "close_url": "?" + urlencode({"q": query, "status": status}),
     })
+
+
+@require_GET
+def teacher_student_detail(request, student_id):
+    token = request.COOKIES.get("go_session", "")
+    try:
+        profile = backend.get_json("/api/v1/me", token)
+        if profile["role"] != "teacher":
+            raise backend.BackendError(403, "Требуется роль преподавателя.")
+        students = get_teacher_students(token=token)["students"]
+    except backend.BackendError as error:
+        return backend_error(request, error)
+    student = next((item for item in students if item["id"] == student_id), None)
+    if not student:
+        raise Http404("Ученик не найден")
+    response = render(request, "teacher_student_detail.html", {
+        "profile": profile, "page_title": student["name"], "active_page": "students", "student": student,
+    })
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @require_http_methods(["GET", "POST"])
@@ -135,11 +155,13 @@ def teacher_groups(request):
 
 urlpatterns = [
     path("login/", login),
+    path("login/help/", login_help, name="login-help"),
     path("logout/", logout),
     path("", index),
     path("register/", register),
     path("teacher/", account),
     path("teacher/students/", teacher_students),
+    path("teacher/students/<int:student_id>/", teacher_student_detail, name="teacher-student-detail"),
     path("teacher/students/invite/", create_invitation, name="teacher-invite"),
     path("teacher/groups/", teacher_groups),
     path("teacher/reviews/", teacher_reviews, name="teacher-reviews"),
@@ -147,6 +169,9 @@ urlpatterns = [
     path("teacher/reviews/<int:attempt>/answers/<int:item>/", review_answer, name="teacher-review-answer"),
     path("teacher/reviews/<int:attempt>/publish/", publish_result, name="teacher-publish-result"),
     path("teacher/bank/", teacher_bank, name="teacher-bank"),
+    path("teacher/bank/generate/", teacher_generate, name="teacher-generate"),
+    path("teacher/bank/pick/", pick_bank_tasks, name="teacher-pick-tasks"),
+    path("teacher/worksheets/", teacher_worksheets, name="teacher-worksheets"),
     path("teacher/builder/", teacher_builder),
     path("teacher/builder/save/", save_worksheet),
     path("teacher/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
@@ -161,6 +186,7 @@ urlpatterns = [
     path("teacher/assignments/", teacher_assignments),
     path("teacher/assignments/issue/", assign_worksheet),
     path("teacher/assignments/<int:assignment>/manage/", manage_assignment, name="teacher-manage-assignment"),
+    path("teacher/assignments/<int:assignment>/progress/", teacher_assignment_progress, name="teacher-assignment-progress"),
     path("student/assignments/<int:assignment>/start/", start_attempt),
     path("student/attempts/<int:attempt>/result/", student_result, name="student-result"),
     path("attempts/<int:attempt>/answers/<int:item>/photos/<str:filename>/", attempt_photo, name="attempt-photo"),

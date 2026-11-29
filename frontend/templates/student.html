@@ -4,6 +4,18 @@
     <div><h1>{{ profile.name }}</h1><p class="page-subtitle">{{ profile.email }}</p></div>
     <a class="button" href="/student/assignments/">Открыть мои задания</a>
 </div>
+<section class="bank-card student-work-card" aria-labelledby="student-current-heading">
+    <div>
+        <h2 id="student-current-heading">Мои работы</h2>
+        {% if student_work %}
+            <p><strong>{{ student_work.worksheet_title }}</strong></p>
+            {% if student_work.due_label %}<p class="bank-meta">Срок сдачи {{ student_work.due_label }} МСК</p>{% endif %}
+        {% else %}
+            <p class="bank-meta">Откройте список, чтобы посмотреть назначения и опубликованные результаты.</p>
+        {% endif %}
+    </div>
+    {% if student_work %}<a class="secondary-button" href="/student/assignments/?assignment={{ student_work.id }}">Открыть работу</a>{% endif %}
+</section>
 <details class="bank-card">
     <summary>Принять приглашение</summary>
     <form class="review-form" method="post" action="{% url 'student-accept-invitation' %}">

@@ -2,17 +2,17 @@
 {% load static %}
 {% block content %}
 <div class="page-heading"><div><h1>Конструктор вариантов</h1><p class="page-subtitle">Выберите задания и определите порядок</p></div><button class="button" type="button" id="builder-save" disabled>Сохранить черновик</button></div>
-<section aria-labelledby="saved-drafts">
-    <h2 class="section-title" id="saved-drafts">Мои черновики</h2>
-    <a href="/teacher/builder/">Новый вариант</a>
+<div class="review-actions">
+    <a class="text-link" href="{% url 'teacher-worksheets' %}">К вариантам</a>
     <a class="text-link" href="{% url 'teacher-bank' %}">Открыть банк заданий</a>
-    <ul>{% for draft in drafts %}<li><a href="?draft={{ draft.id }}">{{ draft.title }}</a></li>{% empty %}<li>На этой странице черновиков нет.</li>{% endfor %}</ul>
-    {% if next_before %}<a href="?before={{ next_before }}">Следующая страница вариантов</a>{% endif %}
     <button class="secondary-button" type="button" id="builder-import" hidden>Перенести старый черновик из браузера</button>
-</section>
+</div>
 {% if worksheet %}
     <section class="bank-card" aria-labelledby="worksheet-published">
         <h2 class="section-title" id="worksheet-published">Назначить работу · {{ worksheet.title }}</h2>
+        {% if worksheet.items %}<details><summary>Состав · {{ worksheet.items|length }} заданий</summary>
+            <ol>{% for item in worksheet.items %}<li>Версия {{ item.task_version_id }} · {{ item.max_score }} балла</li>{% endfor %}</ol>
+        </details>{% endif %}
         <form method="post" action="/teacher/assignments/issue/" class="review-form">
             {% csrf_token %}
             <input type="hidden" name="worksheet_id" value="{{ worksheet.id }}">
@@ -51,7 +51,16 @@
 {% endif %}
 <div id="builder-replacement" hidden>
     <p class="form-notice" id="builder-replacement-message" role="status" tabindex="-1"></p>
-    <button class="secondary-button" id="builder-cancel-replacement" type="button">Отменить замену</button>
+    <form id="builder-replacement-search" class="bank-filter-form">
+        <label>ID задачи <input class="text-input" name="id" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required></label>
+        <button class="secondary-button" type="submit">Найти в банке</button>
+        <button class="secondary-button" id="builder-cancel-replacement" type="button">Отменить замену</button>
+    </form>
+    <div id="builder-replacement-preview" class="bank-card" hidden>
+        <div class="task-condition" id="builder-replacement-condition"></div>
+        <ul class="task-materials" id="builder-replacement-materials" hidden></ul>
+        <button class="button" id="builder-apply-replacement" type="button">Заменить этой задачей</button>
+    </div>
 </div>
 <div class="builder-layout">
     <aside class="task-bank" aria-labelledby="bank-title">
@@ -90,6 +99,15 @@
         <input class="text-input" id="variant-title" maxlength="120" value="{{ builder.draft_title }}">
         <div class="section-heading editor-heading"><h2 class="section-title">Задания</h2><span class="section-hint" id="builder-summary"></span></div>
         <ol id="selected-tasks" class="selected-tasks"></ol>
+        <div id="builder-auto-panel" hidden>
+            <form id="builder-auto-replace" class="bank-filter-form">
+                <label>Экзамен <select name="exam_type" class="text-input"><option value="ege">ЕГЭ</option><option value="oge">ОГЭ</option></select></label>
+                <label>Сложность <select name="difficulty" class="text-input">
+                    <option value="">Любая</option><option value="base">Базовый</option><option value="advanced">Средний</option><option value="high">Сложный</option>
+                </select></label>
+                <button class="secondary-button" type="submit">Заменить отмеченные автоматически</button>
+            </form>
+        </div>
         <p class="empty-state" id="builder-empty" hidden>Добавьте первое задание из банка слева.</p>
         <form method="post" action="/teacher/builder/" id="builder-publish" class="registration-form">
             {% csrf_token %}
@@ -102,4 +120,4 @@
 </div>
 {{ builder|json_script:"builder-data" }}
 {% endblock %}
-{% block scripts %}<script src="{% static 'builder.js' %}?v=2" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'builder.js' %}?v=4" defer></script>{% endblock %}

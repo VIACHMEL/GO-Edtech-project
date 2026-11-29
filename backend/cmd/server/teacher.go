@@ -176,10 +176,18 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 	if catalog {
 		exactID, exactErr := optionalTaskID(query.Get("id"))
 		beforeID, beforeErr := optionalTaskID(query.Get("before_id"))
-		if exactErr != nil || beforeErr != nil {
+		exam, difficulty := query.Get("exam_type"), query.Get("difficulty")
+		if exactErr != nil || beforeErr != nil || (exam != "" && exam != "oge" && exam != "ege") {
 			sendError(w, db.ErrValidation)
 			return
 		}
+		switch difficulty {
+		case "", "base", "advanced", "high", "unknown":
+		default:
+			sendError(w, db.ErrValidation)
+			return
+		}
+		filter.ExamType, filter.Difficulty = exam, difficulty
 		var page db.TaskCatalogPage
 		page, err = store.ListTaskCatalog(r.Context(), filter, exactID, beforeID)
 		tasks, nextBeforeID = page.Tasks, page.NextBeforeID
@@ -190,27 +198,10 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		sendError(w, err)
 		return
 	}
-	versions := make([]int64, 0, len(tasks))
-	for _, task := range tasks {
-		versions = append(versions, task.CurrentVersionID)
-	}
-	conditions, err := store.TaskConditions(r.Context(), versions)
+	result, err := publicTasks(r, store, tasks)
 	if err != nil {
 		sendError(w, err)
 		return
-	}
-	result := make([]map[string]any, 0, len(tasks))
-	for _, task := range tasks {
-		// Only public task fields: no answer, solution or parser metadata.
-		presentation := boardhttp.PresentCondition(conditions[task.CurrentVersionID],
-			fmt.Sprintf("/api/v1/teacher/task-versions/%d/materials/", task.CurrentVersionID))
-		result = append(result, map[string]any{
-			"id": task.ID, "current_version_id": task.CurrentVersionID,
-			"subject": task.Subject, "task_number": task.TaskNumber, "year": task.Year,
-			"task_type": task.TaskType, "content_text": task.ContentText,
-			"source_site": task.SourceSite, "source_url": task.SourceURL,
-			"condition_html": presentation.HTML, "materials": presentation.Materials,
-		})
 	}
 	if catalog {
 		sendJSON(w, 200, struct {
@@ -220,6 +211,72 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		return
 	}
 	sendJSON(w, 200, result)
+}
+
+func publicTasks(r *http.Request, store *db.DB, tasks []*db.Task) ([]map[string]any, error) {
+	versions := make([]int64, 0, len(tasks))
+	for _, task := range tasks {
+		versions = append(versions, task.CurrentVersionID)
+	}
+	conditions, err := store.TaskConditions(r.Context(), versions)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]map[string]any, 0, len(tasks))
+	for _, task := range tasks {
+		// Only public task fields: no answer, solution or parser metadata.
+		presentation := boardhttp.PresentCondition(conditions[task.CurrentVersionID],
+			fmt.Sprintf("/api/v1/teacher/task-versions/%d/materials/", task.CurrentVersionID))
+		result = append(result, map[string]any{
+			"id": task.ID, "current_version_id": task.CurrentVersionID,
+			"subject": task.Subject, "task_number": task.TaskNumber, "year": task.Year,
+			"exam_type": task.ExamType, "difficulty": db.TaskDifficulty(task),
+			"task_type": task.TaskType, "content_text": task.ContentText,
+			"source_site": task.SourceSite, "source_url": task.SourceURL,
+			"condition_html": presentation.HTML, "materials": presentation.Materials,
+		})
+	}
+	return result, nil
+}
+
+func pickTeacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+	user, err := currentUser(r, store, sessions)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	if user.Role != "teacher" {
+		sendJSON(w, 403, map[string]string{"error": "Требуется роль преподавателя"})
+		return
+	}
+	var input db.TaskPickRequest
+	if !readJSON(w, r, &input) {
+		return
+	}
+	groups, err := store.PickTaskGroups(r.Context(), input)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	var tasks []*db.Task
+	for _, group := range groups {
+		tasks = append(tasks, group.Tasks...)
+	}
+	public, err := publicTasks(r, store, tasks)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	result := make([]map[string]any, 0, len(groups))
+	for _, g := range groups {
+		result = append(result, map[string]any{
+			"task_number": g.TaskNumber, "difficulty": g.Difficulty, "count": g.Count,
+			"missing": g.Missing, "tasks": public[:len(g.Tasks)],
+		})
+		public = public[len(g.Tasks):]
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	sendJSON(w, 200, map[string]any{"groups": result})
 }
 
 func optionalTaskID(value string) (int64, error) {

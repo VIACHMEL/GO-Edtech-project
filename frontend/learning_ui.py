@@ -3,6 +3,7 @@
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -160,28 +161,54 @@ def manage_assignment(request, assignment):
 def assignment_list(request, role, review_mode=False):
     token = request.COOKIES.get("go_session", "")
     progress = None
+    teacher_homework = role == "teacher" and not review_mode
+    tab = "active" if teacher_homework and request.GET.get("tab") == "active" else "deliveries"
+    filter_student = request.GET.get("student", "") if teacher_homework else ""
+    before = request.GET.get("before_id", "") if teacher_homework else ""
+    if before and not re.fullmatch(r"[1-9][0-9]{0,18}", before):
+        return request_error(backend.BackendError(400, "Некорректная страница работ."))
+    list_path = f"/api/v1/{role}/assignments" + ("?before_id=" + before if before else "")
     try:
         profile = backend.get_json("/api/v1/me", token)
-        assignments = backend.get_json(f"/api/v1/{role}/assignments", token)
+        assignments = backend.get_json(list_path, token)
         students = {}
         if role == "teacher":
             students = {s["id"]: s for s in backend.get_teacher_students(token=token)["students"]}
-        selected = next((a for a in assignments if str(a["id"]) == request.GET.get("assignment")), None)
+        selected_id = request.GET.get("assignment", "")
+        selected = next((a for a in assignments if str(a["id"]) == selected_id), None)
+        if selected is None and re.fullmatch(r"[1-9][0-9]{0,18}", selected_id):
+            selected = backend.get_json(f"/api/v1/assignments/{selected_id}", token)
         attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected else []
-        if role == "teacher" and not review_mode and selected and selected["status"] == "active" and attempts:
-            latest = max(attempts, key=lambda attempt: attempt["attempt_no"])
-            answers = backend.get_json(f"/api/v1/attempts/{latest['id']}/answers", token)
-            if answers:
-                progress = {"total": len(answers), "saved": sum(answer["live_state"] != -1 for answer in answers)}
+        if teacher_homework and selected and selected["status"] == "active" and attempts:
+            progress = saved_attempt_progress(attempts, token)
     except backend.BackendError as error:
         return request_error(error)
-    for assignment in assignments:
+    next_before = assignments[-1]["id"] if teacher_homework and len(assignments) == 20 else None
+    rows = assignments if selected is None or selected in assignments else [*assignments, selected]
+    for assignment in rows:
         assignment["student"] = students.get(assignment["student_id"])
         due_at = assignment.get("due_at")
         deadline = parse_datetime(due_at).astimezone(MOSCOW) if due_at else None
         if deadline:
             assignment["local_deadline"] = deadline.strftime("%d.%m.%Y, %H:%M")
             assignment["deadline_input"] = deadline.strftime("%Y-%m-%dT%H:%M")
+        if teacher_homework:
+            query = {"assignment": assignment["id"], "tab": tab}
+            if filter_student:
+                query["student"] = filter_student
+            if before:
+                query["before_id"] = before
+            assignment["open_url"] = "/teacher/assignments/?" + urlencode(query)
+    deliveries = {}
+    if teacher_homework:
+        if filter_student:
+            assignments = [a for a in assignments if str(a["student_id"]) == filter_student]
+        if tab == "active":
+            assignments = [a for a in assignments if a["status"] == "active"]
+        else:
+            for a in assignments:
+                key = a.get("distribution_id") or a["id"]
+                deliveries.setdefault(key, {"title": a["worksheet_title"], "recipients": []})["recipients"].append(a)
     base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
     title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
     if review_mode:
@@ -191,11 +218,40 @@ def assignment_list(request, role, review_mode=False):
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
         "page_title": title, "active_page": "reviews" if review_mode else "assignments", "base_url": base,
         "assignments": assignments, "selected": selected, "attempts": attempts,
-        "progress": progress,
+        "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,
+        "deliveries": deliveries.values(), "filter_student": students.get(int(filter_student))
+        if filter_student.isascii() and filter_student.isdecimal() and len(filter_student) <= 19 else None,
+        "before_id": before, "next_before_id": next_before,
         "is_teacher": role == "teacher", "review_mode": review_mode,
         "can_start": selected and selected["status"] == "active" and role == "student"
         and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected["max_attempts"]),
     })
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def saved_attempt_progress(attempts, token):
+    if not attempts:
+        return None
+    latest = max(attempts, key=lambda attempt: attempt["attempt_no"])
+    answers = backend.get_json(f"/api/v1/attempts/{latest['id']}/answers", token)
+    if not answers:
+        return None
+    return {"total": len(answers), "saved": sum(answer["live_state"] != -1 for answer in answers)}
+
+
+@require_GET
+def teacher_assignment_progress(request, assignment):
+    token = request.COOKIES.get("go_session", "")
+    try:
+        profile = backend.get_json("/api/v1/me", token)
+        if profile["role"] != "teacher":
+            raise backend.BackendError(403, "Требуется роль преподавателя.")
+        attempts = backend.get_json(f"/api/v1/assignments/{assignment}/attempts", token)
+        progress = saved_attempt_progress(attempts, token)
+    except backend.BackendError as error:
+        return JsonResponse({"error": error.message}, status=error.status)
+    response = JsonResponse({"progress": progress})
     response["Cache-Control"] = "no-store"
     return response
 

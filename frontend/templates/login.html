@@ -16,7 +16,10 @@
             <input class="text-input" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
             <button type="button" data-password-toggle aria-controls="login-password" hidden>Показать</button>
         </div>
-        <label class="auth-remember"><input type="checkbox" name="remember"{% if remember %} checked{% endif %}> Запомнить меня</label>
+        <div class="auth-options">
+            <label class="auth-remember"><input type="checkbox" name="remember"{% if remember %} checked{% endif %}> Запомнить меня</label>
+            <a class="text-link" href="{% url 'login-help' %}">Проблема со входом?</a>
+        </div>
         <button class="button" type="submit">Войти</button>
     </form>
 {% endblock %}

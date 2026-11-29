@@ -16,7 +16,7 @@ func TestTaskCatalogFiltersBeforePaginationAndFindsExactID(t *testing.T) {
 	})
 	for i, number := range []int{1, 1, 1, 2} {
 		task, err := f.db.AddTask(f.ctx, &Task{
-			SourceURL: fmt.Sprintf("https://example.test/catalog/%d/%d", f.stamp, i),
+			SourceURL:  fmt.Sprintf("https://example.test/catalog/%d/%d", f.stamp, i),
 			SourceSite: "test", Subject: "math", Year: 2969, ExamType: "ege",
 			TaskNumber: number, TaskType: "short_answer", ContentText: "Catalog task", Answer: "42",
 		})
@@ -47,5 +47,41 @@ func TestTaskCatalogFiltersBeforePaginationAndFindsExactID(t *testing.T) {
 	legacy, err := f.db.ListTasks(f.ctx, filter)
 	if err != nil || len(legacy) != 2 {
 		t.Fatalf("legacy selection has %d tasks, err = %v", len(legacy), err)
+	}
+}
+
+func TestPickTaskGroupsSeparatesLevelsAndReportsShortage(t *testing.T) {
+	f := newBlock1Fixture(t)
+	ids := make([]int64, 0, 3)
+	t.Cleanup(func() {
+		if _, err := f.pool.Exec(context.Background(), "DELETE FROM tasks WHERE id=ANY($1::bigint[])", ids); err != nil {
+			t.Error(err)
+		}
+	})
+	for i, level := range []string{"base", "base", "advanced"} {
+		task, err := f.db.AddTask(f.ctx, &Task{
+			SourceURL:  fmt.Sprintf("https://example.test/pick/%d/%d", f.stamp, i),
+			SourceSite: "test", Subject: "math", Year: 2026, ExamType: "ege",
+			TaskNumber: 901, TaskType: "short_answer", ContentText: "Pick task", Answer: "42",
+			Metadata: map[string]any{"difficulty": level},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, task.TaskID)
+	}
+	groups, err := f.db.PickTaskGroups(f.ctx, TaskPickRequest{
+		Subject: "math", ExamType: "ege", ExcludeTaskIDs: []int64{ids[0]},
+		Requirements: []TaskRequirement{
+			{TaskNumber: 901, Count: 2},
+			{TaskNumber: 901, Difficulty: "advanced", Count: 1},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 2 || len(groups[0].Tasks) != 1 || groups[0].Tasks[0].ID != ids[1] ||
+		groups[0].Missing != 1 || len(groups[1].Tasks) != 1 || groups[1].Tasks[0].ID != ids[2] || groups[1].Missing != 0 {
+		t.Fatalf("unexpected selection: %+v", groups)
 	}
 }

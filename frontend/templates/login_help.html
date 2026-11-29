@@ -1,0 +1,11 @@
+{% extends "auth_base.html" %}
+{% block title %}Помощь со входом{% endblock %}
+{% block auth_navigation %}
+    <a href="/login/">Вход</a><a href="/register/">Регистрация</a>
+{% endblock %}
+{% block auth_content %}
+    <h1 id="auth-title">Не получается войти?</h1>
+    <p class="auth-subtitle">Проверьте почту или логин, под которым регистрировались, и раскладку клавиатуры.</p>
+    <p>Если пароль потерян, обратитесь к администратору вашей платформы. Для регистрации нужен отдельный аккаунт преподавателя или ученика.</p>
+    <a class="button button-link" href="/login/">Вернуться ко входу</a>
+{% endblock %}

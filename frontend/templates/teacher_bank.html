@@ -3,13 +3,28 @@
 {% block content %}
 <div class="page-heading">
     <div><h1>Банк заданий</h1><p class="page-subtitle">Математика и информатика</p></div>
-    <button class="button" type="submit" form="bank-draft" id="bank-build">Собрать вариант</button>
+    <div class="review-actions">
+        <a class="secondary-button" href="{% url 'teacher-generate' %}">Автоподбор</a>
+        <button class="button" type="submit" form="bank-draft" id="bank-build">Собрать вариант</button>
+    </div>
 </div>
 <form class="bank-filter-form" method="get" action="{% url 'teacher-bank' %}">
     <label>Предмет
         <select class="text-input" name="subject">
             <option value="">Все предметы</option>
             {% for code, name in subjects.items %}<option value="{{ code }}"{% if filters.subject == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Экзамен
+        <select class="text-input" name="exam_type">
+            <option value="">Все экзамены</option>
+            {% for code, label in exams.items %}<option value="{{ code }}"{% if filters.exam_type == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Сложность
+        <select class="text-input" name="difficulty">
+            <option value="">Любая</option>
+            {% for code, label in difficulties.items %}<option value="{{ code }}"{% if filters.difficulty == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
     </label>
     <label>Год <input class="text-input" type="number" name="year" value="{{ filters.year }}" min="0"></label>
@@ -47,6 +62,7 @@
                 <div>
                     <p class="bank-meta" data-bank-label>{{ task.subject_label }} · № {{ task.task_number }} · ID {{ task.id }}{% if task.year %} · {{ task.year }}{% endif %}</p>
                     {% if task.type_label %}<h2>{{ task.type_label }}</h2>{% endif %}
+                    {% include "task_difficulty.html" %}
                 </div>
                 <label class="bank-select">
                     <input type="checkbox" name="task" value="{{ task.current_version_id }}:{{ task.subject }}">

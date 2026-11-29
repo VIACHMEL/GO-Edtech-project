@@ -1,0 +1,6 @@
+<span class="task-difficulty {{ task.difficulty|default:'unknown' }}">
+    {% if task.difficulty == "base" %}<span class="difficulty-dots" aria-hidden="true">●</span>
+    {% elif task.difficulty == "advanced" %}<span class="difficulty-dots" aria-hidden="true">●●</span>
+    {% elif task.difficulty == "high" %}<span class="difficulty-dots" aria-hidden="true">●●●</span>{% endif %}
+    {{ task.difficulty_label }}
+</span>

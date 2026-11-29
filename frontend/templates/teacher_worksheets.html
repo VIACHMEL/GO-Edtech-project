@@ -1,0 +1,31 @@
+{% extends "teacher_base.html" %}
+{% block content %}
+<div class="page-heading">
+    <div><h1>Варианты</h1><p class="page-subtitle">Черновики и готовые работы</p></div>
+    <div class="review-actions">
+        <a class="secondary-button" href="{% url 'teacher-generate' %}">Автоподбор</a>
+        <a class="button" href="/teacher/builder/">Новый вариант</a>
+    </div>
+</div>
+<section class="collection-main table-scroll" aria-label="Мои варианты">
+    <table class="data-table">
+        <thead><tr><th scope="col">Название</th><th scope="col">Предмет</th><th scope="col">Статус</th><th scope="col">Попытки</th></tr></thead>
+        <tbody>
+            {% for item in worksheets %}
+            <tr>
+                <td>{% if item.status == "draft" %}<a href="/teacher/builder/?draft={{ item.id }}">{{ item.title }}</a>
+                    {% elif item.status == "published" %}<a href="/teacher/builder/?worksheet={{ item.id }}">{{ item.title }}</a>
+                    {% else %}{{ item.title }}{% endif %}</td>
+                <td>{{ item.subject_label }}</td>
+                <td>{% if item.status == "draft" %}Черновик{% elif item.status == "published" %}Опубликован{% else %}В архиве{% endif %}</td>
+                <td>{{ item.max_attempts|default:"—" }}</td>
+            </tr>
+            {% empty %}<tr><td colspan="4">Вариантов пока нет. Начните с банка или автоподбора.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</section>
+{% if before or next_before %}<nav class="review-actions" aria-label="Страницы вариантов">
+    {% if before %}<a class="secondary-button" href="{% url 'teacher-worksheets' %}">К началу</a>{% endif %}
+    {% if next_before %}<a class="secondary-button" href="?before_id={{ next_before }}">Следующие варианты</a>{% endif %}
+</nav>{% endif %}
+{% endblock %}

@@ -17,11 +17,12 @@
     <section class="bank-card" aria-labelledby="overview-prepare">
         <h2 id="overview-prepare">Подготовить работу</h2>
         <a class="overview-row" href="{% url 'teacher-bank' %}"><strong>Банк заданий</strong><span>Прочитать условия и выбрать задачи</span></a>
-        <a class="overview-row" href="/teacher/builder/"><strong>Варианты</strong><span>Продолжить редактирование черновика</span></a>
+        <a class="overview-row" href="{% url 'teacher-worksheets' %}"><strong>Варианты</strong><span>Открыть черновики и опубликованные работы</span></a>
+        <a class="overview-row" href="{% url 'teacher-generate' %}"><strong>Автоподбор</strong><span>Указать номера, количество и сложность</span></a>
     </section>
     <section class="bank-card" aria-labelledby="overview-answers">
         <h2 id="overview-answers">Работы учеников</h2>
-        <a class="overview-row" href="/teacher/assignments/"><strong>Открыть назначения</strong><span>Посмотреть работы и попытки учеников</span></a>
+        <a class="overview-row" href="/teacher/assignments/?tab=active"><strong>Активные работы</strong><span>Проверить сроки и попытки учеников</span></a>
         <a class="overview-row" href="{% url 'teacher-reviews' %}"><strong>Перейти к проверке</strong><span>Выбрать работу и проверить сданные ответы</span></a>
     </section>
 </div>
