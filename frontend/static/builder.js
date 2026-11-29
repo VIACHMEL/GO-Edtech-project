@@ -106,7 +106,8 @@ function canReplace(index, task) {
 }
 function validateSelection() {
     const subject = selected[0]?.subject;
-    if (!titleInput.value.trim() || titleInput.value.trim().length > 120 || !subject ||
+    const title = titleInput.value.trim();
+    if (!title || [...title].length > titleInput.maxLength || !subject ||
         selected.length > 100 || selected.some(task => task.subject !== subject ||
             !Number.isSafeInteger(task.task_version_id) || task.task_version_id <= 0) ||
         !maxAttempts.checkValidity()) {
@@ -335,7 +336,7 @@ importButton.addEventListener("click", () => {
         selected = restored.map(task => ({...task, task_version_id: task.current_version_id, max_score: "1.00", settings: {}}));
         replacementMarks.clear();
         replacementIndex = null;
-        titleInput.value = saved.title.slice(0, 120);
+        titleInput.value = [...saved.title].slice(0, titleInput.maxLength).join("");
         importedLegacy = true;
         renderSelectedTasks();
         builderStatus.textContent = "Старый черновик открыт. Нажмите «Сохранить черновик» для записи на сервер.";

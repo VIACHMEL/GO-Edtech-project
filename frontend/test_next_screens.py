@@ -44,3 +44,25 @@ class NextScreenTests(SimpleTestCase):
         response = self.client.get("/teacher/students/17/")
         self.assertEqual(response.status_code, 403)
         api.assert_called_once()
+
+    @patch("backend_client.get_json", return_value={"id": 48})
+    def test_worksheet_clone_uses_existing_go_action_and_opens_new_draft(self, api):
+        self.client.cookies["go_session"] = "session"
+        response = self.client.post("/teacher/worksheets/12/clone/", {"title": "  Копия · Контрольная Б  "})
+        self.assertRedirects(response, "/teacher/builder/?draft=48", fetch_redirect_response=False)
+        api.assert_called_once_with("/api/v1/teacher/worksheets/12/clone", "session", "POST",
+                                    {"title": "Копия · Контрольная Б"})
+
+    @patch("backend_client.get_json", return_value={"ok": True})
+    def test_archive_keeps_the_current_worksheet_page(self, api):
+        self.client.cookies["go_session"] = "session"
+        response = self.client.post("/teacher/worksheets/12/archive/", {"before_id": "24"})
+        self.assertRedirects(response, "/teacher/worksheets/?before_id=24", fetch_redirect_response=False)
+        api.assert_called_once_with("/api/v1/teacher/worksheets/12/archive", "session", "POST", None)
+
+    @patch("backend_client.get_json")
+    def test_worksheet_actions_require_post_and_allow_only_clone_and_archive(self, api):
+        self.assertEqual(self.client.get("/teacher/worksheets/12/clone/").status_code, 405)
+        self.assertEqual(self.client.post("/teacher/worksheets/12/publish/").status_code, 404)
+        self.assertEqual(self.client.post("/teacher/worksheets/12/clone/", {"title": " "}).status_code, 400)
+        api.assert_not_called()

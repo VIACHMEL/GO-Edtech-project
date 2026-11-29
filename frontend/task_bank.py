@@ -3,7 +3,7 @@
 import json
 from urllib.parse import urlencode
 
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
@@ -16,6 +16,7 @@ SUBJECTS = {"math": "Математика", "informatics": "Информатик
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
 EXAMS = {"ege": "ЕГЭ", "oge": "ОГЭ"}
 DIFFICULTIES = {"base": "Базовый", "advanced": "Средний", "high": "Сложный", "unknown": "Сложность не указана"}
+WORKSHEET_TITLE_LIMIT = 200
 
 
 def label_tasks(tasks):
@@ -164,10 +165,14 @@ def teacher_generate(request):
     return response
 
 
+def valid_worksheet_cursor(value):
+    return len(value) <= 19 and value.isascii() and value.isdecimal() and int(value) < 2**63
+
+
 @require_GET
 def teacher_worksheets(request):
     before = request.GET.get("before_id", "0")
-    if len(before) > 19 or not before.isascii() or not before.isdecimal() or int(before) >= 2**63:
+    if not valid_worksheet_cursor(before):
         return request_error(backend.BackendError(400, "Некорректная страница вариантов."))
     token = request.COOKIES.get("go_session", "")
     try:
@@ -178,10 +183,37 @@ def teacher_worksheets(request):
     worksheets = result["worksheets"]
     for worksheet in worksheets:
         worksheet["subject_label"] = SUBJECTS.get(worksheet["subject"], worksheet["subject"])
+        worksheet["clone_title"] = f"Копия · {worksheet['title']}"[:WORKSHEET_TITLE_LIMIT]
     response = render(request, "teacher_worksheets.html", {
         "profile": profile, "page_title": "Варианты", "active_page": "worksheets",
         "worksheets": worksheets[:20], "total": result.get("total"),
         "before": before != "0", "next_before": worksheets[19]["id"] if len(worksheets) > 20 else None,
+        "before_id": before, "title_limit": WORKSHEET_TITLE_LIMIT,
     })
     response["Cache-Control"] = "no-store"
     return response
+
+
+@require_POST
+def teacher_worksheet_action(request, worksheet_id, action):
+    if action not in {"clone", "archive"} or not 0 < worksheet_id < 2**63:
+        raise Http404("Действие с вариантом не найдено.")
+    token = request.COOKIES.get("go_session", "")
+    before = request.POST.get("before_id", "0")
+    payload = None
+    if action == "clone":
+        title = request.POST.get("title", "").strip()
+        if not 1 <= len(title) <= WORKSHEET_TITLE_LIMIT:
+            return request_error(backend.BackendError(400, "Введите название копии длиной до 200 символов."))
+        payload = {"title": title}
+    elif not valid_worksheet_cursor(before):
+        return request_error(backend.BackendError(400, "Некорректная страница вариантов."))
+    try:
+        result = backend.get_json(f"/api/v1/teacher/worksheets/{worksheet_id}/{action}", token, "POST", payload)
+    except backend.BackendError as error:
+        return request_error(error)
+    if action == "clone":
+        return redirect("/teacher/builder/?" + urlencode({"draft": result["id"]}))
+    if before != "0":
+        return redirect("/teacher/worksheets/?" + urlencode({"before_id": before}))
+    return redirect("teacher-worksheets")

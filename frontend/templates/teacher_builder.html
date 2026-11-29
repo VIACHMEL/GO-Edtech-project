@@ -96,7 +96,7 @@
     <section class="variant-editor" aria-labelledby="editor-title">
         <h2 class="visually-hidden" id="editor-title">Состав варианта</h2>
         <label class="field-label" for="variant-title">Название варианта</label>
-        <input class="text-input" id="variant-title" maxlength="120" value="{{ builder.draft_title }}">
+        <input class="text-input" id="variant-title" maxlength="200" value="{{ builder.draft_title }}">
         <div class="section-heading editor-heading"><h2 class="section-title">Задания</h2><span class="section-hint" id="builder-summary"></span></div>
         <ol id="selected-tasks" class="selected-tasks"></ol>
         <div id="builder-auto-panel" hidden>
@@ -120,4 +120,4 @@
 </div>
 {{ builder|json_script:"builder-data" }}
 {% endblock %}
-{% block scripts %}<script src="{% static 'builder.js' %}?v=4" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'builder.js' %}?v=5" defer></script>{% endblock %}

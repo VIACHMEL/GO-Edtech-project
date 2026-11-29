@@ -16,7 +16,7 @@ from learning_ui import (
     teacher_assignments, upload_answer_photo,
 )
 from reviews_ui import attempt_photo, publish_result, review_answer, student_result, teacher_review, teacher_reviews
-from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheets
+from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheet_action, teacher_worksheets
 
 
 @require_GET
@@ -172,6 +172,7 @@ urlpatterns = [
     path("teacher/bank/generate/", teacher_generate, name="teacher-generate"),
     path("teacher/bank/pick/", pick_bank_tasks, name="teacher-pick-tasks"),
     path("teacher/worksheets/", teacher_worksheets, name="teacher-worksheets"),
+    path("teacher/worksheets/<int:worksheet_id>/<str:action>/", teacher_worksheet_action, name="teacher-worksheet-action"),
     path("teacher/builder/", teacher_builder),
     path("teacher/builder/save/", save_worksheet),
     path("teacher/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
