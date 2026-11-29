@@ -36,7 +36,7 @@
                 {% if teacher_homework %}<th scope="col">Прогресс</th><th scope="col">Действия</th>{% endif %}</tr></thead>
             <tbody>
                 {% for work in assignments %}
-                    <tr><td><a href="{% if work.open_url %}{{ work.open_url }}{% else %}{{ base_url }}?assignment={{ work.id }}{% endif %}">{{ work.worksheet_title }}</a></td>
+                    <tr><td><a href="{{ work.open_url }}"{% if selected.id == work.id %} aria-current="true"{% endif %}>{{ work.worksheet_title }}</a></td>
                         {% if is_teacher %}<td>
                             {% if work.student.initials %}<span class="small-avatar" aria-hidden="true">{{ work.student.initials }}</span>{% endif %}
                             {{ work.student.name|default:"—" }}
@@ -53,9 +53,9 @@
             </tbody>
         </table></div>
         {% endif %}
-        {% if before_id or next_before_id %}<nav class="review-actions" aria-label="Страницы домашних работ">
-            {% if before_id %}<a class="secondary-button" href="?tab={{ homework_tab }}{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">К началу</a>{% endif %}
-            {% if next_before_id %}<a class="secondary-button" href="?tab={{ homework_tab }}&amp;before_id={{ next_before_id }}{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">Следующие работы</a>{% endif %}
+        {% if first_page or next_page %}<nav class="review-actions" aria-label="Страницы домашних работ">
+            {% if first_page %}<a class="secondary-button" href="{{ first_page }}">К началу</a>{% endif %}
+            {% if next_page %}<a class="secondary-button" href="{{ next_page }}">Следующие работы</a>{% endif %}
         </nav>{% endif %}
     </section>
     {% if selected %}

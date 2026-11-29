@@ -73,3 +73,37 @@ class HistoryTests(SimpleTestCase):
         response = self.client.post("/teacher/reviews/9/correction/", {"item": ["50"]})
         self.assertEqual(response.status_code, 404)
         self.assertEqual(api.call_count, 2)
+
+    @patch("backend_client.get_json")
+    def test_student_comments_link_only_published_feedback_to_the_original_position(self, api):
+        data = {
+            "/api/v1/me": {"id": 5, "role": "student"},
+            "/api/v1/student/assignments?limit=11&before_id=50": [
+                {"id": 8, "worksheet_id": 3, "student_id": 5, "worksheet_title": "Уравнения"},
+            ],
+            "/api/v1/assignments/8/attempts": [
+                {"id": 11, "status": "reviewed", "attempt_no": 1, "submitted_at": "2026-11-29T09:00:00Z",
+                 "result_published_at": "2026-11-29T11:00:00Z"},
+                {"id": 12, "status": "submitted", "attempt_no": 2, "submitted_at": "2026-11-29T12:00:00Z"},
+            ],
+            "/api/v1/attempts/11/answers": [
+                {"worksheet_item_id": 41, "position": 1, "result": {"comment": "Проверь знак < 0"}},
+                {"worksheet_item_id": 42, "position": 2, "result": {"comment": ""}},
+            ],
+        }
+        api.side_effect = lambda path, token: data[path]
+        response = self.client.get("/student/comments/?from=2026-11-29&before_id=50")
+        self.assertContains(response, "Проверь знак &lt; 0")
+        self.assertContains(response, "/student/attempts/11/result/#answer-41")
+        self.assertContains(response, '/student/comments/?from=2026-11-29')
+        self.assertNotContains(response, "#answer-42")
+        self.assertNotContains(response, "/student/attempts/12/result/")
+        self.assertEqual(response["Cache-Control"], "no-store")
+        api.assert_any_call("/api/v1/student/assignments?limit=11&before_id=50", "session")
+
+    @patch("backend_client.get_json")
+    def test_student_comments_reject_teacher_session(self, api):
+        api.return_value = {"id": 2, "role": "teacher"}
+        response = self.client.get("/student/comments/")
+        self.assertEqual(response.status_code, 403)
+        api.assert_called_once_with("/api/v1/me", "session")

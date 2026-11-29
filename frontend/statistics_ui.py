@@ -34,7 +34,7 @@ def summarize_results(rows):
             "percent": round(score * 100 / maximum) if maximum else None}
 
 
-def read_result_history(assignments, start, end, students, token, role):
+def read_result_history(assignments, start, end, students, token, role, *, comments_only=False):
     candidates = []
     for assignment in assignments:
         attempts = backend.get_json(f"/api/v1/assignments/{assignment['id']}/attempts", token)
@@ -49,6 +49,20 @@ def read_result_history(assignments, start, end, students, token, role):
     rows, worksheet_items = [], {}
     for submitted, attempt_id, assignment, number in candidates[:ATTEMPTS_PER_PAGE]:
         answers = backend.get_json(f"/api/v1/attempts/{attempt_id}/answers", token)
+        row = {
+            "title": assignment["worksheet_title"], "student_id": assignment["student_id"],
+            "student": students.get(assignment["student_id"]), "number": number, "submitted": submitted,
+            "url": reverse("teacher-review" if role == "teacher" else "student-result", args=[attempt_id]),
+        }
+        if comments_only:
+            comments = [
+                {"item_id": answer["worksheet_item_id"], "position": answer["position"], "text": result["comment"]}
+                for answer in answers
+                if (result := answer.get("result")) and result.get("comment", "").strip()
+            ]
+            if comments:
+                rows.append({**row, "comments": comments})
+            continue
         if role == "teacher":
             worksheet_id = assignment["worksheet_id"]
             if worksheet_id not in worksheet_items:
@@ -61,17 +75,13 @@ def read_result_history(assignments, start, end, students, token, role):
             pairs = [(answer["result"]["score"], answer["max_score"]) for answer in answers if answer.get("result")]
         score = sum((Decimal(earned) for earned, _ in pairs), Decimal(0))
         maximum = sum((Decimal(available) for _, available in pairs), Decimal(0))
-        rows.append({
-            "title": assignment["worksheet_title"], "student_id": assignment["student_id"],
-            "student": students.get(assignment["student_id"]), "number": number, "submitted": submitted,
-            "score": score, "maximum": maximum, "percent": round(score * 100 / maximum) if maximum else None,
-            "url": reverse("teacher-review" if role == "teacher" else "student-result", args=[attempt_id]),
-        })
+        rows.append({**row, "score": score, "maximum": maximum,
+                     "percent": round(score * 100 / maximum) if maximum else None})
     return rows, len(candidates) > ATTEMPTS_PER_PAGE
 
 
 @require_GET
-def result_history(request, role):
+def result_history(request, role, comments_only=False):
     token = request.COOKIES.get("go_session", "")
     teacher = role == "teacher"
     try:
@@ -96,27 +106,35 @@ def result_history(request, role):
         has_more = len(assignments) > ASSIGNMENTS_PER_PAGE
         page = assignments[:ASSIGNMENTS_PER_PAGE]
         displayed = [assignment for assignment in page if not selected or assignment["student_id"] == selected]
-        rows, truncated = read_result_history(displayed, start, end, students, token, role)
+        rows, truncated = read_result_history(displayed, start, end, students, token, role, comments_only=comments_only)
     except backend.BackendError as error:
         return request_error(error)
+    for key, value in (("from", start), ("to", end)):
+        if value:
+            navigation[key] = value.isoformat()
+    page_name = "student-comments" if comments_only else "teacher-statistics" if teacher else "student-statistics"
+    page_url = reverse(page_name)
+    context = {
+        "profile": profile, "base_template": f"{role}_base.html", "teacher": teacher,
+        "page_title": "Комментарии" if comments_only else "Статистика и история",
+        "active_page": "comments" if comments_only else "statistics",
+        "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if teacher else "Ученик",
+        "workspace_label": "Кабинет преподавателя" if teacher else "Кабинет ученика",
+        "students": students, "selected": selected, "start": start, "end": end, "rows": rows,
+        "truncated": truncated, "attempt_limit": ATTEMPTS_PER_PAGE, "limited": bool(before or has_more or truncated),
+        "first_query": page_url + ("?" + urlencode(navigation) if navigation else "") if before else "",
+        "next_query": "?" + urlencode({**navigation, "before_id": page[-1]["id"]}) if has_more else "",
+    }
+    if comments_only:
+        return render_private(request, "student_comments.html", context)
     by_student = {}
     if teacher and not selected:
         for row in rows:
             by_student.setdefault(row["student_id"], []).append(row)
     student_results = [{"name": students.get(student_id, "Ученик"), **summarize_results(results)}
                        for student_id, results in by_student.items()]
-    for key, value in (("from", start), ("to", end)):
-        if value:
-            navigation[key] = value.isoformat()
-    return render_private(request, "result_history.html", {
-        "profile": profile, "base_template": f"{role}_base.html", "teacher": teacher,
-        "page_title": "Статистика и история", "active_page": "statistics",
-        "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if teacher else "Ученик",
-        "workspace_label": "Кабинет преподавателя" if teacher else "Кабинет ученика",
-        "students": students, "selected": selected, "start": start, "end": end,
-        "rows": rows, "summary": summarize_results(rows), "student_results": student_results,
+    context.update({
+        "summary": summarize_results(rows), "student_results": student_results,
         "trend": list(reversed([row for row in rows if row["percent"] is not None][:10])),
-        "truncated": truncated, "attempt_limit": ATTEMPTS_PER_PAGE, "limited": bool(before or has_more or truncated),
-        "first_query": "?" + urlencode(navigation) if before else "",
-        "next_query": "?" + urlencode({**navigation, "before_id": page[-1]["id"]}) if has_more else "",
     })
+    return render_private(request, "result_history.html", context)

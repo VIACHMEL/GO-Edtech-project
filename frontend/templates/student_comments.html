@@ -1,0 +1,48 @@
+{% extends "student_base.html" %}
+{% load tz %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Комментарии</h1>
+        <p class="page-subtitle">Замечания преподавателя к опубликованным работам</p>
+    </div>
+</div>
+<form class="bank-filter-form" method="get">
+    <label>Дата сдачи с <input class="text-input" type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
+    <label>Дата сдачи по <input class="text-input" type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label>
+    <button class="secondary-button" type="submit">Применить</button>
+    <a class="text-link" href="{% url 'student-comments' %}">Сбросить</a>
+</form>
+{% if truncated %}
+<p class="field-hint">На этой странице показаны комментарии к {{ attempt_limit }} последним опубликованным попыткам. Все попытки одной работы можно открыть в её карточке.</p>
+{% endif %}
+<div class="review-answers">
+    {% for row in rows %}
+    <article class="bank-card">
+        <header class="bank-card-head">
+            <div>
+                <h2>{{ row.title }}</h2>
+                <p class="bank-meta">Попытка №{{ row.number }} · {{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }} МСК</p>
+            </div>
+            <a class="text-link" href="{{ row.url }}">Открыть результат</a>
+        </header>
+        <ul>
+            {% for comment in row.comments %}
+            <li>
+                <a class="text-link" href="{{ row.url }}#answer-{{ comment.item_id }}">Задание {{ comment.position }}</a>
+                <p class="review-answer-text">{{ comment.text|linebreaksbr }}</p>
+            </li>
+            {% endfor %}
+        </ul>
+    </article>
+    {% empty %}
+    <p class="empty-state">На этой странице нет опубликованных комментариев за выбранный период.</p>
+    {% endfor %}
+</div>
+{% if first_query or next_query %}
+<nav class="review-actions" aria-label="Страницы комментариев">
+    {% if first_query %}<a class="secondary-button" href="{{ first_query }}">К новым работам</a>{% endif %}
+    {% if next_query %}<a class="secondary-button" href="{{ next_query }}">Более ранние работы</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

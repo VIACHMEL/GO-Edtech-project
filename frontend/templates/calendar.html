@@ -1,0 +1,41 @@
+{% extends base_template %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Календарь</h1>
+        <p class="page-subtitle">Сроки домашних работ · МСК</p>
+    </div>
+</div>
+<section aria-labelledby="calendar-period">
+    <div class="calendar-toolbar">
+        <h2 id="calendar-period">{{ start|date:"d.m.Y" }} — {{ end|date:"d.m.Y" }}</h2>
+        <nav class="review-actions" aria-label="Недели календаря">
+            <a class="secondary-button" href="?week={{ previous|date:'Y-m-d' }}">Предыдущая</a>
+            <a class="secondary-button" href="?">Текущая неделя</a>
+            <a class="secondary-button" href="?week={{ following|date:'Y-m-d' }}">Следующая</a>
+        </nav>
+    </div>
+    {% if limited %}
+    <p class="field-hint">На календаре показаны сроки для {{ assignment_limit }} последних назначений. Более ранние работы доступны в списке заданий.</p>
+    {% endif %}
+    <div class="calendar-grid">
+        {% for day in days %}
+        <section class="calendar-day"{% if day.today %} aria-current="date"{% endif %} aria-labelledby="calendar-day-{{ forloop.counter }}">
+            <h3 id="calendar-day-{{ forloop.counter }}"><time datetime="{{ day.day|date:'Y-m-d' }}">{{ day.day|date:"d.m" }}</time> {{ day.name }}</h3>
+            {% if day.events %}
+            <ul>
+                {% for work in day.events %}
+                <li>
+                    <p class="bank-meta">{{ work.time }}{% if work.student %} · {{ work.student }}{% endif %}</p>
+                    <a class="text-link" href="{{ work.url }}">{{ work.title }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="bank-meta">Без сроков</p>
+            {% endif %}
+        </section>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

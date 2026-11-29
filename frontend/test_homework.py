@@ -134,3 +134,62 @@ class HomeworkTests(SimpleTestCase):
         self.assertContains(response, "before_id=11")
         self.assertNotContains(response, "/teacher/assignments/10/progress/")
         api.assert_any_call("/api/v1/teacher/assignments?limit=21&before_id=40", "session")
+
+    @patch("backend_client.get_json")
+    def test_student_can_open_a_previous_page_of_works(self, api):
+        api.side_effect = [
+            {"id": 5, "role": "student"},
+            [
+                {"id": i, "student_id": 5, "worksheet_title": f"Вариант {i}", "status": "active"}
+                for i in range(29, 8, -1)
+            ],
+        ]
+        response = self.client.get("/student/assignments/?before_id=30")
+        self.assertContains(response, '/student/assignments/?assignment=10&amp;before_id=30')
+        self.assertContains(response, '/student/assignments/?before_id=10')
+        self.assertNotContains(response, "Вариант 9")
+        api.assert_any_call("/api/v1/student/assignments?limit=21&before_id=30", "session")
+
+    @patch("backend_client.get_json")
+    def test_review_page_keeps_cursor_and_opens_only_submitted_attempts(self, api):
+        api.side_effect = [
+            {"id": 2, "role": "teacher"},
+            [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active"}],
+            {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+            [{"id": 13, "status": "draft", "attempt_no": 1}, {"id": 14, "status": "submitted", "attempt_no": 2}],
+        ]
+        response = self.client.get("/teacher/reviews/?assignment=8&before_id=10")
+        self.assertContains(response, "/teacher/reviews/?assignment=8&amp;before_id=10")
+        self.assertContains(response, "/teacher/reviews/14/")
+        self.assertNotContains(response, "/solve/?attempt=13")
+        api.assert_any_call("/api/v1/teacher/assignments?limit=21&before_id=10", "session")
+
+    @patch("backend_client.get_json")
+    def test_calendar_shows_the_students_moscow_deadlines_for_the_selected_week(self, api):
+        api.side_effect = [
+            {"id": 5, "role": "student"},
+            [
+                {"id": 8, "student_id": 5, "worksheet_title": "Граница недели", "status": "active",
+                 "due_at": "2026-11-29T22:15:00Z"},
+                {"id": 9, "student_id": 5, "worksheet_title": "Отозванная работа", "status": "cancelled",
+                 "due_at": "2026-11-30T07:00:00Z"},
+                {"id": 10, "student_id": 5, "worksheet_title": "Вне недели", "status": "active",
+                 "due_at": "2026-11-29T20:15:00Z"},
+            ],
+        ]
+        response = self.client.get("/student/calendar/?week=2026-12-01")
+        self.assertContains(response, "Граница недели")
+        self.assertContains(response, "01:15")
+        self.assertContains(response, "/student/assignments/?assignment=8")
+        self.assertContains(response, "?week=2026-11-23")
+        self.assertNotContains(response, "Отозванная работа")
+        self.assertNotContains(response, "Вне недели")
+        self.assertEqual(response["Cache-Control"], "no-store")
+        api.assert_called_with("/api/v1/student/assignments?limit=100", "session")
+
+    @patch("backend_client.get_json")
+    def test_calendar_rejects_a_different_role_before_loading_deadlines(self, api):
+        api.return_value = {"id": 5, "role": "student"}
+        response = self.client.get("/teacher/calendar/")
+        self.assertEqual(response.status_code, 403)
+        api.assert_called_once_with("/api/v1/me", "session")

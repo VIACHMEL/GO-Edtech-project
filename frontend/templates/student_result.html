@@ -13,7 +13,7 @@
 {% endif %}
 <div class="review-answers">
     {% for answer in answers %}
-        <article class="bank-card">
+        <article class="bank-card" id="answer-{{ answer.worksheet_item_id }}">
             <header class="bank-card-head">
                 <h2>Задание {{ answer.position }}</h2>
                 {% if attempt.result_published_at or immediate_feedback %}

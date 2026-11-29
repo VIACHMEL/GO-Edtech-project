@@ -9,6 +9,7 @@ import backend_client as backend
 from pages import login, logout, account, backend_error
 
 from backend_client import get_teacher_groups, get_teacher_students
+from calendar_ui import calendar_page
 from pages import index, login_help, register, teacher_builder, not_connected, solve
 from learning_ui import (
     accept_invitation, assign_worksheet, create_invitation, manage_assignment,
@@ -178,13 +179,13 @@ urlpatterns = [
     path("teacher/worksheets/<int:worksheet_id>/<str:action>/", teacher_worksheet_action, name="teacher-worksheet-action"),
     path("teacher/builder/", teacher_builder),
     path("teacher/builder/save/", save_worksheet),
-    path("teacher/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
+    path("teacher/calendar/", calendar_page, {"role": "teacher"}),
     path("teacher/crm/", not_connected, {"title": "CRM", "active": "crm"}),
     path("student/", account),
-    path("student/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
+    path("student/calendar/", calendar_page, {"role": "student"}),
     path("student/assignments/", student_assignments),
     path("student/invitations/accept/", accept_invitation, name="student-accept-invitation"),
-    path("student/comments/", not_connected, {"title": "Комментарии", "active": "comments"}),
+    path("student/comments/", result_history, {"role": "student", "comments_only": True}, name="student-comments"),
     path("student/statistics/", result_history, {"role": "student"}, name="student-statistics"),
     path("solve/", solve),
     path("teacher/assignments/", teacher_assignments),

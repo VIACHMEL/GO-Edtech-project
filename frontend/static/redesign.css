@@ -103,6 +103,18 @@
 .auth-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .with-group-icon, .student-identity-row, .student-work-card { display: flex; align-items: center; gap: 12px; }
 .student-work-card { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.calendar-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.calendar-toolbar h2 { font-size: 18px; font-variant-numeric: tabular-nums; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.calendar-day { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.calendar-day[aria-current="date"] { border-color: var(--focus); }
+.calendar-day h3 { font-size: 13px; overflow-wrap: anywhere; }
+.calendar-day time { display: block; font-size: 18px; font-variant-numeric: tabular-nums; margin-bottom: 3px; }
+.calendar-day ul { padding: 0; margin: 0; list-style: none; }
+.calendar-day li { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.calendar-day .bank-meta { margin-bottom: 4px; }
+@media (max-width: 1170px) { .calendar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .calendar-grid { grid-template-columns: minmax(0, 1fr); } }
 .stats-strip { display: flex; flex-wrap: wrap; gap: 14px; margin-block: 16px; }
 .stats-strip > div { flex: 1 1 160px; display: grid; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .stats-strip span { color: var(--text-muted); }

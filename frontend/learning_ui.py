@@ -181,22 +181,21 @@ def assignment_list(request, role, review_mode=False):
     token = request.COOKIES.get("go_session", "")
     progress = None
     teacher_homework = role == "teacher" and not review_mode
-    list_path = f"/api/v1/{role}/assignments"
+    base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
     next_before = None
     try:
-        navigation = homework_navigation(request.GET) if teacher_homework else {}
+        navigation = homework_navigation(request.GET if teacher_homework else {"before_id": request.GET.get("before_id", "")})
         tab = navigation.get("tab", "deliveries")
         filter_student = navigation.get("student", "")
-        before = navigation.get("before_id", "")
+        before = navigation.pop("before_id", "")
         if teacher_homework:
             navigation["tab"] = tab
-            list_params = {"limit": 21}
-            if before:
-                list_params["before_id"] = before
-            list_path += "?" + urlencode(list_params)
+        list_params = {"limit": 21}
+        if before:
+            list_params["before_id"] = before
         profile = backend.get_json("/api/v1/me", token)
-        assignments = backend.get_json(list_path, token)
-        if teacher_homework and len(assignments) > 20:
+        assignments = backend.get_json(f"/api/v1/{role}/assignments?" + urlencode(list_params), token)
+        if len(assignments) > 20:
             assignments = assignments[:20]
             next_before = assignments[-1]["id"]
         students = {}
@@ -211,6 +210,7 @@ def assignment_list(request, role, review_mode=False):
             progress = saved_attempt_progress(attempts, token)
     except backend.BackendError as error:
         return request_error(error)
+    page_navigation = {**navigation, "before_id": before} if before else navigation
     rows = assignments if selected is None or selected in assignments else [*assignments, selected]
     for assignment in rows:
         assignment["student"] = students.get(assignment["student_id"])
@@ -219,8 +219,7 @@ def assignment_list(request, role, review_mode=False):
         if deadline:
             assignment["local_deadline"] = deadline.strftime("%d.%m.%Y, %H:%M")
             assignment["deadline_input"] = deadline.strftime("%Y-%m-%dT%H:%M")
-        if teacher_homework:
-            assignment["open_url"] = "/teacher/assignments/?" + urlencode({"assignment": assignment["id"], **navigation})
+        assignment["open_url"] = base + "?" + urlencode({"assignment": assignment["id"], **page_navigation})
     deliveries = {}
     if teacher_homework:
         if filter_student:
@@ -234,19 +233,20 @@ def assignment_list(request, role, review_mode=False):
                 delivery["recipients"].append(a)
                 if a is selected:
                     delivery["open"] = True
-    base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
     title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
     if review_mode:
         attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
     response = render(request, "live_assignments.html", {
         "profile": profile, "live": True, "base_template": f"{role}_base.html",
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
-        "page_title": title, "active_page": "reviews" if review_mode else "assignments", "base_url": base,
+        "page_title": title, "active_page": "reviews" if review_mode else "assignments",
         "assignments": assignments, "selected": selected, "attempts": attempts,
         "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,
         "deliveries": deliveries.values(), "filter_student_id": filter_student,
         "filter_student": students.get(int(filter_student)) if filter_student else None,
-        "homework_query": urlencode(navigation), "before_id": before, "next_before_id": next_before,
+        "homework_query": urlencode(page_navigation), "before_id": before,
+        "first_page": base + ("?" + urlencode(navigation) if navigation else "") if before else "",
+        "next_page": base + "?" + urlencode({**navigation, "before_id": next_before}) if next_before else "",
         "is_teacher": role == "teacher", "review_mode": review_mode,
         "can_start": selected and selected["status"] == "active" and role == "student"
         and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected["max_attempts"]),
