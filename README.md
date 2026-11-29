@@ -24,7 +24,7 @@ PostgreSQL; в Windows Git Bash задайте DATABASE_URL подготовле
 2. Изучить [архитектуру](docs/architecture.md), [модель данных](docs/data-model.md) и [открытые решения](docs/decisions/README.md).
 3. Выбрать задачу из [стартового списка](docs/backlog.md).
 4. Следовать [правилам участия](CONTRIBUTING.md). ИИ-помощникам также читать [AGENTS.md](AGENTS.md).
-5. Изучить [каталог и домашние работы](docs/frontend-redesign-guide.md) для примеров запросов, структур и вызовов между Django, Go и PostgreSQL.
+5. Изучить [каталог и домашние работы](docs/frontend-redesign-guide.md) и [план редизайна](docs/frontend-redesign-plan.md) для примеров запросов, структур и вызовов между Django, Go и PostgreSQL.
 
 Клонирование:
 
