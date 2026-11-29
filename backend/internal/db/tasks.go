@@ -304,40 +304,6 @@ func (db *DB) GetTasksByIDs(ctx context.Context, ids []int64) ([]*Task, error) {
 	return rowsToTasks(rows)
 }
 
-// Возвращает случайные задания, соответствующие фильтру
-func (db *DB) ListTasks(ctx context.Context, filter TaskFilter) ([]*Task, error) {
-	if filter.Limit <= minFilterLimit || filter.Limit > maxFilterLimit {
-		filter.Limit = defaultTaskLimit
-	}
-	
-	query := `
-		SELECT ` + selectTaskColumns + `
-		FROM tasks t
-		JOIN task_versions v ON t.current_version_id = v.id
-		WHERE 
-			($1 = '' OR t.subject = $1)
-			AND ($2 = 0 OR t.year = $2)
-			AND ($3 = 0 OR t.task_number = $3)
-			AND ($4 = '' OR t.task_type = $4)
-		ORDER BY RANDOM() 
-		LIMIT $5
-	`
-
-	rows, err := db.Pool.Query(ctx, query, 
-		filter.Subject, 
-		filter.Year, 
-		filter.TaskNumber, 
-		filter.TaskType, 
-		filter.Limit,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list tasks: %w", err)
-	}
-	defer rows.Close()
-
-	return rowsToTasks(rows)
-}
-
 // Фиксирует намерение сохранить артефакт
 // Вызывать ДО скачивания/рендера
 func (db *DB) CreatePendingArtifact(ctx context.Context,

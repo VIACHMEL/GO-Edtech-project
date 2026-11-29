@@ -4,7 +4,6 @@
     const button = document.getElementById("bank-build");
     const entries = [...form.querySelectorAll("[data-bank-task]")].map(card => ({
         card,
-        id: card.dataset.bankTask,
         text: card.querySelector(".task-condition").textContent.toLocaleLowerCase("ru"),
     }));
     if (!query) {
@@ -14,10 +13,10 @@
     const summary = document.getElementById("bank-summary");
     const empty = document.getElementById("bank-no-matches");
     const update = () => {
-        const term = query.value.trim().toLocaleLowerCase("ru").replace(/^id\s+/u, "");
+        const term = query.value.trim().toLocaleLowerCase("ru");
         let visible = 0;
-        for (const {card, id, text} of entries) {
-            card.hidden = !(text.includes(term) || id === term);
+        for (const {card, text} of entries) {
+            card.hidden = !text.includes(term);
             if (!card.hidden) visible += 1;
         }
         const chosen = form.querySelectorAll("input[name='task']:checked").length;

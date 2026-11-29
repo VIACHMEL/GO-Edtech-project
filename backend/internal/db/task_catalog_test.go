@@ -1,0 +1,51 @@
+package db
+
+import (
+	"context"
+	"fmt"
+	"testing"
+)
+
+func TestTaskCatalogFiltersBeforePaginationAndFindsExactID(t *testing.T) {
+	f := newBlock1Fixture(t)
+	var ids []int64
+	t.Cleanup(func() {
+		if _, err := f.pool.Exec(context.Background(), "DELETE FROM tasks WHERE id=ANY($1::bigint[])", ids); err != nil {
+			t.Error(err)
+		}
+	})
+	for i, number := range []int{1, 1, 1, 2} {
+		task, err := f.db.AddTask(f.ctx, &Task{
+			SourceURL: fmt.Sprintf("https://example.test/catalog/%d/%d", f.stamp, i),
+			SourceSite: "test", Subject: "math", Year: 2969, ExamType: "ege",
+			TaskNumber: number, TaskType: "short_answer", ContentText: "Catalog task", Answer: "42",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, task.TaskID)
+	}
+
+	filter := TaskFilter{Subject: "math", Year: 2969, TaskNumber: 1, TaskType: "short_answer", Limit: 2}
+	first, err := f.db.ListTaskCatalog(f.ctx, filter, 0, 0)
+	if err != nil || len(first.Tasks) != 2 || first.Tasks[0].ID != ids[2] || first.Tasks[1].ID != ids[1] ||
+		first.NextBeforeID == nil || *first.NextBeforeID != ids[1] {
+		t.Fatalf("first page = %+v, err = %v", first, err)
+	}
+	next, err := f.db.ListTaskCatalog(f.ctx, filter, 0, *first.NextBeforeID)
+	if err != nil || len(next.Tasks) != 1 || next.Tasks[0].ID != ids[0] || next.NextBeforeID != nil {
+		t.Fatalf("next page = %+v, err = %v", next, err)
+	}
+	exact, err := f.db.ListTaskCatalog(f.ctx, filter, ids[0], 0)
+	if err != nil || len(exact.Tasks) != 1 || exact.Tasks[0].ID != ids[0] || exact.NextBeforeID != nil {
+		t.Fatalf("exact = %+v, err = %v", exact, err)
+	}
+	excluded, err := f.db.ListTaskCatalog(f.ctx, filter, ids[3], 0)
+	if err != nil || len(excluded.Tasks) != 0 || excluded.NextBeforeID != nil {
+		t.Fatalf("excluded = %+v, err = %v", excluded, err)
+	}
+	legacy, err := f.db.ListTasks(f.ctx, filter)
+	if err != nil || len(legacy) != 2 {
+		t.Fatalf("legacy selection has %d tasks, err = %v", len(legacy), err)
+	}
+}

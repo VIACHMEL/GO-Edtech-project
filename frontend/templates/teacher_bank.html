@@ -20,8 +20,10 @@
             {% for code, name in task_types.items %}<option value="{{ code }}"{% if filters.task_type == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
         </select>
     </label>
-    <label>Размер выборки <input class="text-input" type="number" name="limit" value="{{ filters.limit }}" min="1" max="100"></label>
-    <button class="secondary-button" type="submit">Применить</button>
+    <label>ID задания <input class="text-input" name="id" value="{{ filters.id }}"
+        inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19"></label>
+    <label>Заданий на странице <input class="text-input" type="number" name="limit" value="{{ filters.limit }}" min="1" max="100"></label>
+    <button class="secondary-button" type="submit">Найти</button>
 </form>
 <form id="bank-draft" class="bank-results" method="post" action="{% url 'teacher-bank' %}">
     {% csrf_token %}
@@ -29,7 +31,7 @@
         <div class="bank-toolbar">
             <p role="status" id="bank-summary">Загружено заданий: {{ tasks|length }}</p>
             <label for="bank-query"><span class="visually-hidden">Поиск среди загруженных заданий</span>
-                <input id="bank-query" class="text-input" type="search" placeholder="ID или текст в этой выборке" hidden>
+                <input id="bank-query" class="text-input" type="search" placeholder="Фильтр по тексту на странице" hidden>
             </label>
         </div>
     {% endif %}
@@ -52,5 +54,11 @@
     {% endfor %}
     <p id="bank-no-matches" class="empty-state" hidden>В загруженной выборке совпадений нет.</p>
 </form>
+{% if first_url or next_url %}
+<nav class="review-actions" aria-label="Страницы банка заданий">
+    {% if first_url %}<a class="secondary-button" href="{{ first_url }}">К началу выдачи</a>{% endif %}
+    {% if next_url %}<a class="secondary-button" href="{{ next_url }}">Следующие задания</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'task-bank.js' %}" defer></script>{% endblock %}

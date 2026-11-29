@@ -163,13 +163,29 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		}
 		numbers[name] = value
 	}
-	tasks, err := store.ListTasks(r.Context(), db.TaskFilter{
+	filter := db.TaskFilter{
 		Subject:    query.Get("subject"),
 		Year:       numbers["year"],
 		TaskNumber: numbers["task_number"],
 		TaskType:   query.Get("task_type"),
 		Limit:      numbers["limit"],
-	})
+	}
+	catalog := query.Get("view") == "catalog"
+	var tasks []*db.Task
+	var nextBeforeID *int64
+	if catalog {
+		exactID, exactErr := optionalTaskID(query.Get("id"))
+		beforeID, beforeErr := optionalTaskID(query.Get("before_id"))
+		if exactErr != nil || beforeErr != nil {
+			sendError(w, db.ErrValidation)
+			return
+		}
+		var page db.TaskCatalogPage
+		page, err = store.ListTaskCatalog(r.Context(), filter, exactID, beforeID)
+		tasks, nextBeforeID = page.Tasks, page.NextBeforeID
+	} else {
+		tasks, err = store.ListTasks(r.Context(), filter)
+	}
 	if err != nil {
 		sendError(w, err)
 		return
@@ -196,5 +212,23 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 			"condition_html": presentation.HTML, "materials": presentation.Materials,
 		})
 	}
+	if catalog {
+		sendJSON(w, 200, struct {
+			Tasks        []map[string]any `json:"tasks"`
+			NextBeforeID *int64           `json:"next_before_id"`
+		}{Tasks: result, NextBeforeID: nextBeforeID})
+		return
+	}
 	sendJSON(w, 200, result)
+}
+
+func optionalTaskID(value string) (int64, error) {
+	if value == "" {
+		return 0, nil
+	}
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || id < 1 {
+		return 0, db.ErrValidation
+	}
+	return id, nil
 }

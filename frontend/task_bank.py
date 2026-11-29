@@ -9,7 +9,7 @@ import backend_client as backend
 from learning_ui import request_error
 
 
-FILTERS = ("subject", "year", "task_number", "task_type", "limit")
+FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id")
 SUBJECTS = {"math": "Математика", "informatics": "Информатика"}
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
 
@@ -46,20 +46,27 @@ def teacher_bank(request):
 
     filters = {name: request.GET.get(name, "").strip() for name in FILTERS}
     filters["limit"] = filters["limit"] or "20"
+    active_filters = {name: value for name, value in filters.items() if value}
+    before_id = request.GET.get("before_id", "").strip()
+    query = {"view": "catalog", **active_filters}
+    if before_id:
+        query["before_id"] = before_id
     try:
         profile = backend.get_json("/api/v1/me", token)
         if profile["role"] != "teacher":
             raise backend.BackendError(403, "Требуется роль преподавателя.")
-        query = urlencode({name: value for name, value in filters.items() if value})
-        tasks = backend.get_json("/api/v1/teacher/tasks?" + query, token)
+        page = backend.get_json("/api/v1/teacher/tasks?" + urlencode(query), token)
     except backend.BackendError as error:
         return request_error(error)
-    for task in tasks:
+    for task in page["tasks"]:
         task["subject_label"] = SUBJECTS.get(task["subject"], task["subject"])
         task["type_label"] = TASK_TYPES.get(task["task_type"], task["task_type"])
     response = render(request, "teacher_bank.html", {
         "profile": profile, "page_title": "Банк заданий", "active_page": "bank",
-        "tasks": tasks, "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
+        "tasks": page["tasks"], "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
+        "first_url": "?" + urlencode(active_filters) if before_id else "",
+        "next_url": "?" + urlencode({**active_filters, "before_id": page["next_before_id"]})
+        if page["next_before_id"] else "",
     })
     response["Cache-Control"] = "no-store"
     return response

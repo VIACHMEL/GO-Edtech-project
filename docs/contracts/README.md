@@ -2,8 +2,10 @@
 
 - [Хранение вариантов](worksheets-storage.md).
 - [Назначения, попытки и ответы](learning-storage.md).
+- [Django → Go и маршруты](django-frontend.md).
+- [Каталог и домашние работы с примерами функций и DTO](../frontend-redesign-guide.md).
 
-Перед параллельной реализацией frontend/backend согласовать OpenAPI-контракт и тестовые ответы. Сейчас конкретных endpoints Go нет. Django маршруты и граница интеграции описаны в [django-frontend.md](django-frontend.md); они не являются API Go.
+Для новых операций frontend/backend сначала согласовать HTTP-контракт и тестовые ответы. Карта действующих маршрутов находится в [django-frontend.md](django-frontend.md).
 
 Для каждой операции описать:
 - метод, путь, роли и проверку доступа к объекту;

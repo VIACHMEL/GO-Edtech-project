@@ -216,6 +216,29 @@ func (db *DB) ListTasks(
 - При некорректном `Limit` используется значение 20.
 - Возвращаются данные актуальных версий задач.
 
+### 3.3.1. ListTaskCatalog
+
+```go
+func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, beforeID int64) (TaskCatalogPage, error)
+
+type TaskCatalogPage struct {
+    Tasks        []*Task
+    NextBeforeID *int64
+}
+```
+
+`exactID` ограничивает выборку одним `tasks.id`. `beforeID` ограничивает её
+значениями меньше курсора. Ноль у любого аргумента отключает соответствующее
+условие. Одновременные ненулевые ID и отрицательные значения дают
+`ErrValidation`. Предмет, год, номер и тип фильтруются по тем же правилам,
+что и у `ListTasks`. Возвращаются текущие версии.
+
+При лимите 2 и подходящих ID 58, 51, 42 первая страница отдаёт 58 и 51. Поле
+`NextBeforeID` указывает на значение 51. Вызов с `beforeID=51` отдаёт
+42 и `NextBeforeID=nil`. Существующая задача с другим предметом возвращается
+пустой страницей при поиске в выбранном предмете.
+[HTTP и путь через Django](../frontend-redesign-guide.md#банк-и-постраничная-выдача)
+
 ### 3.4. GetArtifactsByVersionID
 
 ```go

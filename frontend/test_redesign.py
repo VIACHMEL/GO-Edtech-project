@@ -20,13 +20,28 @@ class RedesignTests(SimpleTestCase):
 
     @patch("backend_client.get_json")
     def test_bank_displays_original_condition_and_materials_without_exposing_answers(self, api):
-        api.side_effect = [TEACHER, [BANK_TASK | {"answer": "private-key"}]]
+        api.side_effect = [TEACHER, {"tasks": [BANK_TASK | {"answer": "private-key"}], "next_before_id": None}]
         response = self.client.get("/teacher/bank/?subject=math&task_number=12")
         self.assertContains(response, "<strong>форматированием</strong>", html=True)
         self.assertContains(response, "ID 42")
         self.assertContains(response, BANK_TASK["materials"][0]["url"])
         self.assertNotContains(response, "private-key")
-        self.assertEqual(api.call_args.args[:2], ("/api/v1/teacher/tasks?subject=math&task_number=12&limit=20", "test-token"))
+        self.assertEqual(api.call_args.args[:2], ("/api/v1/teacher/tasks?view=catalog&subject=math&task_number=12&limit=20", "test-token"))
+
+    @patch("backend_client.get_json")
+    def test_bank_links_next_page_with_the_same_filters(self, api):
+        api.side_effect = [TEACHER, {"tasks": [BANK_TASK], "next_before_id": 42}]
+        response = self.client.get("/teacher/bank/?subject=math&task_number=12&limit=1")
+        self.assertContains(response, '?subject=math&amp;task_number=12&amp;limit=1&amp;before_id=42')
+        self.assertContains(response, "Следующие задания")
+
+    @patch("backend_client.get_json")
+    def test_bank_queries_exact_id_against_go_catalog(self, api):
+        api.side_effect = [TEACHER, {"tasks": [BANK_TASK], "next_before_id": None}]
+        response = self.client.get("/teacher/bank/?id=42")
+        self.assertContains(response, "ID 42")
+        api.assert_called_with("/api/v1/teacher/tasks?view=catalog&limit=20&id=42", "test-token")
+        self.assertNotContains(response, "Следующие задания")
 
     @patch("backend_client.get_json", return_value={"id": 19})
     def test_bank_creates_a_draft_via_go_for_selected_versions(self, api):
