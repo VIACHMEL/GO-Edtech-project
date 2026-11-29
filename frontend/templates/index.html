@@ -5,10 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GO · Платформа обучения</title>
-    <link rel="stylesheet" href="{% static 'styles.css' %}">
+    {% include "appearance_head.html" %}
 </head>
 <body>
 <main class="registration-page">
+    <div class="public-header">{% include "appearance_picker.html" %}</div>
     <h1>GO · Платформа обучения</h1>
     <p>Рабочее пространство преподавателя и ученика</p>
     <a class="button button-link" href="/login/">Войти</a>

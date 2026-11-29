@@ -168,7 +168,7 @@ def account(request):
         return backend_error(request, error)
     teacher = profile["role"] == "teacher"
     return render(request, "teacher.html" if teacher else "student.html", {
-        "profile": profile, "live": True, "page_title": "Профиль",
+        "profile": profile, "live": True, "page_title": "Обзор", "active_page": "overview",
         "workspace_role": "Преподаватель" if teacher else "Ученик",
         "workspace_label": "Кабинет", "workspace_home": "/teacher/" if teacher else "/student/",
     })

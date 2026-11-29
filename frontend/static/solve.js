@@ -11,8 +11,20 @@ const boardContainer = document.getElementById("solve-board");
 const boardNavigationStatus = document.getElementById("solve-board-navigation-status");
 const prompt = document.getElementById("solve-task-prompt");
 const materials = document.getElementById("solve-materials");
+const workspace = document.getElementById("solve-workspace");
+const reader = document.getElementById("solve-reader");
+const boardPanel = document.getElementById("solve-board-panel");
+const modes = document.getElementById("solve-modes");
+const modeButtons = [...modes.querySelectorAll("[data-solve-mode]")];
+const divider = document.getElementById("solve-divider");
+const compactLayout = matchMedia("(max-width: 860px)");
+const progress = document.getElementById("solve-progress");
+const progressText = document.getElementById("solve-progress-text");
+const taskTitle = document.getElementById("solve-task-title");
+const taskKind = document.getElementById("solve-task-kind");
 let currentIndex = 0;
 let busy = false;
+let boardOnly = false;
 const answers = {};
 const savedAnswers = new Map();
 const revisions = new Map();
@@ -26,6 +38,60 @@ solveStatus.textContent = canAnswer ? "Ответы загружены с сер
 function unsavedAnswers() {
     return variant.tasks.some(task => answers[task.id] !== savedAnswers.get(task.id));
 }
+
+function updateView() {
+    const task = variant.tasks[currentIndex];
+    const hasBoard = workspace.dataset.boardReady === "true" && Boolean(task?.board?.ws_path);
+    modes.hidden = !hasBoard;
+    if (!hasBoard) boardOnly = false;
+    const split = hasBoard && !boardOnly && !compactLayout.matches;
+    workspace.dataset.view = split ? "split" : boardOnly ? "board" : "reader";
+    reader.hidden = boardOnly;
+    boardPanel.hidden = !hasBoard || (!split && !boardOnly);
+    divider.hidden = !split;
+    for (const button of modeButtons) {
+        button.setAttribute("aria-pressed", String((button.dataset.solveMode === "board") === boardOnly));
+    }
+}
+
+for (const button of modeButtons) {
+    button.addEventListener("click", () => {
+        boardOnly = button.dataset.solveMode === "board";
+        updateView();
+    });
+}
+compactLayout.addEventListener("change", updateView);
+boardContainer.addEventListener("solve:focus-board", event => {
+    if (compactLayout.matches || event.detail.force) {
+        boardOnly = true;
+        updateView();
+        boardPanel.focus();
+    }
+});
+
+function resizeReader(value) {
+    const min = Number(divider.getAttribute("aria-valuemin"));
+    const max = Number(divider.getAttribute("aria-valuemax"));
+    const width = Math.round(Math.max(min, Math.min(max, value)));
+    workspace.style.setProperty("--solve-reader-width", width + "%");
+    divider.setAttribute("aria-valuenow", String(width));
+}
+
+divider.addEventListener("pointerdown", event => {
+    if (event.button === 0) divider.setPointerCapture(event.pointerId);
+});
+divider.addEventListener("pointermove", event => {
+    if (!divider.hasPointerCapture(event.pointerId)) return;
+    const bounds = workspace.getBoundingClientRect();
+    resizeReader((event.clientX - bounds.left) / bounds.width * 100);
+});
+divider.addEventListener("keydown", event => {
+    const width = Number(divider.getAttribute("aria-valuenow"));
+    const widths = { ArrowLeft: width - 2, ArrowRight: width + 2, Home: 0, End: 100 };
+    if (!Object.hasOwn(widths, event.key)) return;
+    event.preventDefault();
+    resizeReader(widths[event.key]);
+});
 window.addEventListener("beforeunload", event => {
     if (unsavedAnswers() || busy || boardContainer.dataset.pending === "true") {
         event.preventDefault(); event.returnValue = "";
@@ -40,10 +106,14 @@ function updateNavigator() {
         button.disabled = false;
         button.classList.toggle("answered", answered);
         button.classList.toggle("current", index === currentIndex);
-        button.querySelector(".task-nav-state").textContent = answered ? "Ответ записан" : "Не отвечено";
+        const saved = answers[task.id] === savedAnswers.get(task.id);
+        button.querySelector(".task-nav-state").textContent =
+            answered ? (saved ? "Ответ сохранён" : "Ответ введён") : "Не отвечено";
         if (index === currentIndex) button.setAttribute("aria-current", "step");
         else button.removeAttribute("aria-current");
     }
+    progress.value = answeredCount();
+    progressText.textContent = progress.value + " из " + variant.tasks.length;
 }
 
 function showTask(index) {
@@ -57,13 +127,33 @@ function showTask(index) {
     boardNavigationStatus.hidden = true;
     currentIndex = index;
     const task = variant.tasks[currentIndex];
-    document.getElementById("solve-task-kind").textContent = [task.topic, task.kind].filter(Boolean).join(" · ");
-    document.getElementById("solve-task-title").textContent = "Задание " + (index + 1) + ". " + task.title;
+    taskKind.textContent = [task.topic, task.kind].filter(Boolean).join(" · ");
+    taskKind.hidden = !taskKind.textContent;
+    taskTitle.textContent = task.title || "Задание " + (index + 1);
     // condition_html генерирует Go из разрешённых тегов и локальных ссылок.
-    if (task.condition_html) prompt.innerHTML = task.condition_html;
-    else prompt.textContent = task.prompt;
+    if (task.condition_html) {
+        prompt.innerHTML = task.condition_html;
+        prompt.dataset.format = "html";
+    } else {
+        prompt.textContent = task.prompt ?? "";
+        prompt.dataset.format = "text";
+    }
+    const inlineImages = new Set();
+    for (const img of prompt.querySelectorAll("img[src]")) {
+        const url = img.getAttribute("src");
+        inlineImages.add(url);
+        const link = document.createElement("a");
+        link.className = "solve-condition-image";
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.setAttribute("aria-label", img.alt ? "Открыть рисунок: " + img.alt : "Открыть рисунок");
+        img.replaceWith(link);
+        link.append(img);
+    }
     materials.replaceChildren();
     for (const material of task.materials || []) {
+        if (material.inline && inlineImages.has(material.url)) continue;
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.href = material.url;
@@ -77,13 +167,15 @@ function showTask(index) {
     previousButton.disabled = index === 0;
     nextButton.disabled = index === variant.tasks.length - 1;
     updateNavigator();
+    updateView();
     boardContainer.dataset.currentIndex = index;
     boardContainer.dispatchEvent(new Event("solve:task-changed"));
+    reader.scrollTop = 0;
 }
 
 answerInput.addEventListener("input", function () {
     answers[variant.tasks[currentIndex].id] = answerInput.value;
-    solveStatus.textContent = "Есть несохранённые ответы";
+    solveStatus.textContent = unsavedAnswers() ? "Есть несохранённые ответы" : "Нет несохранённых ответов";
     updateNavigator();
 });
 for (const button of document.querySelectorAll("[data-task-index]")) {
@@ -151,6 +243,7 @@ saveAnswersButton.addEventListener("click", async function () {
         solveStatus.textContent = error.message;
     } finally {
         busy = false;
+        updateNavigator();
         updateControls();
     }
 });
@@ -190,6 +283,7 @@ document.getElementById("solve-confirm").addEventListener("click", async functio
         document.getElementById("finish-summary").textContent = error.message;
     } finally {
         busy = false;
+        updateNavigator();
         updateControls();
     }
 });

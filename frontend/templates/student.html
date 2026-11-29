@@ -1,6 +1,7 @@
 {% extends "student_base.html" %}
 {% block content %}
-<div class="page-heading"><h1>{{ profile.name }}</h1></div>
-<p>{{ profile.email }}</p>
-<p>Расписание и работы пока не подключены.</p>
+<div class="page-heading overview-heading">
+    <div><h1>{{ profile.name }}</h1><p class="page-subtitle">{{ profile.email }}</p></div>
+    <a class="button" href="/student/assignments/">Открыть мои задания</a>
+</div>
 {% endblock %}

@@ -1,6 +1,12 @@
 {% extends "teacher_base.html" %}
 {% block content %}
-<div class="page-heading"><h1>{{ profile.name }}</h1></div>
-<p>{{ profile.email }}</p>
-<p>Расписание и работы пока не подключены.</p>
+<div class="page-heading overview-heading">
+    <div><h1>{{ profile.name }}</h1><p class="page-subtitle">{{ profile.email }}</p></div>
+    <a class="button" href="/teacher/builder/">Собрать вариант</a>
+</div>
+<section class="overview-actions" aria-label="Рабочие разделы">
+    <a href="/teacher/assignments/"><strong>Назначенные работы</strong><span>Открыть варианты и попытки учеников</span></a>
+    <a href="/teacher/students/"><strong>Ученики</strong><span>Найти ученика и открыть его профиль</span></a>
+    <a href="/teacher/groups/"><strong>Группы</strong><span>Посмотреть состав или создать группу</span></a>
+</section>
 {% endblock %}

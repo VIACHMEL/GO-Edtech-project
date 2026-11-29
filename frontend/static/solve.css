@@ -1,0 +1,194 @@
+.solve-page {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+}
+.solve-header, .solve-toolbar, .solve-dock {
+    background: var(--surface);
+    padding-inline: clamp(14px, 2.6vw, 36px);
+}
+.solve-header, .solve-toolbar, .solve-actions, .solve-progress,
+.solve-answer-row, .solve-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.solve-header {
+    min-height: 62px;
+    justify-content: space-between;
+    gap: 8px 20px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--border);
+}
+.solve-header > .text-link { font-size: 13px; }
+.solve-heading { flex: 1 1 12rem; min-width: 0; }
+.solve-heading h1 { font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
+.solve-heading > p { color: var(--text-muted); }
+.solve-actions { gap: 8px; }
+.solve-main { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.solve-toolbar {
+    min-width: 0;
+    gap: 8px 18px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--border);
+}
+.task-navigator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 240px;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 3px;
+    margin: -3px;
+}
+.task-nav-button, .solve-modes button {
+    min-height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-secondary);
+    background: var(--surface);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+.task-nav-button { min-width: 36px; flex: 0 0 auto; padding-inline: 7px; font-variant-numeric: tabular-nums; }
+.task-nav-button:hover, .solve-modes button:hover { background: var(--bg-hover); }
+.task-nav-button.answered { box-shadow: inset 0 -3px var(--success); }
+.task-nav-button.current { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.task-nav-button:disabled { cursor: default; }
+.solve-progress { gap: 7px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.solve-progress progress { width: 58px; height: 6px; accent-color: var(--focus); }
+.solve-modes { display: flex; border: 1px solid var(--border); padding: 2px; gap: 2px; border-radius: 7px; background: var(--bg-main); }
+.solve-modes button { padding: 3px 9px; min-height: 32px; border-color: transparent; background: transparent; }
+.solve-modes button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-primary); }
+.solve-narrow-label { display: none; }
+
+.solve-workspace {
+    --solve-reader-width: 46%;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.solve-workspace[data-view="split"] {
+    grid-template-columns: minmax(0, var(--solve-reader-width)) 9px minmax(0, 1fr);
+}
+.solve-task-details {
+    min-width: 0;
+    padding: clamp(18px, 3vw, 40px);
+    background: var(--surface);
+}
+.solve-reading { max-width: 70ch; margin-inline: auto; }
+.solve-task-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 9px 16px; }
+.solve-task-heading > div:first-child { min-width: 0; }
+#solve-pin-action:empty { display: none; }
+#solve-pin-action .secondary-button { color: var(--focus); min-height: 38px; }
+.solve-task-details h2 {
+    font-size: 24px;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    overflow-wrap: anywhere;
+}
+.solve-task-kind { margin-top: 6px; color: var(--text-muted); }
+.solve-task-details .task-condition { margin-block: 18px 0; font-size: 16px; line-height: 1.7; }
+.solve-task-details .task-condition[data-format="text"] { white-space: pre-wrap; }
+.solve-task-details .task-condition :is(p, pre, table, ul, ol, blockquote) { margin-block: 10px; }
+.solve-task-details .task-condition :is(ul, ol) { padding-inline-start: 24px; }
+.solve-task-details .task-condition ul { list-style: disc; }
+.solve-task-details .task-condition table { border-collapse: collapse; }
+.solve-task-details .task-condition :is(th, td) { min-width: 3rem; padding: 5px 10px; }
+.solve-task-details .task-condition th { background: var(--bg-hover); text-align: start; }
+.solve-task-details .task-condition pre { padding: 8px 12px; background: var(--bg-hover); border-radius: 4px; }
+.solve-condition-image { display: inline-block; max-width: 100%; vertical-align: top; cursor: zoom-in; }
+.solve-divider {
+    position: relative;
+    cursor: col-resize;
+    touch-action: none;
+    background: var(--bg-main);
+    border-inline: 1px solid var(--border);
+}
+.solve-divider::after {
+    content: "";
+    position: absolute;
+    inset: 50% 1px auto;
+    height: 30px;
+    margin-top: -15px;
+    border-inline: 1px solid var(--control-border);
+}
+.solve-divider:hover { background: var(--bg-active); }
+.solve-divider:focus-visible { z-index: 1; outline-offset: -1px; }
+.solve-board {
+    min-width: 0;
+    min-height: 0;
+    padding: 13px clamp(10px, 2vw, 22px) 16px;
+    background: var(--board-bg);
+    display: flex;
+    flex-direction: column;
+}
+.solve-board > h2 { font-size: 15px; font-weight: 650; }
+#solve-board, .solve-page .board-editor { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.solve-page .solve-board-canvas { flex: 1; min-height: 300px; height: auto; border: 1px solid var(--border); }
+
+.solve-dock {
+    padding-block: 9px 8px;
+    border-top: 1px solid var(--border);
+}
+.solve-answer-row { gap: 7px 16px; align-items: end; }
+.solve-answer-field { flex: 1 1 14rem; max-width: 72ch; min-width: 0; }
+.solve-answer-field .field-label { margin-top: 0; font-weight: 650; }
+.solve-answer { min-height: 40px; max-height: 24vh; resize: vertical; }
+.solve-controls { gap: 6px; }
+.solve-dock .save-status { margin-top: 4px; }
+.solve-dock .save-status:empty { display: none; }
+.solve-materials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 7px;
+    max-height: 76px;
+    overflow: auto;
+    padding: 3px;
+}
+.solve-materials li { min-width: 0; }
+.solve-materials a {
+    display: block;
+    max-width: 100%;
+    padding: 4px 8px;
+    color: var(--focus);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 861px) and (min-height: 620px) {
+    .solve-page { height: 100dvh; }
+    .solve-task-details, .solve-board { overflow: auto; }
+}
+@media (max-width: 860px) {
+    .solve-narrow-label { display: inline; }
+    .solve-wide-label { display: none; }
+    .solve-workspace[data-view="split"] { grid-template-columns: minmax(0, 1fr); }
+    .solve-divider { display: none; }
+    .solve-dock { position: sticky; bottom: 0; z-index: 3; }
+    .solve-page .solve-board-canvas { min-height: min(520px, 55svh); }
+    .solve-page:has(.solve-workspace[data-view="board"]) .solve-dock { position: static; }
+}
+@media (max-width: 860px) and (min-height: 720px) {
+    .solve-page:has(.solve-workspace[data-view="board"]) { height: 100dvh; }
+    .solve-workspace[data-view="board"] .solve-board { overflow: auto; }
+    .solve-page .solve-workspace[data-view="board"] .solve-board-canvas { min-height: 230px; }
+}
+@media (max-width: 460px) {
+    .solve-heading { flex-basis: 100%; order: -1; }
+    .solve-header, .solve-toolbar { column-gap: 8px; }
+    .task-navigator { flex-basis: 100%; }
+    .solve-answer-field { flex-basis: 100%; }
+}
+@media (pointer: coarse) {
+    .task-nav-button, .solve-modes button, .solve-controls button, .appearance-picker select,
+    #solve-pin-action .secondary-button {
+        min-height: 44px;
+    }
+}

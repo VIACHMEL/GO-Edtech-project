@@ -1,0 +1,41 @@
+from unittest.mock import patch
+
+from django.test import SimpleTestCase, override_settings
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class AppearanceTests(SimpleTestCase):
+    def assert_theme_picker(self, response):
+        self.assertContains(response, 'data-theme-picker')
+        self.assertContains(response, '<option value="cobalt">Кобальт</option>', html=True)
+        self.assertContains(response, '<option value="amber">Янтарь</option>', html=True)
+        self.assertContains(response, '<option value="midnight">Полночь</option>', html=True)
+
+    def test_appearance_is_available_in_cabinet_and_on_login(self):
+        self.assert_theme_picker(self.client.get("/login/"))
+        with patch("backend_client.get_json", return_value={"id": 4, "role": "teacher", "name": "Лев"}):
+            self.assert_theme_picker(self.client.get("/teacher/"))
+
+    def test_solve_has_one_answer_field_shared_by_both_views(self):
+        attempt = {"id": 12, "title": "Тренировка", "can_answer": True, "tasks": [
+            {"id": 3, "title": "Граф", "prompt": "Исходное условие",
+             "board": {"id": 1, "ws_path": "/ws/boards/1"}},
+        ]}
+        with patch("backend_client.get_json", return_value=attempt), patch("pages.finders.find", return_value="bundle"):
+            response = self.client.get("/solve/?attempt=12")
+        self.assert_theme_picker(response)
+        self.assertContains(response, 'id="solve-answer"', count=1)
+        self.assertContains(response, 'aria-controls="solve-reader solve-board-panel"')
+        self.assertContains(response, "Исходное условие")
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_cabinet_overview_offers_actual_actions_for_each_role(self):
+        for role, action, href in (
+            ("teacher", "Собрать вариант", "/teacher/builder/"),
+            ("student", "Открыть мои задания", "/student/assignments/"),
+        ):
+            with self.subTest(role=role):
+                with patch("backend_client.get_json", return_value={"id": 4, "role": role, "name": "Лев"}):
+                    response = self.client.get(f"/{role}/")
+                self.assertContains(response, f'<a class="button" href="{href}">{action}</a>', html=True)
+                self.assertContains(response, 'aria-current="page"', count=1)

@@ -5,10 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Регистрация · GO</title>
-    <link rel="stylesheet" href="{% static 'styles.css' %}">
+    {% include "appearance_head.html" %}
 </head>
 <body>
 <main class="registration-page">
+    <div class="public-header"><a class="public-brand" href="/">GO</a>{% include "appearance_picker.html" %}</div>
     <h1>Создать аккаунт</h1>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     <form method="post" class="registration-form">
