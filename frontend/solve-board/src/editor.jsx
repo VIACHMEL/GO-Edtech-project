@@ -144,6 +144,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
     const [imagesUnavailable, setImagesUnavailable] = useState(false);
     const [addingImage, setAddingImage] = useState("");
     const [pinMessage, setPinMessage] = useState("");
+    const [pinnedTasks, setPinnedTasks] = useState(() => new Set());
     const [exporting, setExporting] = useState(false);
     const [zoom, setZoom] = useState(100);
     const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === "midnight" ? "dark" : "light");
@@ -347,7 +348,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
     }
 
     const pinTarget = document.getElementById("solve-pin-action");
-    const pinned = editor && pinnedCondition(editor, taskID).length > 0;
+    const pinned = pinnedTasks.has(taskID);
     return <div className="board-editor" data-expanded={expanded} ref={panel}>
         {pinTarget && createPortal(<>
             <button type="button" className="secondary-button" onClick={pinTask}
@@ -407,6 +408,12 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
                 onPaste={data => !boardImageIDs(data.elements || []).some(id => !Object.hasOwn(editor?.getFiles() || {}, id))}
                 onChange={(elements, appState) => {
                     session.current?.edit(elements);
+                    const nextPinnedTasks = new Set(elements
+                        .filter(element => !element.isDeleted && element.customData?.taskCondition)
+                        .map(element => element.customData.taskCondition));
+                    setPinnedTasks(previous => previous.size === nextPinnedTasks.size &&
+                        [...previous].every(id => nextPinnedTasks.has(id)) ? previous : nextPinnedTasks);
+
                     setZoom(Math.round(appState.zoom.value * 100));
                 }} />
         </div>
