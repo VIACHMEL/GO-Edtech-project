@@ -1,6 +1,7 @@
 from unittest.mock import call, patch
 
 from django.test import SimpleTestCase, override_settings
+from backend_client import BackendError
 
 
 TEACHER = {"id": 5, "role": "teacher", "name": "Лев"}
@@ -51,6 +52,25 @@ class RedesignTests(SimpleTestCase):
             "title": "Новый вариант", "subject": "math", "max_attempts": 1, "expected_revision": 0,
             "items": [{"task_version_id": n, "max_score": "1.00"} for n in (51, 18)],
         }))
+
+    @patch("backend_client.get_json", return_value={"id": 19})
+    def test_bank_picker_gets_json_confirmation_with_versions_in_selection_order(self, api):
+        response = self.client.post("/teacher/bank/", {"task": ["51:math", "18:math", "51:math"]},
+                                    headers={"Accept": "application/json"})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"draft_url": "/teacher/builder/?draft=19"})
+        self.assertEqual(api.call_args.args[3]["items"], [
+            {"task_version_id": 51, "max_score": "1.00"},
+            {"task_version_id": 18, "max_score": "1.00"},
+        ])
+
+    @patch("backend_client.get_json", side_effect=BackendError(409, "Версия недоступна"))
+    def test_bank_picker_gets_retryable_error_without_a_redirect(self, api):
+        response = self.client.post("/teacher/bank/", {"task": ["51:math"]},
+                                    headers={"Accept": "application/json"})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {"error": "Версия недоступна"})
+        api.assert_called_once()
 
     @patch("backend_client.get_json", return_value=STUDENT)
     def test_student_cannot_fetch_teacher_bank(self, api):

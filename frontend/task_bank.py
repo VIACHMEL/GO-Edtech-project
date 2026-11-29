@@ -2,6 +2,7 @@
 
 from urllib.parse import urlencode
 
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -32,17 +33,23 @@ def draft_from_bank(request, token):
         "title": "Новый вариант", "subject": subject, "max_attempts": 1, "expected_revision": 0,
         "items": [{"task_version_id": version, "max_score": "1.00"} for version in dict.fromkeys(version_ids)],
     })
-    return redirect(f"/teacher/builder/?draft={result['id']}")
+    return "/teacher/builder/?" + urlencode({"draft": result["id"]})
 
 
 @require_http_methods(["GET", "POST"])
 def teacher_bank(request):
     token = request.COOKIES.get("go_session", "")
     if request.method == "POST":
+        wants_json = request.headers.get("Accept") == "application/json"
         try:
-            return draft_from_bank(request, token)
+            draft_url = draft_from_bank(request, token)
         except backend.BackendError as error:
+            if wants_json:
+                return JsonResponse({"error": error.message}, status=error.status)
             return request_error(error)
+        if wants_json:
+            return JsonResponse({"draft_url": draft_url}, status=201)
+        return redirect(draft_url)
 
     filters = {name: request.GET.get(name, "").strip() for name in FILTERS}
     filters["limit"] = filters["limit"] or "20"

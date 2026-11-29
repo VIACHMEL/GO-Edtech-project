@@ -49,6 +49,10 @@
         {% if not students and not groups %}<p class="field-hint">Сначала добавьте ученика через приглашение.</p>{% endif %}
     </section>
 {% endif %}
+<div id="builder-replacement" hidden>
+    <p class="form-notice" id="builder-replacement-message" role="status" tabindex="-1"></p>
+    <button class="secondary-button" id="builder-cancel-replacement" type="button">Отменить замену</button>
+</div>
 <div class="builder-layout">
     <aside class="task-bank" aria-labelledby="bank-title">
         <h2 class="section-title" id="bank-title">Банк заданий</h2>
@@ -98,4 +102,4 @@
 </div>
 {{ builder|json_script:"builder-data" }}
 {% endblock %}
-{% block scripts %}<script src="{% static 'builder.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'builder.js' %}?v=2" defer></script>{% endblock %}

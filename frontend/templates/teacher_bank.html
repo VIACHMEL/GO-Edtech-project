@@ -25,8 +25,14 @@
     <label>Заданий на странице <input class="text-input" type="number" name="limit" value="{{ filters.limit }}" min="1" max="100"></label>
     <button class="secondary-button" type="submit">Найти</button>
 </form>
-<form id="bank-draft" class="bank-results" method="post" action="{% url 'teacher-bank' %}">
+<form id="bank-draft" class="bank-results" method="post" action="{% url 'teacher-bank' %}" data-teacher-id="{{ profile.id }}">
     {% csrf_token %}
+    <details class="bank-selection" id="bank-selection" hidden>
+        <summary id="bank-selection-summary">Выбранные задания</summary>
+        <ol id="bank-selection-items"></ol>
+        <button class="secondary-button" id="bank-clear-selection" type="button">Снять весь выбор</button>
+    </details>
+    <p id="bank-choice-status" class="field-hint bank-choice-status" role="status"></p>
     {% if tasks %}
         <div class="bank-toolbar">
             <p role="status" id="bank-summary">Загружено заданий: {{ tasks|length }}</p>
@@ -39,7 +45,7 @@
         <article class="bank-card" data-bank-task="{{ task.id }}" id="task-{{ task.id }}">
             <header class="bank-card-head">
                 <div>
-                    <p class="bank-meta">{{ task.subject_label }} · № {{ task.task_number }} · ID {{ task.id }}{% if task.year %} · {{ task.year }}{% endif %}</p>
+                    <p class="bank-meta" data-bank-label>{{ task.subject_label }} · № {{ task.task_number }} · ID {{ task.id }}{% if task.year %} · {{ task.year }}{% endif %}</p>
                     {% if task.type_label %}<h2>{{ task.type_label }}</h2>{% endif %}
                 </div>
                 <label class="bank-select">
@@ -61,4 +67,4 @@
 </nav>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'task-bank.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'task-bank.js' %}?v=2" defer></script>{% endblock %}

@@ -1,32 +1,175 @@
 (() => {
-    const query = document.getElementById("bank-query");
     const form = document.getElementById("bank-draft");
-    const button = document.getElementById("bank-build");
+    const submit = document.getElementById("bank-build");
+    const details = document.getElementById("bank-selection");
+    const heading = document.getElementById("bank-selection-summary");
+    const list = document.getElementById("bank-selection-items");
+    const clear = document.getElementById("bank-clear-selection");
+    const status = document.getElementById("bank-choice-status");
+    const query = document.getElementById("bank-query");
     const entries = [...form.querySelectorAll("[data-bank-task]")].map(card => ({
         card,
+        checkbox: card.querySelector('input[name="task"]'),
         text: card.querySelector(".task-condition").textContent.toLocaleLowerCase("ru"),
+        id: card.dataset.bankTask,
+        label: card.querySelector("[data-bank-label]").textContent.trim(),
     }));
-    if (!query) {
-        button.disabled = true;
-        return;
+    const selectionLimit = 100;
+    const storageKey = "go-edtech:bank-selection:" + form.dataset.teacherId + ":v1";
+    let selected = loadSelection();
+    let saving = false;
+
+    function subjectOf(value) {
+        return value.slice(value.indexOf(":") + 1);
     }
-    const summary = document.getElementById("bank-summary");
-    const empty = document.getElementById("bank-no-matches");
-    const update = () => {
-        const term = query.value.trim().toLocaleLowerCase("ru");
-        let visible = 0;
-        for (const {card, text} of entries) {
-            card.hidden = !text.includes(term);
-            if (!card.hidden) visible += 1;
+
+    function loadSelection() {
+        const items = new Map();
+        try {
+            const stored = JSON.parse(sessionStorage.getItem(storageKey) || "[]");
+            if (!Array.isArray(stored)) return items;
+            for (const entry of stored.slice(0, selectionLimit)) {
+                if (!entry || typeof entry.id !== "string" || !/^[1-9][0-9]{0,18}$/.test(entry.id) ||
+                    typeof entry.value !== "string" || !/^[1-9][0-9]{0,18}:[^:]+$/.test(entry.value) ||
+                    typeof entry.label !== "string") continue;
+                const first = items.values().next().value;
+                if (!first || subjectOf(first.value) === subjectOf(entry.value)) items.set(entry.id, entry);
+            }
+        } catch { /* A blocked or corrupt storage entry starts with an empty selection. */ }
+        return items;
+    }
+
+    function writeSelection() {
+        try {
+            if (selected.size) sessionStorage.setItem(storageKey, JSON.stringify([...selected.values()]));
+            else sessionStorage.removeItem(storageKey);
+            return true;
+        } catch {
+            return false;
         }
-        const chosen = form.querySelectorAll("input[name='task']:checked").length;
-        button.disabled = chosen === 0;
-        button.textContent = chosen ? `Собрать вариант · ${chosen}` : "Собрать вариант";
-        summary.textContent = `Показано ${visible} из ${entries.length}`;
-        empty.hidden = visible > 0;
-    };
-    query.hidden = false;
-    query.addEventListener("input", update);
-    form.addEventListener("change", update);
-    update();
+    }
+
+    function renderSelection() {
+        details.hidden = selected.size === 0;
+        heading.textContent = "Выбранные задания · " + selected.size;
+        list.replaceChildren();
+        for (const task of selected.values()) {
+            const row = document.createElement("li");
+            const label = document.createElement("span");
+            label.textContent = task.label;
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "secondary-button";
+            remove.textContent = "Убрать";
+            remove.setAttribute("aria-label", "Убрать " + task.label);
+            remove.disabled = saving;
+            remove.addEventListener("click", () => {
+                selected.delete(task.id);
+                selectionChanged();
+                (selected.size ? heading : document.querySelector(".bank-filter-form button")).focus();
+            });
+            row.append(label, remove);
+            list.append(row);
+        }
+        for (const entry of entries) {
+            entry.checkbox.checked = selected.has(entry.id);
+            entry.checkbox.disabled = saving;
+        }
+        clear.disabled = saving;
+        submit.disabled = saving || selected.size === 0;
+        submit.textContent = saving ? "Сохраняем…" : selected.size
+            ? "Собрать вариант · " + selected.size : "Собрать вариант";
+        form.setAttribute("aria-busy", String(saving));
+    }
+
+    function selectionChanged() {
+        status.textContent = writeSelection()
+            ? "Выбрано заданий: " + selected.size
+            : "Браузер ограничил хранилище. Выбор доступен на этой странице.";
+        renderSelection();
+    }
+
+    for (const entry of entries) {
+        entry.checkbox.addEventListener("change", () => {
+            if (!entry.checkbox.checked) {
+                selected.delete(entry.id);
+            } else {
+                const first = selected.values().next().value;
+                if (first && subjectOf(first.value) !== subjectOf(entry.checkbox.value)) {
+                    entry.checkbox.checked = false;
+                    status.textContent = "Для одного варианта выберите задания одного предмета.";
+                    return;
+                }
+                if (selected.size >= selectionLimit) {
+                    entry.checkbox.checked = false;
+                    status.textContent = "В вариант можно добавить до 100 заданий.";
+                    return;
+                }
+                selected.set(entry.id, {id: entry.id, value: entry.checkbox.value, label: entry.label});
+            }
+            selectionChanged();
+        });
+    }
+    clear.addEventListener("click", () => {
+        selected.clear();
+        selectionChanged();
+        document.querySelector(".bank-filter-form button").focus();
+    });
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (saving || !selected.size) return;
+        const body = new FormData(form);
+        body.delete("task");
+        for (const task of selected.values()) body.append("task", task.value);
+        saving = true;
+        status.textContent = "";
+        renderSelection();
+        try {
+            const response = await fetch(form.action, {method: "POST", headers: {Accept: "application/json"}, body});
+            const result = await response.json();
+            if (!response.ok) {
+                status.textContent = response.status === 401
+                    ? "Сессия закончилась. Войдите снова и откройте банк в этой вкладке."
+                    : result.error;
+                return;
+            }
+            selected.clear();
+            writeSelection();
+            saving = false;
+            window.location.assign(result.draft_url);
+        } catch {
+            status.textContent = "Не удалось подтвердить сохранение. Выбор остался доступен.";
+        } finally {
+            saving = false;
+            renderSelection();
+        }
+    });
+
+    if (query) {
+        const summary = document.getElementById("bank-summary");
+        const empty = document.getElementById("bank-no-matches");
+        const filterPage = () => {
+            const term = query.value.trim().toLocaleLowerCase("ru");
+            let visible = 0;
+            for (const {card, text} of entries) {
+                card.hidden = !text.includes(term);
+                if (!card.hidden) visible += 1;
+            }
+            summary.textContent = `Показано ${visible} из ${entries.length}`;
+            empty.hidden = visible > 0;
+        };
+        query.hidden = false;
+        query.addEventListener("input", filterPage);
+        filterPage();
+    }
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) {
+            selected = loadSelection();
+            renderSelection();
+        }
+    });
+    window.addEventListener("beforeunload", event => {
+        if (saving) event.preventDefault();
+    });
+    renderSelection();
 })();

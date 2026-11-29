@@ -91,6 +91,15 @@
 .bank-filter-form select { min-width: 155px; }
 .bank-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-muted); }
 .bank-toolbar input { width: min(300px, 100%); }
+.bank-selection {
+    padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface); min-width: 0;
+}
+.bank-selection summary { cursor: pointer; font-weight: 650; }
+.bank-selection ol { display: grid; gap: 4px; max-height: 15rem; overflow: auto; margin: 8px 0; padding: 0; list-style: none; }
+.bank-selection li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bank-choice-status { margin: 0; }
+.bank-choice-status:empty { display: none; }
 .bank-results, .review-answers { display: grid; gap: 12px; margin-top: 16px; min-width: 0; }
 .bank-card { min-width: 0; padding: 17px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .bank-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
