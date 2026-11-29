@@ -137,8 +137,27 @@ def assign_worksheet(request):
     return redirect(f"/teacher/assignments/?assignment={assignment['id']}")
 
 
+def homework_navigation(params):
+    query = {}
+    tab = params.get("tab")
+    if tab in {"active", "deliveries"}:
+        query["tab"] = tab
+    for name in ("student", "before_id"):
+        value = params.get(name, "")
+        if not value:
+            continue
+        if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) >= 2**63:
+            raise backend.BackendError(400, "Некорректный фильтр или страница работ.")
+        query[name] = value
+    return query
+
+
 @require_POST
 def manage_assignment(request, assignment):
+    try:
+        navigation = homework_navigation(request.GET)
+    except backend.BackendError as error:
+        return request_error(error)
     action = request.POST.get("action")
     if action == "deadline":
         try:
@@ -155,22 +174,31 @@ def manage_assignment(request, assignment):
         )
     except backend.BackendError as error:
         return request_error(error)
-    return redirect(f"/teacher/assignments/?assignment={assignment}")
+    return redirect("/teacher/assignments/?" + urlencode({"assignment": assignment, **navigation}))
 
 
 def assignment_list(request, role, review_mode=False):
     token = request.COOKIES.get("go_session", "")
     progress = None
     teacher_homework = role == "teacher" and not review_mode
-    tab = "active" if teacher_homework and request.GET.get("tab") == "active" else "deliveries"
-    filter_student = request.GET.get("student", "") if teacher_homework else ""
-    before = request.GET.get("before_id", "") if teacher_homework else ""
-    if before and not re.fullmatch(r"[1-9][0-9]{0,18}", before):
-        return request_error(backend.BackendError(400, "Некорректная страница работ."))
-    list_path = f"/api/v1/{role}/assignments" + ("?before_id=" + before if before else "")
+    list_path = f"/api/v1/{role}/assignments"
+    next_before = None
     try:
+        navigation = homework_navigation(request.GET) if teacher_homework else {}
+        tab = navigation.get("tab", "deliveries")
+        filter_student = navigation.get("student", "")
+        before = navigation.get("before_id", "")
+        if teacher_homework:
+            navigation["tab"] = tab
+            list_params = {"limit": 21}
+            if before:
+                list_params["before_id"] = before
+            list_path += "?" + urlencode(list_params)
         profile = backend.get_json("/api/v1/me", token)
         assignments = backend.get_json(list_path, token)
+        if teacher_homework and len(assignments) > 20:
+            assignments = assignments[:20]
+            next_before = assignments[-1]["id"]
         students = {}
         if role == "teacher":
             students = {s["id"]: s for s in backend.get_teacher_students(token=token)["students"]}
@@ -183,7 +211,6 @@ def assignment_list(request, role, review_mode=False):
             progress = saved_attempt_progress(attempts, token)
     except backend.BackendError as error:
         return request_error(error)
-    next_before = assignments[-1]["id"] if teacher_homework and len(assignments) == 20 else None
     rows = assignments if selected is None or selected in assignments else [*assignments, selected]
     for assignment in rows:
         assignment["student"] = students.get(assignment["student_id"])
@@ -193,12 +220,7 @@ def assignment_list(request, role, review_mode=False):
             assignment["local_deadline"] = deadline.strftime("%d.%m.%Y, %H:%M")
             assignment["deadline_input"] = deadline.strftime("%Y-%m-%dT%H:%M")
         if teacher_homework:
-            query = {"assignment": assignment["id"], "tab": tab}
-            if filter_student:
-                query["student"] = filter_student
-            if before:
-                query["before_id"] = before
-            assignment["open_url"] = "/teacher/assignments/?" + urlencode(query)
+            assignment["open_url"] = "/teacher/assignments/?" + urlencode({"assignment": assignment["id"], **navigation})
     deliveries = {}
     if teacher_homework:
         if filter_student:
@@ -208,7 +230,10 @@ def assignment_list(request, role, review_mode=False):
         else:
             for a in assignments:
                 key = a.get("distribution_id") or a["id"]
-                deliveries.setdefault(key, {"title": a["worksheet_title"], "recipients": []})["recipients"].append(a)
+                delivery = deliveries.setdefault(key, {"title": a["worksheet_title"], "recipients": [], "open": False})
+                delivery["recipients"].append(a)
+                if a is selected:
+                    delivery["open"] = True
     base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
     title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
     if review_mode:
@@ -219,9 +244,9 @@ def assignment_list(request, role, review_mode=False):
         "page_title": title, "active_page": "reviews" if review_mode else "assignments", "base_url": base,
         "assignments": assignments, "selected": selected, "attempts": attempts,
         "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,
-        "deliveries": deliveries.values(), "filter_student": students.get(int(filter_student))
-        if filter_student.isascii() and filter_student.isdecimal() and len(filter_student) <= 19 else None,
-        "before_id": before, "next_before_id": next_before,
+        "deliveries": deliveries.values(), "filter_student_id": filter_student,
+        "filter_student": students.get(int(filter_student)) if filter_student else None,
+        "homework_query": urlencode(navigation), "before_id": before, "next_before_id": next_before,
         "is_teacher": role == "teacher", "review_mode": review_mode,
         "can_start": selected and selected["status"] == "active" and role == "student"
         and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected["max_attempts"]),

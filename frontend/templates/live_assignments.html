@@ -6,10 +6,10 @@
 </div></div>
 {% if teacher_homework %}
 <nav class="filter-tabs" aria-label="Домашние работы">
-    <a class="filter-tab{% if homework_tab == 'deliveries' %} active{% endif %}" href="?tab=deliveries{% if filter_student %}&amp;student={{ filter_student.id }}{% endif %}"{% if homework_tab == 'deliveries' %} aria-current="page"{% endif %}>Выдачи</a>
-    <a class="filter-tab{% if homework_tab == 'active' %} active{% endif %}" href="?tab=active{% if filter_student %}&amp;student={{ filter_student.id }}{% endif %}"{% if homework_tab == 'active' %} aria-current="page"{% endif %}>Активные</a>
+    <a class="filter-tab{% if homework_tab == 'deliveries' %} active{% endif %}" href="?tab=deliveries{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'deliveries' %} aria-current="page"{% endif %}>Выдачи</a>
+    <a class="filter-tab{% if homework_tab == 'active' %} active{% endif %}" href="?tab=active{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'active' %} aria-current="page"{% endif %}>Активные</a>
 </nav>
-{% if filter_student %}<p>Работы ученика {{ filter_student.name }} <a class="text-link" href="?tab={{ homework_tab }}">Показать всех</a></p>{% endif %}
+{% if filter_student_id %}<p>Работы ученика{% if filter_student %} · {{ filter_student.name }}{% endif %} <a class="text-link" href="?tab={{ homework_tab }}">Показать всех</a></p>{% endif %}
 {% endif %}
 <div class="collection-layout{% if selected %} with-inspector{% endif %}">
     <section class="collection-main" aria-label="Список работ">
@@ -17,19 +17,23 @@
         {% if teacher_homework and homework_tab == "deliveries" %}
         <div class="homework-deliveries">
             {% for delivery in deliveries %}
-            <details class="bank-card">
-                <summary><strong>{{ delivery.title }}</strong> · в списке {{ delivery.recipients|length }}</summary>
+            <details class="bank-card"{% if delivery.open %} open{% endif %}>
+                <summary><strong>{{ delivery.title }}</strong> · На этой странице: {{ delivery.recipients|length }}</summary>
                 <ul>{% for work in delivery.recipients %}
-                    <li><a href="{{ work.open_url }}">{{ work.student.name|default:"Ученик" }}</a> · {{ work.local_deadline|default:"Без срока" }} · {% include "assignment_status.html" %}</li>
+                    <li>
+                        <a href="{{ work.open_url }}"{% if selected.id == work.id %} aria-current="true"{% endif %}>{{ work.student.name|default:"Ученик" }}</a>
+                        · {{ work.local_deadline|default:"Без срока" }} · {% include "assignment_status.html" %}
+                        · <span data-progress-url="{% url 'teacher-assignment-progress' work.id %}">—</span>
+                    </li>
                 {% endfor %}</ul>
             </details>
-            {% empty %}<p class="empty-state">Назначенных работ пока нет.</p>{% endfor %}
+            {% empty %}<p class="empty-state">{% if filter_student_id or before_id %}На этой странице нет выдач по выбранному фильтру.{% else %}Назначенных работ пока нет.{% endif %}</p>{% endfor %}
         </div>
         {% else %}
         <div class="table-scroll"><table class="data-table">
             <thead><tr><th scope="col">Вариант</th><th scope="col">{% if is_teacher %}Ученик{% else %}Доступ{% endif %}</th>
                 <th scope="col">Срок сдачи, МСК</th>{% if is_teacher %}<th scope="col">Доступ</th>{% endif %}
-                {% if teacher_homework %}<th scope="col">Прогресс</th>{% endif %}</tr></thead>
+                {% if teacher_homework %}<th scope="col">Прогресс</th><th scope="col">Действия</th>{% endif %}</tr></thead>
             <tbody>
                 {% for work in assignments %}
                     <tr><td><a href="{% if work.open_url %}{{ work.open_url }}{% else %}{{ base_url }}?assignment={{ work.id }}{% endif %}">{{ work.worksheet_title }}</a></td>
@@ -39,21 +43,27 @@
                         </td>{% else %}<td>{% include "assignment_status.html" %}</td>{% endif %}
                         <td>{{ work.local_deadline|default:"Без срока" }}</td>
                         {% if is_teacher %}<td>{% include "assignment_status.html" %}</td>{% endif %}
-                        {% if teacher_homework %}<td data-progress-url="{% url 'teacher-assignment-progress' work.id %}"><a href="{{ work.open_url }}">Подробнее</a></td>{% endif %}</tr>
+                        {% if teacher_homework %}
+                            <td data-progress-url="{% url 'teacher-assignment-progress' work.id %}">—</td>
+                            <td><a class="text-link" href="{{ work.open_url }}" aria-label="Открыть работу «{{ work.worksheet_title }}» · {{ work.student.name|default:'Ученик' }}"{% if selected.id == work.id %} aria-current="true"{% endif %}>Открыть работу</a></td>
+                        {% endif %}</tr>
                 {% empty %}
-                    <tr><td colspan="{% if teacher_homework %}5{% elif is_teacher %}4{% else %}3{% endif %}">Назначенных работ пока нет.</td></tr>
+                    <tr><td colspan="{% if teacher_homework %}6{% elif is_teacher %}4{% else %}3{% endif %}">{% if teacher_homework %}На этой странице нет активных работ.{% else %}Назначенных работ пока нет.{% endif %}</td></tr>
                 {% endfor %}
             </tbody>
         </table></div>
         {% endif %}
         {% if before_id or next_before_id %}<nav class="review-actions" aria-label="Страницы домашних работ">
-            {% if before_id %}<a class="secondary-button" href="?tab={{ homework_tab }}{% if filter_student %}&amp;student={{ filter_student.id }}{% endif %}">К началу</a>{% endif %}
-            {% if next_before_id %}<a class="secondary-button" href="?tab={{ homework_tab }}&amp;before_id={{ next_before_id }}{% if filter_student %}&amp;student={{ filter_student.id }}{% endif %}">Следующие работы</a>{% endif %}
+            {% if before_id %}<a class="secondary-button" href="?tab={{ homework_tab }}{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">К началу</a>{% endif %}
+            {% if next_before_id %}<a class="secondary-button" href="?tab={{ homework_tab }}&amp;before_id={{ next_before_id }}{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">Следующие работы</a>{% endif %}
         </nav>{% endif %}
     </section>
     {% if selected %}
     <section class="inspector" aria-label="Попытки">
         <h2>{{ selected.worksheet_title }}</h2>
+        {% if teacher_homework %}
+            <p>{{ selected.student.name|default:"Ученик" }} · {% include "assignment_status.html" with work=selected %}</p>
+        {% endif %}
         {% if progress %}
             <div>
                 <label for="assignment-progress">Сохранено ответов: {{ progress.saved }} из {{ progress.total }}</label>
@@ -61,7 +71,7 @@
             </div>
         {% endif %}
         {% if is_teacher and not review_mode and selected.status == "active" %}
-            <form class="review-form" method="post" action="{% url 'teacher-manage-assignment' selected.id %}">
+            <form class="review-form" method="post" action="{% url 'teacher-manage-assignment' selected.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">
                 {% csrf_token %}
                 <label>Срок сдачи, МСК
                     <input name="due_at" type="datetime-local" class="text-input" value="{{ selected.deadline_input|default:'' }}">
@@ -71,7 +81,7 @@
             <details>
                 <summary>Отозвать работу</summary>
                 <p>Ученик потеряет возможность продолжить решение. Сданные попытки сохранятся.</p>
-                <form method="post" action="{% url 'teacher-manage-assignment' selected.id %}">
+                <form method="post" action="{% url 'teacher-manage-assignment' selected.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">
                     {% csrf_token %}
                     <button class="secondary-button" type="submit" name="action" value="withdraw">Подтвердить отзыв</button>
                 </form>
@@ -102,4 +112,4 @@
     {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}{% if teacher_homework and homework_tab == "active" %}<script src="{% static 'homework-progress.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if teacher_homework %}<script src="{% static 'homework-progress.js' %}?v=2" defer></script>{% endif %}{% endblock %}

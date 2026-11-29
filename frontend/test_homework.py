@@ -83,3 +83,54 @@ class HomeworkTests(SimpleTestCase):
         response = self.client.get("/teacher/assignments/?assignment=8")
         self.assertContains(response, "Сохранено ответов: 2 из 3")
         api.assert_called_with("/api/v1/attempts/13/answers", "session")
+
+    @patch("backend_client.get_json")
+    def test_manage_preserves_homework_tab_student_and_cursor(self, api):
+        response = self.client.post(
+            "/teacher/assignments/8/manage/?tab=active&student=5&before_id=30",
+            {"action": "deadline", "due_at": "2026-12-20T18:00"},
+        )
+        self.assertRedirects(
+            response, "/teacher/assignments/?assignment=8&tab=active&student=5&before_id=30",
+            fetch_redirect_response=False,
+        )
+        api.assert_called_once_with(
+            "/api/v1/assignments/8/deadline", "session", "PUT", {"due_at": "2026-12-20T18:00:00+03:00"},
+        )
+
+    @patch("backend_client.get_json")
+    def test_active_actions_stay_in_view_and_pagination_has_no_false_next_page(self, api):
+        api.side_effect = [
+            {"id": 2, "role": "teacher"},
+            [
+                {"id": i, "student_id": 5, "worksheet_title": f"Вариант {i}", "status": "active"}
+                for i in range(30, 10, -1)
+            ],
+            {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+        ]
+        response = self.client.get("/teacher/assignments/?tab=active&student=5")
+        self.assertContains(response, "Прогресс")
+        self.assertContains(response, 'data-progress-url="/teacher/assignments/30/progress/"')
+        self.assertContains(response, "Открыть работу")
+        self.assertNotContains(response, "Следующие работы")
+        api.assert_any_call("/api/v1/teacher/assignments?limit=21", "session")
+
+    @patch("backend_client.get_json")
+    def test_delivery_recipient_has_progress_and_lookahead_is_not_shown(self, api):
+        api.side_effect = [
+            {"id": 2, "role": "teacher"},
+            [
+                {
+                    "id": i, "student_id": 5, "worksheet_title": f"Вариант {i}",
+                    "distribution_id": "34a09dc1-32de-499a-aef4-33a373890123", "status": "active",
+                }
+                for i in range(30, 9, -1)
+            ],
+            {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+        ]
+        response = self.client.get("/teacher/assignments/?before_id=40")
+        self.assertContains(response, "На этой странице: 20")
+        self.assertContains(response, 'data-progress-url="/teacher/assignments/11/progress/"')
+        self.assertContains(response, "before_id=11")
+        self.assertNotContains(response, "/teacher/assignments/10/progress/")
+        api.assert_any_call("/api/v1/teacher/assignments?limit=21&before_id=40", "session")

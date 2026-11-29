@@ -162,6 +162,7 @@
 .review-form { display: grid; gap: 10px; margin-top: 12px; }
 .review-form label { display: grid; gap: 5px; min-width: 0; }
 .review-form input { max-width: 120px; }
+.review-form input[type="datetime-local"] { max-width: none; }
 .review-form textarea { width: 100%; resize: vertical; }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .overview-heading h1 { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700; }

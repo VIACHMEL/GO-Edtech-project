@@ -7,6 +7,7 @@ async function fetchVisibleProgress() {
     try {
         while (pending.length) {
             const cell = pending.shift();
+            cell.textContent = "Загрузка…";
             try {
                 const response = await fetch(cell.dataset.progressUrl);
                 if (!response.ok) throw new Error();
@@ -19,7 +20,7 @@ async function fetchVisibleProgress() {
                 const meter = document.createElement("progress");
                 meter.max = progress.total;
                 meter.value = progress.saved;
-                meter.setAttribute("aria-label", "Сохранено ответов");
+                meter.setAttribute("aria-label", `Сохранено ответов: ${progress.saved} из ${progress.total}`);
                 cell.replaceChildren(meter, " " + value + "%");
             } catch {
                 cell.textContent = "Нет данных";
