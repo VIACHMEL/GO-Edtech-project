@@ -103,6 +103,15 @@
 .auth-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .with-group-icon, .student-identity-row, .student-work-card { display: flex; align-items: center; gap: 12px; }
 .student-work-card { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.stats-strip { display: flex; flex-wrap: wrap; gap: 14px; margin-block: 16px; }
+.stats-strip > div { flex: 1 1 160px; display: grid; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.stats-strip span { color: var(--text-muted); }
+.stats-strip strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.history-trend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.history-trend li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, 180px) 3em; gap: 12px; align-items: center; }
+.history-trend a { overflow-wrap: anywhere; }
+.history-trend meter { width: 100%; }
+.history-trend strong { text-align: right; }
 .homework-deliveries { display: grid; gap: 10px; }
 .homework-deliveries summary { cursor: pointer; }
 .landing-page { margin: 0; background: var(--bg-main); color: var(--text-primary); }

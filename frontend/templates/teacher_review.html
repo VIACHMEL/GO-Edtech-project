@@ -13,6 +13,13 @@
 {% if attempt.status == "reviewed" %}<p class="form-notice" role="status">Результат опубликован.</p>{% endif %}
 {% if attempt.status == "draft" %}<p class="form-notice" role="status">Ученик ещё решает работу.</p>{% endif %}
 <p class="review-board-link"><a class="secondary-button" href="/solve/?attempt={{ attempt.id }}">Открыть условия и доску</a></p>
+{% if can_create_correction %}
+    <form id="correction-form" class="review-actions" method="post" action="{% url 'teacher-create-correction' attempt.id %}">
+        {% csrf_token %}
+        <button class="button" type="submit">Собрать работу над ошибками</button>
+        <p class="field-hint">Отметьте нужные задания. Откроется черновик для проверки состава и повторной выдачи.</p>
+    </form>
+{% endif %}
 <div class="review-answers">
     {% for answer in answers %}
         <article class="bank-card" id="answer-{{ answer.worksheet_item_id }}">
@@ -34,6 +41,11 @@
                     </div>
                 {% endif %}
             </div>
+            {% if can_create_correction and answer.is_correct is False %}
+                <label><input type="checkbox" name="item" value="{{ answer.worksheet_item_id }}" form="correction-form" checked>
+                    Включить задание {{ answer.position }} в работу над ошибками
+                </label>
+            {% endif %}
             {% include "review_photos.html" %}
             {% if answer.grade_status == "auto" %}<p class="bank-meta">Автопроверка · {{ answer.score }} балл(ов)</p>{% endif %}
             {% if attempt.status == "submitted" %}

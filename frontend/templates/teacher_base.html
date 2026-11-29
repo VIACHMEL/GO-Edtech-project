@@ -17,6 +17,10 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="m5.5 8 1.5 1.5 3.5-3.5"/></svg>
                     Проверка работ
                 </a>
+                <a class="nav-link{% if active_page == 'statistics' %} active{% endif %}" href="{% url 'teacher-statistics' %}"{% if active_page == 'statistics' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12h12M5 11l3-4 2 2 4-5"/></svg>
+                    Статистика
+                </a>
                 <a class="nav-link{% if active_page == 'bank' %} active{% endif %}" href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M5.5 6h5M5.5 9h5"/></svg>
                     Банк заданий

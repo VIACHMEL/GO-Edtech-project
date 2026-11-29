@@ -7,6 +7,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 import backend_client as backend
 from learning_ui import PHOTO_NAME, answer_photo_urls, assignment_list, request_error
+from task_bank import WORKSHEET_TITLE_LIMIT
 
 
 def attempt_context(request, attempt_id, role):
@@ -39,12 +40,16 @@ def teacher_reviews(request):
     return assignment_list(request, "teacher", review_mode=True)
 
 
-def render_teacher_review(request, attempt_id, error=None):
-    try:
-        context = attempt_context(request, attempt_id, "teacher")
-    except backend.BackendError as failure:
-        return request_error(failure)
+def render_teacher_review(request, attempt_id, error=None, *, context=None):
+    if context is None:
+        try:
+            context = attempt_context(request, attempt_id, "teacher")
+        except backend.BackendError as failure:
+            return request_error(failure)
     context.update({
+        "can_create_correction": context["attempt"]["status"] == "reviewed"
+        and bool(context["attempt"].get("result_published_at"))
+        and any(answer.get("is_correct") is False for answer in context["answers"]),
         "page_title": "Проверка работы", "active_page": "reviews",
         "error_message": error.message if error else "",
     })
@@ -54,6 +59,37 @@ def render_teacher_review(request, attempt_id, error=None):
 @require_GET
 def teacher_review(request, attempt):
     return render_teacher_review(request, attempt)
+
+
+@require_POST
+def create_correction(request, attempt):
+    try:
+        context = attempt_context(request, attempt, "teacher")
+    except backend.BackendError as error:
+        return request_error(error)
+    selected = set(request.POST.getlist("item"))
+    incorrect = {str(answer["worksheet_item_id"]) for answer in context["answers"] if answer.get("is_correct") is False}
+    token = request.COOKIES.get("go_session", "")
+    try:
+        if context["attempt"]["status"] != "reviewed" or not context["attempt"].get("result_published_at"):
+            raise backend.BackendError(409, "Сначала опубликуйте результат проверки.")
+        if not selected or not selected <= incorrect:
+            raise backend.BackendError(400, "Выберите задания с ошибками в этой попытке.")
+        worksheet_id = context["attempt"]["worksheet_id"]
+        source = backend.get_json(f"/api/v1/teacher/worksheets/{worksheet_id}", token)
+        items = [
+            {"task_version_id": item["task_version_id"], "max_score": item["max_score"], "settings": item["settings"]}
+            for item in sorted(source["items"], key=lambda item: item["position"]) if str(item["id"]) in selected
+        ]
+        if len(items) != len(selected):
+            raise backend.BackendError(409, "Состав исходного варианта изменился. Обновите страницу.")
+        draft = backend.get_json("/api/v1/teacher/worksheets/draft", token, "POST", {
+            "title": f"Работа над ошибками · {source['title']}"[:WORKSHEET_TITLE_LIMIT],
+            "subject": source["subject"], "max_attempts": 1, "expected_revision": 0, "items": items,
+        })
+    except backend.BackendError as error:
+        return render_teacher_review(request, attempt, error, context=context)
+    return redirect(f"/teacher/builder/?draft={draft['id']}")
 
 
 @require_POST

@@ -15,7 +15,8 @@ from learning_ui import (
     save_answer, save_worksheet, start_attempt, student_assignments, submit_attempt, teacher_assignment_progress,
     teacher_assignments, upload_answer_photo,
 )
-from reviews_ui import attempt_photo, publish_result, review_answer, student_result, teacher_review, teacher_reviews
+from reviews_ui import attempt_photo, create_correction, publish_result, review_answer, student_result, teacher_review, teacher_reviews
+from statistics_ui import result_history
 from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheet_action, teacher_worksheets
 
 
@@ -168,6 +169,8 @@ urlpatterns = [
     path("teacher/reviews/<int:attempt>/", teacher_review, name="teacher-review"),
     path("teacher/reviews/<int:attempt>/answers/<int:item>/", review_answer, name="teacher-review-answer"),
     path("teacher/reviews/<int:attempt>/publish/", publish_result, name="teacher-publish-result"),
+    path("teacher/reviews/<int:attempt>/correction/", create_correction, name="teacher-create-correction"),
+    path("teacher/statistics/", result_history, {"role": "teacher"}, name="teacher-statistics"),
     path("teacher/bank/", teacher_bank, name="teacher-bank"),
     path("teacher/bank/generate/", teacher_generate, name="teacher-generate"),
     path("teacher/bank/pick/", pick_bank_tasks, name="teacher-pick-tasks"),
@@ -182,7 +185,7 @@ urlpatterns = [
     path("student/assignments/", student_assignments),
     path("student/invitations/accept/", accept_invitation, name="student-accept-invitation"),
     path("student/comments/", not_connected, {"title": "Комментарии", "active": "comments"}),
-    path("student/statistics/", not_connected, {"title": "Статистика", "active": "statistics"}),
+    path("student/statistics/", result_history, {"role": "student"}, name="student-statistics"),
     path("solve/", solve),
     path("teacher/assignments/", teacher_assignments),
     path("teacher/assignments/issue/", assign_worksheet),

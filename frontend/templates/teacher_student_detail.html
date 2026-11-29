@@ -6,6 +6,7 @@
         <div><a class="text-link" href="/teacher/students/">К списку учеников</a><h1>{{ student.name }}</h1><p class="page-subtitle">{{ student.subject }}</p></div>
     </div>
     <a class="button" href="/teacher/assignments/?tab=active&amp;student={{ student.id }}">Домашние работы ученика</a>
+    <a class="secondary-button" href="{% url 'teacher-statistics' %}?student={{ student.id }}">Статистика ученика</a>
 </div>
 <div class="teacher-overview-panels">
     <section class="bank-card" aria-labelledby="student-profile-title">
