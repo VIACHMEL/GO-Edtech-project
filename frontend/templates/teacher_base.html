@@ -7,7 +7,7 @@
                 </a>
                 <a class="nav-link{% if active_page == 'students' %} active{% endif %}" href="/teacher/students/"{% if active_page == 'students' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2.5"/><path d="M3 14v-1a5 5 0 0 1 10 0v1"/></svg>
-                    Студенты
+                    Ученики
                 </a>
                 <a class="nav-link{% if active_page == 'groups' %} active{% endif %}" href="/teacher/groups/"{% if active_page == 'groups' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M1.5 14v-1a4.5 4.5 0 0 1 9 0v1M11 3.5a2 2 0 0 1 0 4M12 9a4 4 0 0 1 2.5 4v1"/></svg>
@@ -17,14 +17,25 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="m5.5 8 1.5 1.5 3.5-3.5"/></svg>
                     Проверка работ
                 </a>
+                <a class="nav-link{% if active_page == 'bank' %} active{% endif %}" href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M5.5 6h5M5.5 9h5"/></svg>
+                    Банк заданий
+                </a>
                 <a class="nav-link{% if active_page == 'builder' %} active{% endif %}" href="/teacher/builder/"{% if active_page == 'builder' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="6" cy="12" r="1.5"/></svg>
                     Конструктор
                 </a>
-                <a class="nav-link{% if active_page == 'assignments' %} active{% endif %}" href="/teacher/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>Назначенные работы</a>
+                <a class="nav-link{% if active_page == 'assignments' %} active{% endif %}" href="/teacher/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3H3v11h10V3h-2M5 2h6v3H5zM5 8h6M5 11h4"/></svg>
+                    Домашние работы
+                </a>
                 <a class="nav-link{% if active_page == 'calendar' %} active{% endif %}" href="/teacher/calendar/"{% if active_page == 'calendar' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12M5 10h2M9 10h2"/></svg>
-                    Календарь + CRM
+                    Календарь
+                </a>
+                <a class="nav-link{% if active_page == 'crm' %} active{% endif %}" href="/teacher/crm/"{% if active_page == 'crm' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h12M3 13V7h2v6m2 0V3h2v10m2 0V8h2v5"/></svg>
+                    CRM
                 </a>
             </nav>
 {% endblock %}

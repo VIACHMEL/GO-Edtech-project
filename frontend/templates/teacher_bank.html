@@ -1,0 +1,56 @@
+{% extends "teacher_base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-heading">
+    <div><h1>Банк заданий</h1><p class="page-subtitle">Математика и информатика</p></div>
+    <button class="button" type="submit" form="bank-draft" id="bank-build">Собрать вариант</button>
+</div>
+<form class="bank-filter-form" method="get" action="{% url 'teacher-bank' %}">
+    <label>Предмет
+        <select class="text-input" name="subject">
+            <option value="">Все предметы</option>
+            {% for code, name in subjects.items %}<option value="{{ code }}"{% if filters.subject == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Год <input class="text-input" type="number" name="year" value="{{ filters.year }}" min="0"></label>
+    <label>Номер <input class="text-input" type="number" name="task_number" value="{{ filters.task_number }}" min="1"></label>
+    <label>Тип задания
+        <select class="text-input" name="task_type">
+            <option value="">Все типы</option>
+            {% for code, name in task_types.items %}<option value="{{ code }}"{% if filters.task_type == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Размер выборки <input class="text-input" type="number" name="limit" value="{{ filters.limit }}" min="1" max="100"></label>
+    <button class="secondary-button" type="submit">Применить</button>
+</form>
+<form id="bank-draft" class="bank-results" method="post" action="{% url 'teacher-bank' %}">
+    {% csrf_token %}
+    {% if tasks %}
+        <div class="bank-toolbar">
+            <p role="status" id="bank-summary">Загружено заданий: {{ tasks|length }}</p>
+            <label for="bank-query"><span class="visually-hidden">Поиск среди загруженных заданий</span>
+                <input id="bank-query" class="text-input" type="search" placeholder="ID или текст в этой выборке" hidden>
+            </label>
+        </div>
+    {% endif %}
+    {% for task in tasks %}
+        <article class="bank-card" data-bank-task="{{ task.id }}" id="task-{{ task.id }}">
+            <header class="bank-card-head">
+                <div>
+                    <p class="bank-meta">{{ task.subject_label }} · № {{ task.task_number }} · ID {{ task.id }}{% if task.year %} · {{ task.year }}{% endif %}</p>
+                    {% if task.type_label %}<h2>{{ task.type_label }}</h2>{% endif %}
+                </div>
+                <label class="bank-select">
+                    <input type="checkbox" name="task" value="{{ task.current_version_id }}:{{ task.subject }}">
+                    <span>В вариант<span class="visually-hidden">, задание ID {{ task.id }}</span></span>
+                </label>
+            </header>
+            {% include "task_condition.html" %}
+        </article>
+    {% empty %}
+        <p class="empty-state">По выбранным параметрам задания не найдены.</p>
+    {% endfor %}
+    <p id="bank-no-matches" class="empty-state" hidden>В загруженной выборке совпадений нет.</p>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static 'task-bank.js' %}" defer></script>{% endblock %}

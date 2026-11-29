@@ -13,6 +13,11 @@ var (
 	ErrIncompleteGrading = errors.New("db: some answers have not been graded")
 )
 
+const (
+	FeedbackTeacherReview = "teacher_review"
+	FeedbackImmediate     = "immediate"
+)
+
 type Assignment struct {
 	MaxAttempts    int
 	ID             int64
@@ -25,6 +30,7 @@ type Assignment struct {
 	DueAt          *time.Time
 	Status         string
 	AssignedAt     time.Time
+	FeedbackMode   string
 }
 
 type Attempt struct {
@@ -81,6 +87,8 @@ type TeacherAnswer struct {
 	IsCorrect       *bool
 	Score           *string
 	Comment         string
+	ExpectedAnswer  string
+	CanAutoGrade    bool
 	// -1: no answer, 0: incorrect, 1: correct, nil: pending.
 	LiveState *int
 }

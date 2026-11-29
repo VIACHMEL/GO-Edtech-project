@@ -131,22 +131,24 @@ def backend_error(request, error):
 @require_http_methods(["GET", "POST"])
 def login(request):
     error, status = "", 200
+    email = request.POST.get("email", "")
+    remember = request.POST.get("remember") == "on"
     if request.method == "POST":
         try:
             data = backend.get_json("/api/v1/login", method="POST", data={
-                "email": request.POST.get("email", ""),
+                "email": email,
                 "password": request.POST.get("password", ""),
             })
             profile = backend.get_json("/api/v1/me", data["token"])
             rotate_token(request)
             response = redirect("/teacher/" if profile["role"] == "teacher" else "/student/")
-            response.set_cookie("go_session", data["token"], max_age=86400,
+            response.set_cookie("go_session", data["token"], max_age=86400 if remember else None,
                                 httponly=True, secure=settings.SESSION_COOKIE_SECURE,
                                 samesite="Lax", path="/")
             return response
         except backend.BackendError as exc:
             error, status = exc.message, exc.status
-    return render(request, "login.html", {"error": error}, status=status)
+    return render(request, "login.html", {"error": error, "email": email, "remember": remember}, status=status)
 
 
 @require_POST
@@ -162,13 +164,26 @@ def logout(request):
 
 @require_GET
 def account(request):
+    token = request.COOKIES.get("go_session", "")
     try:
-        profile = backend.get_json("/api/v1/me", request.COOKIES.get("go_session", ""))
+        profile = backend.get_json("/api/v1/me", token)
     except backend.BackendError as error:
         return backend_error(request, error)
     teacher = profile["role"] == "teacher"
-    return render(request, "teacher.html" if teacher else "student.html", {
+    roster = {}
+    if teacher:
+        for key, fetch in (("students", backend.get_teacher_students), ("groups", backend.get_teacher_groups)):
+            try:
+                page = fetch(token=token)
+                roster[key] = {"total": page.get("total", "—"), "active_count": page.get("active_count")}
+            except backend.BackendError:
+                # The cabinet's links are usable even when a summary endpoint is unavailable.
+                roster[key] = {"total": "—", "active_count": None}
+    response = render(request, "teacher.html" if teacher else "student.html", {
         "profile": profile, "live": True, "page_title": "Обзор", "active_page": "overview",
         "workspace_role": "Преподаватель" if teacher else "Ученик",
         "workspace_label": "Кабинет", "workspace_home": "/teacher/" if teacher else "/student/",
+        "roster": roster,
     })
+    response["Cache-Control"] = "no-store"
+    return response

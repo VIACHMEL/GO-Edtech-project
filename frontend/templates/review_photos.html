@@ -1,0 +1,5 @@
+{% if answer.photo_urls %}
+    <ul class="task-material-links" aria-label="Фотографии решения">
+        {% for url in answer.photo_urls %}<li><a href="{{ url }}">Фото решения {{ forloop.counter }}</a></li>{% endfor %}
+    </ul>
+{% endif %}

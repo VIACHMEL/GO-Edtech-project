@@ -16,7 +16,7 @@ func NewService(store *db.DB) *Service {
 
 // выдает опубликованный вариант конкретному ученику
 func (s *Service) AssignWorksheet(ctx context.Context, teacherID int64, req AssignWorksheetRequest) (AssignmentDTO, error) {
-	a, err := s.Store.AssignWorksheet(ctx, teacherID, req.WorksheetID, req.StudentID, req.Distribution, req.DueAt)
+	a, err := s.Store.AssignWorksheet(ctx, teacherID, req.WorksheetID, req.StudentID, req.Distribution, req.DueAt, req.FeedbackMode)
 	if err != nil {
 		return AssignmentDTO{}, err
 	}
@@ -25,7 +25,7 @@ func (s *Service) AssignWorksheet(ctx context.Context, teacherID int64, req Assi
 
 // выдает вариант всей группе (создает назначения для каждого ученика)
 func (s *Service) AssignWorksheetToGroup(ctx context.Context, teacherID int64, req AssignWorksheetToGroupRequest) ([]AssignmentDTO, error) {
-	as, err := s.Store.AssignWorksheetToGroup(ctx, teacherID, req.WorksheetID, req.GroupID, req.Distribution, req.DueAt)
+	as, err := s.Store.AssignWorksheetToGroup(ctx, teacherID, req.WorksheetID, req.GroupID, req.Distribution, req.DueAt, req.FeedbackMode)
 	if err != nil {
 		return nil, err
 	}
@@ -184,6 +184,7 @@ func ToAssignmentDTO(a *db.Assignment) AssignmentDTO {
 		Status:         a.Status,
 		AssignedAt:     a.AssignedAt,
 		MaxAttempts:    a.MaxAttempts,
+		FeedbackMode:   a.FeedbackMode,
 	}
 }
 
@@ -215,6 +216,8 @@ func ToTeacherAnswerDTO(a *db.TeacherAnswer) TeacherAnswerDTO {
 		IsCorrect:       a.IsCorrect,
 		Score:           a.Score,
 		Comment:         a.Comment,
+		ExpectedAnswer:  a.ExpectedAnswer,
+		CanAutoGrade:    a.CanAutoGrade,
 		LiveState:       a.LiveState,
 	}
 }

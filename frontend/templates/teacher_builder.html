@@ -5,26 +5,45 @@
 <section aria-labelledby="saved-drafts">
     <h2 class="section-title" id="saved-drafts">Мои черновики</h2>
     <a href="/teacher/builder/">Новый вариант</a>
+    <a class="text-link" href="{% url 'teacher-bank' %}">Открыть банк заданий</a>
     <ul>{% for draft in drafts %}<li><a href="?draft={{ draft.id }}">{{ draft.title }}</a></li>{% empty %}<li>На этой странице черновиков нет.</li>{% endfor %}</ul>
     {% if next_before %}<a href="?before={{ next_before }}">Следующая страница вариантов</a>{% endif %}
     <button class="secondary-button" type="button" id="builder-import" hidden>Перенести старый черновик из браузера</button>
 </section>
 {% if worksheet %}
-    <section aria-labelledby="worksheet-published">
-        <h2 class="section-title" id="worksheet-published">{{ worksheet.title }}</h2>
-        <form method="post" action="/teacher/assignments/issue/" class="registration-form">
+    <section class="bank-card" aria-labelledby="worksheet-published">
+        <h2 class="section-title" id="worksheet-published">Назначить работу · {{ worksheet.title }}</h2>
+        <form method="post" action="/teacher/assignments/issue/" class="review-form">
             {% csrf_token %}
             <input type="hidden" name="worksheet_id" value="{{ worksheet.id }}">
             <input type="hidden" name="distribution" value="{{ distribution }}">
-            <label>Ученик
-                <select name="student_id" class="text-input" required>
-                    <option value="">Выберите ученика</option>
-                    {% for student in students %}<option value="{{ student.id }}">{{ student.name }}</option>{% endfor %}
+            <label>Ученик или группа
+                <select name="recipient" class="text-input" required>
+                    <option value="">Выберите получателя</option>
+                    {% if students %}
+                        <optgroup label="Ученики">
+                            {% for student in students %}<option value="student:{{ student.id }}">{{ student.name }}</option>{% endfor %}
+                        </optgroup>
+                    {% endif %}
+                    {% if groups %}
+                        <optgroup label="Группы">
+                            {% for group in groups %}<option value="group:{{ group.id }}">{{ group.name }}</option>{% endfor %}
+                        </optgroup>
+                    {% endif %}
                 </select>
             </label>
-            <button class="button" type="submit"{% if not students %} disabled{% endif %}>Назначить ученику</button>
+            <label>Когда показать результат
+                <select name="feedback_mode" class="text-input" aria-describedby="feedback-mode-hint">
+                    <option value="teacher_review">После проверки преподавателем</option>
+                    <option value="immediate">Автопроверка сразу после сдачи</option>
+                </select>
+            </label>
+            <p class="field-hint" id="feedback-mode-hint">Сразу после сдачи видны только автоматически проверенные краткие ответы. Итог и комментарии публикует преподаватель.</p>
+            <div class="review-actions">
+                <button class="button" type="submit"{% if not students and not groups %} disabled{% endif %}>Назначить работу</button>
+            </div>
         </form>
-        {% if not students %}<p class="field-hint">Сначала добавьте ученика через приглашение.</p>{% endif %}
+        {% if not students and not groups %}<p class="field-hint">Сначала добавьте ученика через приглашение.</p>{% endif %}
     </section>
 {% endif %}
 <div class="builder-layout">
@@ -48,14 +67,7 @@
                     <p>{{ task.year }} · {{ task.task_type }}</p>
                     <details>
                         <summary>Условие и источник</summary>
-                        <div class="task-condition">{% if task.condition_html %}{{ task.condition_html|safe }}{% else %}{{ task.content_text|linebreaksbr }}{% endif %}</div>
-                        {% if task.materials %}
-                            <ul class="task-materials">
-                                {% for material in task.materials %}
-                                    <li><a href="{{ material.url }}">{{ material.name }}</a></li>
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
+                        {% include "task_condition.html" %}
                         <p>{{ task.source_site }} · {{ task.source_url }}</p>
                     </details>
                 </div>

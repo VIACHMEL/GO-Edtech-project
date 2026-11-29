@@ -268,6 +268,7 @@ type AssignmentDTO struct {
     Status string `json:"status"`
     AssignedAt time.Time `json:"assigned_at"`
     MaxAttempts int `json:"max_attempts"`
+    FeedbackMode string `json:"feedback_mode"`
 }
 ```
 
@@ -283,6 +284,7 @@ type AssignmentDTO struct {
 | Status | `active`, `closed`, `cancelled` |
 | AssignedAt | Время выдачи |
 | MaxAttempts | Лимит попыток (копируется из варианта) |
+| FeedbackMode | `teacher_review` или `immediate` |
 
 #### 4.1.2. AttemptDTO
 
@@ -326,6 +328,8 @@ type TeacherAnswerDTO struct {
     IsCorrect *bool `json:"is_correct"`
     Score *string `json:"score"`
     Comment string `json:"comment"`
+    ExpectedAnswer string `json:"expected_answer,omitempty"`
+    CanAutoGrade bool `json:"can_auto_grade"`
     LiveState *int `json:"live_state"`
 }
 ```
@@ -335,6 +339,8 @@ type TeacherAnswerDTO struct {
 | GradeStatus | `pending`, `auto`, `manual` |
 | IsCorrect, Score | null, пока ответ не проверен |
 | Score | Строка (`"2.50"`) для точности NUMERIC |
+| ExpectedAnswer | Эталон из опубликованного снимка, если он задан |
+| CanAutoGrade | Можно запустить автопроверку краткого ответа |
 | LiveState | -1 нет ответа, 0 неверно, 1 верно, null ждёт проверки |
 
 #### 4.1.4. Ответы, которые не нуждаются в DTO
@@ -345,8 +351,8 @@ type TeacherAnswerDTO struct {
 
 | Структура | Назначение |
 |---|---|
-| AssignWorksheetRequest | Выдача одному ученику: worksheet_id, student_id, distribution, due_at |
-| AssignWorksheetToGroupRequest | Выдача группе: worksheet_id, group_id, distribution, due_at |
+| AssignWorksheetRequest | Выдача одному ученику: worksheet_id, student_id, distribution, due_at, необязательный feedback_mode |
+| AssignWorksheetToGroupRequest | Выдача группе: worksheet_id, group_id, distribution, due_at, необязательный feedback_mode |
 | UpdateStatusRequest | Смена статуса: status (active/closed/cancelled) |
 | UpdateDeadlineRequest | Изменение срока: due_at (null — убрать срок) |
 | SaveAnswerRequest | Сохранение ответа: text, data, expected_revision |
@@ -361,7 +367,10 @@ type TeacherAnswerDTO struct {
 func (s *Service) AssignWorksheet(ctx context.Context, teacherID int64, req AssignWorksheetRequest,) (AssignmentDTO, error)
 ```
 
-Выдаёт опубликованный вариант конкретному ученику. Поле `Distribution` (UUID) — ключ идемпотентности: повторный запрос с тем же UUID вернёт те же записи. Если UUID уже использован с другими параметрами (другой ученик/вариант/срок) — `db.ErrConflict`.
+Выдаёт опубликованный вариант конкретному ученику. Повтор с тем же `Distribution`
+(UUID) и параметрами возвращает прежнее назначение. Изменение параметров, включая
+режим обратной связи, даёт `db.ErrConflict`. Пропущенный `feedback_mode` означает
+`teacher_review`. Этот же режим получают старые назначения при миграции 000014.
 
 #### 4.3.2. AssignWorksheetToGroup
 
@@ -369,7 +378,9 @@ func (s *Service) AssignWorksheet(ctx context.Context, teacherID int64, req Assi
 func (s *Service) AssignWorksheetToGroup(ctx context.Context, teacherID int64, req AssignWorksheetToGroupRequest,) ([]AssignmentDTO, error)
 ```
 
-Атомарно создаёт назначения для всех активных участников группы. Пустая группа → `db.ErrValidation`. Последующие изменения состава группы не влияют на уже созданные назначения.
+Атомарно создаёт назначения для всех активных участников группы с одним
+`feedback_mode`. Пустая группа → `db.ErrValidation`. Последующие изменения
+состава группы не влияют на уже созданные назначения.
 
 #### 4.3.3. ListTeacherAssignments
 
@@ -477,7 +488,11 @@ func (s *Service) ListStudentAssignments(ctx context.Context, studentID, beforeI
 
 Условия берутся из снимка, зафиксированного при публикации варианта — последующие изменения банка задач на эту попытку не влияют.
 
-До публикации результата поля `result` в ответе нет вообще. После — содержит `is_correct`, `score`, `comment`.
+В черновике поля `result` нет. Если работа сдана с режимом `immediate`, поле
+появляется у кратких ответов с актуальной автоматической оценкой и без фото.
+`comment` в предварительном результате пустой. После публикации оба режима
+возвращают `is_correct`, `score`, `comment` для всех проверенных ответов.
+В ученическом API нет `expected_answer` и `can_auto_grade`.
 
 #### 4.4.4. SaveAnswer
 

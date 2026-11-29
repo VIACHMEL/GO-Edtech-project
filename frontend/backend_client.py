@@ -48,6 +48,27 @@ def get_json(path, token="", method="GET", data=None):
         raise BackendError(503, "Go backend недоступен") from error
 
 
+def get_private_photo(path, token):
+    if not path.startswith("/api/v1/attempts/"):
+        raise ValueError("Ожидается путь к фотографии попытки")
+    request = Request(settings.BACKEND_BASE_URL.rstrip("/") + path,
+                      headers={"Authorization": "Bearer " + token, "Accept": "image/jpeg, image/png"})
+    try:
+        opener = build_opener(ProxyHandler({}), NoRedirect())
+        with opener.open(request, timeout=settings.BACKEND_TIMEOUT) as response:
+            mime = response.headers.get_content_type()
+            limit = 8 * 1024 * 1024  # Same size limit as the Go photo endpoint.
+            content = response.read(limit + 1)
+            if mime not in {"image/jpeg", "image/png"} or len(content) > limit:
+                raise BackendError(503, "Сервер вернул некорректную фотографию.")
+            return content, mime
+    except HTTPError as error:
+        status = error.code if error.code in (401, 403, 404) else 503
+        raise BackendError(status, "Фотография недоступна.") from error
+    except (URLError, OSError) as error:
+        raise BackendError(503, "Фото не удалось загрузить.") from error
+
+
 def get_teacher_students(query="", status="all", token=""):
     from urllib.parse import urlencode
     return get_json("/api/v1/teacher/students?" + urlencode({"q": query, "status": status}), token)

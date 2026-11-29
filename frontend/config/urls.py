@@ -14,6 +14,8 @@ from learning_ui import (
     assign_worksheet, teacher_assignments, student_assignments,
     start_attempt, save_answer, submit_attempt, save_worksheet,
 )
+from reviews_ui import attempt_photo, publish_result, review_answer, student_result, teacher_review, teacher_reviews
+from task_bank import teacher_bank
 
 
 @require_GET
@@ -138,10 +140,15 @@ urlpatterns = [
     path("teacher/", account),
     path("teacher/students/", teacher_students),
     path("teacher/groups/", teacher_groups),
-    path("teacher/reviews/", not_connected, {"title": "Проверка работ", "active": "reviews"}),
+    path("teacher/reviews/", teacher_reviews, name="teacher-reviews"),
+    path("teacher/reviews/<int:attempt>/", teacher_review, name="teacher-review"),
+    path("teacher/reviews/<int:attempt>/answers/<int:item>/", review_answer, name="teacher-review-answer"),
+    path("teacher/reviews/<int:attempt>/publish/", publish_result, name="teacher-publish-result"),
+    path("teacher/bank/", teacher_bank, name="teacher-bank"),
     path("teacher/builder/", teacher_builder),
     path("teacher/builder/save/", save_worksheet),
-    path("teacher/calendar/", not_connected, {"title": "Календарь + CRM", "active": "calendar"}),
+    path("teacher/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
+    path("teacher/crm/", not_connected, {"title": "CRM", "active": "crm"}),
     path("student/", account),
     path("student/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
     path("student/assignments/", student_assignments),
@@ -151,6 +158,8 @@ urlpatterns = [
     path("teacher/assignments/", teacher_assignments),
     path("teacher/assignments/issue/", assign_worksheet),
     path("student/assignments/<int:assignment>/start/", start_attempt),
+    path("student/attempts/<int:attempt>/result/", student_result, name="student-result"),
+    path("attempts/<int:attempt>/answers/<int:item>/photos/<str:filename>/", attempt_photo, name="attempt-photo"),
     path("solve/attempt/<int:attempt>/answer/<int:item>/", save_answer),
     path("solve/attempt/<int:attempt>/submit/", submit_attempt),
 ]

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const assignmentColumns = "id,worksheet_id,student_id,assigned_by,group_id,distribution_id::text,due_at,status,assigned_at,max_attempts"
+const assignmentColumns = "id,worksheet_id,student_id,assigned_by,group_id,distribution_id::text,due_at,status,assigned_at,max_attempts,feedback_mode"
 const attemptColumns = "id,assignment_id,worksheet_id,attempt_no,status,started_at,submitted_at,result_published_at,is_late"
 
 func activeLearningUser(ctx context.Context, tx pgx.Tx, id int64, role string) error {
@@ -46,7 +46,7 @@ func (db *DB) learningTx(ctx context.Context, actor int64, role string, action f
 
 func scanAssignment(row pgx.Row, includeTitle bool) (*Assignment, error) {
 	a := new(Assignment)
-	fields := []any{&a.ID, &a.WorksheetID, &a.StudentID, &a.AssignedBy, &a.GroupID, &a.DistributionID, &a.DueAt, &a.Status, &a.AssignedAt, &a.MaxAttempts}
+	fields := []any{&a.ID, &a.WorksheetID, &a.StudentID, &a.AssignedBy, &a.GroupID, &a.DistributionID, &a.DueAt, &a.Status, &a.AssignedAt, &a.MaxAttempts, &a.FeedbackMode}
 	if includeTitle {
 		fields = append(fields, &a.WorksheetTitle)
 	}
@@ -103,11 +103,11 @@ func sameDue(a, b *time.Time) bool {
 func sameGroup(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 
 // AssignWorksheet uses a caller-supplied UUID as the stable key for one distribution.
-func (db *DB) AssignWorksheet(ctx context.Context, teacher, worksheet, student int64, distribution string, due *time.Time) (*Assignment, error) {
+func (db *DB) AssignWorksheet(ctx context.Context, teacher, worksheet, student int64, distribution string, due *time.Time, feedback ...string) (*Assignment, error) {
 	if student <= 0 {
 		return nil, ErrValidation
 	}
-	result, err := db.distributeWorksheet(ctx, teacher, worksheet, &student, nil, distribution, due)
+	result, err := db.distributeWorksheet(ctx, teacher, worksheet, &student, nil, distribution, due, feedback)
 	if err != nil {
 		return nil, err
 	}
@@ -115,14 +115,24 @@ func (db *DB) AssignWorksheet(ctx context.Context, teacher, worksheet, student i
 }
 
 // AssignWorksheetToGroup snapshots eligible members; retries with the same UUID reuse that snapshot.
-func (db *DB) AssignWorksheetToGroup(ctx context.Context, teacher, worksheet, group int64, distribution string, due *time.Time) ([]*Assignment, error) {
+func (db *DB) AssignWorksheetToGroup(ctx context.Context, teacher, worksheet, group int64, distribution string, due *time.Time, feedback ...string) ([]*Assignment, error) {
 	if group <= 0 {
 		return nil, ErrValidation
 	}
-	return db.distributeWorksheet(ctx, teacher, worksheet, nil, &group, distribution, due)
+	return db.distributeWorksheet(ctx, teacher, worksheet, nil, &group, distribution, due, feedback)
 }
 
-func (db *DB) distributeWorksheet(ctx context.Context, teacher, worksheet int64, student, group *int64, distribution string, due *time.Time) ([]*Assignment, error) {
+func (db *DB) distributeWorksheet(ctx context.Context, teacher, worksheet int64, student, group *int64, distribution string, due *time.Time, feedback []string) ([]*Assignment, error) {
+	mode := FeedbackTeacherReview
+	if len(feedback) > 1 {
+		return nil, ErrValidation
+	}
+	if len(feedback) == 1 && feedback[0] != "" {
+		mode = feedback[0]
+	}
+	if mode != FeedbackTeacherReview && mode != FeedbackImmediate {
+		return nil, fmt.Errorf("%w: invalid feedback mode", ErrValidation)
+	}
 	var uuid pgtype.UUID
 	distribution = strings.ToLower(strings.TrimSpace(distribution))
 	if err := uuid.Scan(distribution); err != nil || !uuid.Valid {
@@ -157,7 +167,7 @@ func (db *DB) distributeWorksheet(ctx context.Context, teacher, worksheet int64,
 		}
 		if len(result) > 0 {
 			for _, a := range result {
-				if a.AssignedBy != teacher || a.WorksheetID != worksheet || !sameGroup(a.GroupID, group) || !sameDue(a.DueAt, due) || student != nil && (len(result) != 1 || a.StudentID != *student) {
+				if a.AssignedBy != teacher || a.WorksheetID != worksheet || a.FeedbackMode != mode || !sameGroup(a.GroupID, group) || !sameDue(a.DueAt, due) || student != nil && (len(result) != 1 || a.StudentID != *student) {
 					return ErrConflict
 				}
 			}
@@ -204,7 +214,7 @@ func (db *DB) distributeWorksheet(ctx context.Context, teacher, worksheet int64,
 			students = append(students, id)
 		}
 		for _, id := range students {
-			a, err := scanAssignment(tx.QueryRow(ctx, "INSERT INTO assignments(worksheet_id,student_id,assigned_by,group_id,distribution_id,due_at,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING "+assignmentColumns, worksheet, id, teacher, group, distribution, due, w.MaxAttempts), false)
+			a, err := scanAssignment(tx.QueryRow(ctx, "INSERT INTO assignments(worksheet_id,student_id,assigned_by,group_id,distribution_id,due_at,max_attempts,feedback_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING "+assignmentColumns, worksheet, id, teacher, group, distribution, due, w.MaxAttempts, mode), false)
 			if err != nil {
 				return err
 			}

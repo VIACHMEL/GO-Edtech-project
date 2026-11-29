@@ -15,6 +15,7 @@ type AssignmentDTO struct {
 	Status         string     `json:"status"`          // "active", "closed", "cancelled"
 	AssignedAt     time.Time  `json:"assigned_at"`
 	MaxAttempts    int        `json:"max_attempts"`
+	FeedbackMode   string     `json:"feedback_mode"`
 }
 
 // конкретная попытка решения задания учеником
@@ -42,6 +43,8 @@ type TeacherAnswerDTO struct {
 	IsCorrect       *bool          `json:"is_correct"` // null, если еще не проверено
 	Score           *string        `json:"score"`      // null, если еще не проверено
 	Comment         string         `json:"comment"`
+	ExpectedAnswer  string         `json:"expected_answer,omitempty"`
+	CanAutoGrade    bool           `json:"can_auto_grade"`
 	LiveState       *int           `json:"live_state"` // -1 нет ответа, 0 неверно, 1 верно, null ждет проверки
 }
 
@@ -51,6 +54,7 @@ type AssignWorksheetRequest struct {
 	StudentID    int64      `json:"student_id"`
 	Distribution string     `json:"distribution"` // UUID для идемпотентности
 	DueAt        *time.Time `json:"due_at"`
+	FeedbackMode string     `json:"feedback_mode,omitempty"`
 }
 
 // запрос на выдачу задания всей группе
@@ -59,6 +63,7 @@ type AssignWorksheetToGroupRequest struct {
 	GroupID      int64      `json:"group_id"`
 	Distribution string     `json:"distribution"`
 	DueAt        *time.Time `json:"due_at"`
+	FeedbackMode string     `json:"feedback_mode,omitempty"`
 }
 
 // запрос на смену статуса назначения (закрыть/отменить)

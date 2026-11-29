@@ -33,7 +33,8 @@ def builder_assignment_context(request, token):
         return {}
     worksheet = backend.get_json(f"/api/v1/teacher/worksheets/{worksheet_id}", token)
     students = backend.get_teacher_students(token=token)["students"]
-    return {"worksheet": worksheet, "students": students, "distribution": str(uuid4())}
+    groups = backend.get_teacher_groups(status="active", token=token)["groups"]
+    return {"worksheet": worksheet, "students": students, "groups": groups, "distribution": str(uuid4())}
 
 
 def request_error(error):
@@ -45,22 +46,37 @@ def request_error(error):
 @require_POST
 def assign_worksheet(request):
     token = request.COOKIES.get("go_session", "")
+    recipient = request.POST.get("recipient", "")
+    kind, _, target = recipient.partition(":")
+    if not recipient:
+        kind, target = "student", request.POST.get("student_id", "")
+    mode = request.POST.get("feedback_mode", "teacher_review")
     try:
         worksheet_id = int(request.POST.get("worksheet_id", ""))
-        student_id = int(request.POST.get("student_id", ""))
+        target_id = int(target)
         distribution = str(UUID(request.POST.get("distribution", "")))
+        if kind not in ("student", "group") or not 0 < target_id < 2**63 or not 0 < worksheet_id < 2**63:
+            raise ValueError
     except ValueError:
-        return HttpResponse("Выберите ученика и вариант.", status=400, content_type="text/plain; charset=utf-8")
+        return request_error(backend.BackendError(400, "Выберите вариант и получателя."))
+    if mode not in ("teacher_review", "immediate"):
+        return request_error(backend.BackendError(400, "Выберите режим проверки."))
+    path = "/api/v1/teacher/assignments"
+    if kind == "group":
+        path += "/group"
     try:
-        assignment = backend.get_json("/api/v1/teacher/assignments", token, "POST", {
-            "worksheet_id": worksheet_id, "student_id": student_id, "distribution": distribution,
+        assignment = backend.get_json(path, token, "POST", {
+            "worksheet_id": worksheet_id, f"{kind}_id": target_id,
+            "distribution": distribution, "feedback_mode": mode,
         })
     except backend.BackendError as error:
         return request_error(error)
+    if kind == "group":
+        return redirect("/teacher/assignments/")
     return redirect(f"/teacher/assignments/?assignment={assignment['id']}")
 
 
-def assignment_list(request, role):
+def assignment_list(request, role, review_mode=False):
     token = request.COOKIES.get("go_session", "")
     try:
         profile = backend.get_json("/api/v1/me", token)
@@ -74,13 +90,16 @@ def assignment_list(request, role):
         return request_error(error)
     for assignment in assignments:
         assignment["student_name"] = students.get(assignment["student_id"], "")
-    base = f"/{role}/assignments/"
-    title = "Назначенные работы" if role == "teacher" else "Задания и варианты"
+    base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
+    title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
+    if review_mode:
+        attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
     response = render(request, "live_assignments.html", {
         "profile": profile, "live": True, "base_template": f"{role}_base.html",
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
-        "page_title": title, "active_page": "assignments", "base_url": base,
+        "page_title": title, "active_page": "reviews" if review_mode else "assignments", "base_url": base,
         "assignments": assignments, "selected": selected, "attempts": attempts,
+        "is_teacher": role == "teacher", "review_mode": review_mode,
         "can_start": selected and selected["status"] == "active" and role == "student"
         and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected["max_attempts"]),
     })

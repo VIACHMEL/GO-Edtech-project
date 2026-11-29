@@ -279,6 +279,7 @@ document.getElementById("solve-confirm").addEventListener("click", async functio
         canAnswer = false;
         finishDialog.close();
         solveStatus.textContent = "Работа сдана";
+        window.location.assign("/student/attempts/" + variant.id + "/result/");
     } catch (error) {
         document.getElementById("finish-summary").textContent = error.message;
     } finally {

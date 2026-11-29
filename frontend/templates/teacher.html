@@ -1,12 +1,28 @@
 {% extends "teacher_base.html" %}
 {% block content %}
 <div class="page-heading overview-heading">
-    <div><h1>{{ profile.name }}</h1><p class="page-subtitle">{{ profile.email }}</p></div>
+    <div><h1>Добрый день, {{ profile.name }}</h1><p class="page-subtitle">Кабинет преподавателя</p></div>
     <a class="button" href="/teacher/builder/">Собрать вариант</a>
 </div>
-<section class="overview-actions" aria-label="Рабочие разделы">
-    <a href="/teacher/assignments/"><strong>Назначенные работы</strong><span>Открыть варианты и попытки учеников</span></a>
-    <a href="/teacher/students/"><strong>Ученики</strong><span>Найти ученика и открыть его профиль</span></a>
-    <a href="/teacher/groups/"><strong>Группы</strong><span>Посмотреть состав или создать группу</span></a>
-</section>
+<div class="teacher-metrics" aria-label="Сводка преподавателя">
+    <a href="/teacher/students/">
+        <span>Ученики</span><strong>{{ roster.students.total }}</strong>
+        {% if roster.students.active_count is not None %}<small>Активны: {{ roster.students.active_count }}</small>{% endif %}
+    </a>
+    <a href="/teacher/groups/"><span>Группы</span><strong>{{ roster.groups.total }}</strong></a>
+    <a href="/teacher/assignments/"><span>Домашние работы</span><strong class="metric-action">Назначения</strong></a>
+    <a href="{% url 'teacher-reviews' %}"><span>Проверка</span><strong class="metric-action">Открыть проверку</strong></a>
+</div>
+<div class="teacher-overview-panels">
+    <section class="bank-card" aria-labelledby="overview-prepare">
+        <h2 id="overview-prepare">Подготовить работу</h2>
+        <a class="overview-row" href="{% url 'teacher-bank' %}"><strong>Банк заданий</strong><span>Прочитать условия и выбрать задачи</span></a>
+        <a class="overview-row" href="/teacher/builder/"><strong>Варианты</strong><span>Продолжить редактирование черновика</span></a>
+    </section>
+    <section class="bank-card" aria-labelledby="overview-answers">
+        <h2 id="overview-answers">Работы учеников</h2>
+        <a class="overview-row" href="/teacher/assignments/"><strong>Открыть назначения</strong><span>Посмотреть работы и попытки учеников</span></a>
+        <a class="overview-row" href="{% url 'teacher-reviews' %}"><strong>Перейти к проверке</strong><span>Выбрать работу и проверить сданные ответы</span></a>
+    </section>
+</div>
 {% endblock %}
