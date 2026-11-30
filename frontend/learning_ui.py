@@ -187,35 +187,7 @@ def manage_assignment(request, assignment):
 
 
 def teacher_homework_page(token, params):
-    page = backend.get_json("/api/v1/teacher/homework?" + urlencode(params), token)
-    if not page.get("placeholder"):
-        return page
-
-    # Keep the real assignments visible until the grouped endpoint is supplied.
-    size = int(params["limit"])
-    query = {"limit": size + 1}
-    if params.get("before_id"):
-        query["before_id"] = params["before_id"]
-    assignments = backend.get_json("/api/v1/teacher/assignments?" + urlencode(query), token)
-    tab = params["tab"]
-    student = params.get("student_id")
-    now = datetime.now(timezone.utc)
-    visible = []
-    for assignment in assignments[:size]:
-        if student and str(assignment["student_id"]) != str(student):
-            continue
-        status = assignment.get("attempt_status") or "draft"
-        due_at = assignment.get("due_at")
-        active = assignment["status"] == "active" and status == "draft" and (
-            not due_at or parse_datetime(due_at) >= now
-        )
-        show = {"deliveries": True, "active": active, "completed": not active,
-                "review": status == "submitted", "reviewed": status == "reviewed"}
-        if show[tab]:
-            visible.append(assignment)
-    return {"rows": visible, "total": None,
-            "next_before_id": assignments[size - 1]["id"] if len(assignments) > size else None,
-            "placeholder": True}
+    return backend.get_json("/api/v1/teacher/homework?" + urlencode(params), token)
 
 
 def assignment_list(request, role, review_mode=False):
@@ -226,7 +198,6 @@ def assignment_list(request, role, review_mode=False):
     selected_id = request.GET.get("assignment", "")
     queue_mode = review_mode and not selected_id
     next_before, homework_total = None, None
-    homework_placeholder = False
     try:
         navigation = homework_navigation(request.GET)
         permitted_tabs = (
@@ -262,7 +233,6 @@ def assignment_list(request, role, review_mode=False):
             page = teacher_homework_page(token, list_params)
             assignments, homework_total = page["rows"], page["total"]
             next_before = page.get("next_before_id")
-            homework_placeholder = page.get("placeholder", False)
         else:
             assignments = backend.get_json(f"/api/v1/{role}/assignments?" + urlencode(list_params), token)
             if len(assignments) > 20:
@@ -320,7 +290,7 @@ def assignment_list(request, role, review_mode=False):
         "page_title": title, "active_page": "reviews" if review_mode else "assignments",
         "assignments": assignments, "selected": selected, "attempts": attempts,
         "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,
-        "deliveries": deliveries.values(), "homework_total": homework_total, "homework_placeholder": homework_placeholder,
+        "deliveries": deliveries.values(), "homework_total": homework_total,
         "filter_student_id": filter_student,
         "filter_student": students.get(int(filter_student)) if filter_student else None,
         "homework_query": urlencode(page_navigation), "before_id": before,

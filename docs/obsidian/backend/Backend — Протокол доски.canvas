@@ -1,0 +1,246 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 2880,
+      "height": 230,
+      "color": "5",
+      "text": "## Доска: точный путь одной операции\n\nКлиентская сцена не перезаписывает БД целиком без проверок. Изменяются элементы по ID, конфликт отклоняет весь пакет.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "g-a",
+      "type": "group",
+      "x": 0,
+      "y": 330,
+      "width": 2880,
+      "height": 440,
+      "label": "1. Подключение",
+      "color": "5"
+    },
+    {
+      "id": "solve",
+      "type": "text",
+      "x": 30,
+      "y": 400,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## GET solve\n\nУчастник попытки.\nЧасть1: общая сцена попытки; часть2: по позиции.\nСобственная новая попытка → другие доски.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "upgrade",
+      "type": "text",
+      "x": 1030,
+      "y": 400,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## WebSocket upgrade\n\nCookie/Bearer → currentUser → доступ к board.\nOrigin должен совпасть с BOARD_ORIGIN.\nКвоты соединений, затем первый snapshot.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "wire",
+      "type": "text",
+      "x": 2030,
+      "y": 400,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Входная операция\n\nop_id: стабильный UUID логического изменения.\nbase_seq: серверная база.\npayload.elements: изменённые элементы.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "g-b",
+      "type": "group",
+      "x": 0,
+      "y": 870,
+      "width": 2880,
+      "height": 840,
+      "label": "2. Проверка и транзакция",
+      "color": "5"
+    },
+    {
+      "id": "lock",
+      "type": "text",
+      "x": 2030,
+      "y": 940,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Доступ + блокировки\n\nlearningTx → назначение → попытка → boards.\nСдача и изменение сериализуются.\nПовторное чтение сессии перед операцией.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "receipt",
+      "type": "text",
+      "x": 1030,
+      "y": 940,
+      "width": 820,
+      "height": 300,
+      "color": "3",
+      "text": "## Уже был op_id?\n\nТе же доска/автор/base/digest → snapshot ack.\nИной payload/автор/доска → отказ.\nКвитанция проверяется до нового write.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "revision",
+      "type": "text",
+      "x": 30,
+      "y": 940,
+      "width": 820,
+      "height": 300,
+      "color": "3",
+      "text": "## Проверка базы и элементов\n\nНовый write только editable.\nbase ниже floor → history_expired.\nТронутый после base ID → element_conflict.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "apply",
+      "type": "text",
+      "x": 30,
+      "y": 1340,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Применить изменения\n\nImage fileId должен быть в этой доске.\nЗамена/добавление/удаление по ID.\nЛимиты геометрии и размера новой сцены.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "commit",
+      "type": "text",
+      "x": 1030,
+      "y": 1340,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Commit snapshot + receipt\n\nseq+1; element_versions; floor.\nПоследние 512 квитанций, до4000 tombstones.\nОшибка → SQL rollback без частичной сцены.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "notify",
+      "type": "text",
+      "x": 2030,
+      "y": 1340,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Ответ и доставка\n\nSender получает ack.\nОстальные: delta через локальные rooms.\nЕсть пропуск последовательности → snapshot.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "g-c",
+      "type": "group",
+      "x": 0,
+      "y": 1810,
+      "width": 2880,
+      "height": 440,
+      "label": "3. Восстановление и файлы",
+      "color": "5"
+    },
+    {
+      "id": "refresh",
+      "type": "text",
+      "x": 30,
+      "y": 1880,
+      "width": 820,
+      "height": 300,
+      "color": "5",
+      "text": "## Каждые 3 секунды\n\nПроверка сессии, seq и can_edit.\nОтозван доступ → access_revoked и close.\nЕсть изменения/другой процесс → snapshot.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "limits",
+      "type": "text",
+      "x": 1030,
+      "y": 1880,
+      "width": 820,
+      "height": 300,
+      "color": "3",
+      "text": "## Что это не гарантирует\n\nНет CRDT и слияния одного элемента.\nНет полной истории рисунка в журнале.\nНет общей памяти сессий разных процессов.\n\n[[Backend 12 — Ограничения и проверки|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "files",
+      "type": "text",
+      "x": 2030,
+      "y": 1880,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## PNG/JPEG отдельно\n\nPUT bytes до элемента image; id неизменен.\n2 МиБ/файл, 64 файла/16 МиБ на доску.\nУдаление элемента не освобождает bytes.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "fromNode": "solve",
+      "fromSide": "right",
+      "toNode": "upgrade",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "ws_path",
+      "color": "5"
+    },
+    {
+      "id": "e-2",
+      "fromNode": "upgrade",
+      "fromSide": "right",
+      "toNode": "wire",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "свежая база",
+      "color": "5"
+    },
+    {
+      "id": "e-3",
+      "fromNode": "wire",
+      "fromSide": "bottom",
+      "toNode": "lock",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "JSON",
+      "color": "5"
+    },
+    {
+      "id": "e-4",
+      "fromNode": "lock",
+      "fromSide": "left",
+      "toNode": "receipt",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "UUID",
+      "color": "5"
+    },
+    {
+      "id": "e-5",
+      "fromNode": "receipt",
+      "fromSide": "left",
+      "toNode": "revision",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "новая операция",
+      "color": "5"
+    },
+    {
+      "id": "e-6",
+      "fromNode": "revision",
+      "fromSide": "bottom",
+      "toNode": "apply",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "без конфликтов",
+      "color": "5"
+    },
+    {
+      "id": "e-7",
+      "fromNode": "apply",
+      "fromSide": "right",
+      "toNode": "commit",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "новая сцена",
+      "color": "5"
+    },
+    {
+      "id": "e-8",
+      "fromNode": "commit",
+      "fromSide": "right",
+      "toNode": "notify",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "после Commit",
+      "color": "5"
+    }
+  ]
+}

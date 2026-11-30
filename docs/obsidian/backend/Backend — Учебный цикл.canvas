@@ -1,0 +1,256 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 2880,
+      "height": 220,
+      "color": "5",
+      "text": "## Учебный цикл: сущности, записи и переходы\n\nНе смешивай статус варианта, назначения, попытки и оценки. Каждая карточка ведёт к правилам, входам/выходам и ограничениям.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "g-a",
+      "type": "group",
+      "x": 0,
+      "y": 320,
+      "width": 2880,
+      "height": 440,
+      "label": "1. Подготовка",
+      "color": "5"
+    },
+    {
+      "id": "bank",
+      "type": "text",
+      "x": 30,
+      "y": 390,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Задача → конкретная версия\n\ntasks.id — происхождение.\ntask_versions.id — содержание.\nКлиент получает безопасную карточку без эталона.\n\n[[Backend 05 — Банк и материалы|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "draft",
+      "type": "text",
+      "x": 1030,
+      "y": 390,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Draft варианта\n\nworksheet + ordered worksheet_items.\nSaveDraft: 1–100 задач + expected_revision.\nСтарая вкладка → 409 до замены позиций.\n\n[[Backend 06 — Варианты и конструктор|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "publish",
+      "type": "text",
+      "x": 2030,
+      "y": 390,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Published варианта\n\nНепустой draft → снимки текста/ответа/части.\nПосле publish редактирование запрещено.\nДля новой редакции — clone в новый draft.\n\n[[Backend 06 — Варианты и конструктор|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "g-b",
+      "type": "group",
+      "x": 0,
+      "y": 860,
+      "width": 2880,
+      "height": 840,
+      "label": "2. Выдача и выполнение",
+      "color": "5"
+    },
+    {
+      "id": "assign",
+      "type": "text",
+      "x": 2030,
+      "y": 930,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Assignment ученику\n\nОбщий distribution UUID, отдельные строки.\nПовтор UUID возвращает снимок получателей.\nactive / closed / cancelled — статус выдачи.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "attempt",
+      "type": "text",
+      "x": 1030,
+      "y": 930,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Attempt draft\n\nStart возвращает draft или создаёт следующий.\nСчётчик попыток ограничен max_attempts.\nОтветы и доски новые для новой попытки.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "save",
+      "type": "text",
+      "x": 30,
+      "y": 930,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Сохранение и доска\n\nAnswer: expected_revision.\nBoard: UUID + base_seq + element_versions.\nЭти ревизии относятся к разным объектам.\n\n[[Backend 08 — Доска и синхронизация|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "submitted",
+      "type": "text",
+      "x": 30,
+      "y": 1330,
+      "width": 820,
+      "height": 300,
+      "color": "3",
+      "text": "## Attempt submitted\n\nСдаётся уже сохранённое в БД.\nАвтопроверка: trim + точное сравнение.\nСрок не закрывает сдачу; фиксируется is_late.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "grading",
+      "type": "text",
+      "x": 1030,
+      "y": 1330,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Проверка учителем\n\nРучные баллы 0…maximum, актуальная revision.\nРучная оценка важнее автоматической.\nНе всё проверено → publish результата 409.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "result",
+      "type": "text",
+      "x": 2030,
+      "y": 1330,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Attempt reviewed\n\nPublish фиксирует время и раскрывает result.\nНовый ответ в этой попытке уже запрещён.\nПовтор submit/publish не дублирует переход.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "g-c",
+      "type": "group",
+      "x": 0,
+      "y": 1800,
+      "width": 2880,
+      "height": 440,
+      "label": "3. После публикации",
+      "color": "5"
+    },
+    {
+      "id": "stats",
+      "type": "text",
+      "x": 2030,
+      "y": 1870,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## История и статистика\n\nВсе опубликованные попытки.\nСумма баллов / сумма максимумов.\nКурсор меняет историю, а не итоговые показатели.\n\n[[Backend 09 — Статистика календарь workspace|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "redo",
+      "type": "text",
+      "x": 1030,
+      "y": 1870,
+      "width": 820,
+      "height": 300,
+      "color": "3",
+      "text": "## Следующая попытка\n\nStart/reopen при active и свободном лимите.\nЭто новая строка попытки, не стирание старой.\nДедлайн сам не запрещает старт.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    },
+    {
+      "id": "mistakes",
+      "type": "text",
+      "x": 30,
+      "y": 1870,
+      "width": 820,
+      "height": 300,
+      "color": "4",
+      "text": "## Работа над ошибками\n\nDjango читает опубликованные результаты.\nОтбирает неверные позиции → POST draft.\nНовый вариант можно опубликовать и выдать.\n\n[[Backend 07 — Домашняя работа и проверка|Открыть подробный разбор →]]"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "fromNode": "bank",
+      "fromSide": "right",
+      "toNode": "draft",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "выбраны версии",
+      "color": "5"
+    },
+    {
+      "id": "e-2",
+      "fromNode": "draft",
+      "fromSide": "right",
+      "toNode": "publish",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "publish",
+      "color": "5"
+    },
+    {
+      "id": "e-3",
+      "fromNode": "publish",
+      "fromSide": "bottom",
+      "toNode": "assign",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "выдать",
+      "color": "5"
+    },
+    {
+      "id": "e-4",
+      "fromNode": "assign",
+      "fromSide": "left",
+      "toNode": "attempt",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "start",
+      "color": "5"
+    },
+    {
+      "id": "e-5",
+      "fromNode": "attempt",
+      "fromSide": "left",
+      "toNode": "save",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "сохранять",
+      "color": "5"
+    },
+    {
+      "id": "e-6",
+      "fromNode": "save",
+      "fromSide": "bottom",
+      "toNode": "submitted",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "submit",
+      "color": "5"
+    },
+    {
+      "id": "e-7",
+      "fromNode": "submitted",
+      "fromSide": "right",
+      "toNode": "grading",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "проверить",
+      "color": "5"
+    },
+    {
+      "id": "e-8",
+      "fromNode": "grading",
+      "fromSide": "right",
+      "toNode": "result",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "publish",
+      "color": "5"
+    },
+    {
+      "id": "e-9",
+      "fromNode": "result",
+      "fromSide": "bottom",
+      "toNode": "stats",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "включается",
+      "color": "5"
+    }
+  ]
+}

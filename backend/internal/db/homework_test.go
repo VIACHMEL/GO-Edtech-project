@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 )
 
 func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T) {
@@ -102,12 +103,67 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 	}
 	_, err = f.db.SubmitAttempt(f.ctx, student.ID, firstAttemptID)
 	must(err)
-	_, err = f.db.ReopenAttempt(f.ctx, teacher.ID, groupAssignmentID)
+	checkPending := func(want int) {
+		t.Helper()
+		dashboard, err := f.db.TeacherDashboard(f.ctx, teacher.ID, time.Now())
+		must(err)
+		queue, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, 0, 0, 1, "review")
+		must(err)
+		if dashboard.Pending != want || dashboard.Pending != queue.Total {
+			t.Fatalf("pending=%d, review total=%d, want=%d", dashboard.Pending, queue.Total, want)
+		}
+	}
+	checkPending(1)
+	reopened, err := f.db.ReopenAttempt(f.ctx, teacher.ID, groupAssignmentID)
 	must(err)
+	checkPending(0)
 	active, err = f.db.ListTeacherHomework(f.ctx, teacher.ID, student.ID, 0, 1, true)
 	must(err)
 	if len(active.Rows) != 1 || active.Rows[0].Progress == nil || *active.Rows[0].Progress != (HomeworkProgress{Saved: 0, Total: 1}) {
 		t.Fatalf("progress must come from the most recent attempt: %+v", active)
+	}
+	_, err = f.db.SubmitAttempt(f.ctx, student.ID, reopened.ID)
+	must(err)
+	checkPending(1)
+	must(f.db.PublishAttemptResult(f.ctx, teacher.ID, reopened.ID))
+	checkPending(0)
+
+	moscow := time.FixedZone("MSK", 3*60*60)
+	today := time.Date(2026, 11, 30, 0, 30, 0, 0, moscow)
+	// Both submissions count in activity, even though only the newest attempt
+	// determines the review queue. Boundaries are Moscow days, not UTC days.
+	for _, dates := range []struct {
+		first, second     string
+		firstDay, lastDay int
+	}{
+		{"2026-11-23T21:00:00Z", "2026-11-30T20:59:59Z", 1, 1},
+		{"2026-11-23T20:59:59Z", "2026-11-30T21:00:00Z", 0, 0},
+	} {
+		_, err := f.pool.Exec(f.ctx, "UPDATE attempts SET submitted_at=$2::timestamptz WHERE id=$1", firstAttemptID, dates.first)
+		must(err)
+		_, err = f.pool.Exec(f.ctx, "UPDATE attempts SET submitted_at=$2::timestamptz WHERE id=$1", reopened.ID, dates.second)
+		must(err)
+		dashboard, err := f.db.TeacherDashboard(f.ctx, teacher.ID, today)
+		must(err)
+		if len(dashboard.Activity) != 7 || dashboard.Activity[0] != (DashboardDay{Day: "2026-11-24", Count: dates.firstDay}) ||
+			dashboard.Activity[6] != (DashboardDay{Day: "2026-11-30", Count: dates.lastDay}) {
+			t.Fatalf("Moscow week boundaries: %+v", dashboard.Activity)
+		}
+		for _, day := range dashboard.Activity[1:6] {
+			if day.Count != 0 {
+				t.Fatalf("day without submissions must be zero: %+v", day)
+			}
+		}
+		otherDashboard, err := f.db.TeacherDashboard(f.ctx, other.ID, today)
+		must(err)
+		if otherDashboard.Pending != 0 {
+			t.Fatalf("another teacher can see pending work: %+v", otherDashboard)
+		}
+		for _, day := range otherDashboard.Activity {
+			if day.Count != 0 {
+				t.Fatalf("another teacher can see activity: %+v", day)
+			}
+		}
 	}
 	private, err := f.db.ListTeacherHomework(f.ctx, other.ID, student.ID, 0, 1, false)
 	must(err)

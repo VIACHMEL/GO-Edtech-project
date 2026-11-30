@@ -56,10 +56,12 @@ async function showBoard() {
 
 container.addEventListener("solve:task-changed", showBoard);
 let savedIndex;
+const requestedBoard = pageURL.searchParams.get("board");
+const boardIndex = variant.tasks.findIndex(task => String(task.board?.id) === requestedBoard);
 try {
-    savedIndex = Number(sessionStorage.getItem(selectionKey));
+    savedIndex = boardIndex >= 0 ? boardIndex : Number(sessionStorage.getItem(selectionKey));
 } catch {
-    savedIndex = 0;
+    savedIndex = Math.max(boardIndex, 0);
 }
 const previousTask = Number.isInteger(savedIndex) && savedIndex > 0 && savedIndex < variant.tasks.length
     ? document.querySelector(`[data-task-index="${savedIndex}"]`) : null;

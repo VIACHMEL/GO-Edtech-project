@@ -1,0 +1,494 @@
+[
+  {
+    "pattern": "GET /health",
+    "handler": "health",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 01 — Запуск и HTTP.md"
+  },
+  {
+    "pattern": "POST /api/v1/register",
+    "handler": "register",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "POST /api/v1/login",
+    "handler": "login",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "POST /api/v1/logout",
+    "handler": "logout",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "GET /api/v1/me",
+    "handler": "me",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "PUT /api/v1/me",
+    "handler": "updateProfile",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "GET /api/v1/me/account",
+    "handler": "settings",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "PATCH /api/v1/me/account",
+    "handler": "settings",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "POST /api/v1/me/password",
+    "handler": "password",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 03 — Аккаунт и безопасность.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/students/{id}/settings",
+    "handler": "studentSettings",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/students/{id}/settings",
+    "handler": "studentSettings",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/students/{id}/boards",
+    "handler": "teacherResources",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/groups/{id}/boards",
+    "handler": "teacherResources",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/groups/{id}/work",
+    "handler": "teacherResources",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/students",
+    "handler": "teacherList",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/groups",
+    "handler": "teacherList",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/groups",
+    "handler": "groupWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/groups/{id}",
+    "handler": "groupWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/groups/{id}/members",
+    "handler": "groupWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "DELETE /api/v1/teacher/groups/{id}/members/{student_id}",
+    "handler": "groupWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/groups/{id}/archive",
+    "handler": "groupWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/invitations",
+    "handler": "invitations",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "DELETE /api/v1/teacher/invitations/{id}",
+    "handler": "invitations",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "POST /api/v1/invitations/accept",
+    "handler": "invitations",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/students/credentials",
+    "handler": "studentCredentials",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 04 — Ученики и группы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/tasks",
+    "handler": "teacherTasks",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 05 — Банк и материалы.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/tasks/pick",
+    "handler": "pickTeacherTasks",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 05 — Банк и материалы.md"
+  },
+  {
+    "pattern": "GET /api/v1/attempts/{id}/items/{item_id}/materials/{artifact_id}",
+    "handler": "conditionMaterial",
+    "source": "backend/internal/boardhttp/handler.go",
+    "note": "Backend 05 — Банк и материалы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/task-versions/{id}/materials/{artifact_id}",
+    "handler": "conditionMaterial",
+    "source": "backend/internal/boardhttp/handler.go",
+    "note": "Backend 05 — Банк и материалы.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/worksheets",
+    "handler": "worksheets",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/worksheets",
+    "handler": "worksheets",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/worksheets/{id}",
+    "handler": "worksheets",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/worksheets/{id}",
+    "handler": "worksheets",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/worksheets/{id}/items",
+    "handler": "worksheetItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/worksheets/{id}/items/order",
+    "handler": "worksheetItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/worksheets/{id}/items/{item_id}",
+    "handler": "worksheetItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "DELETE /api/v1/teacher/worksheets/{id}/items/{item_id}",
+    "handler": "worksheetItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/worksheets/draft",
+    "handler": "worksheetDraft",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/worksheets/{id}/draft",
+    "handler": "worksheetDraft",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/worksheets/{id}/draft",
+    "handler": "worksheetDraft",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/worksheets/{id}/{action}",
+    "handler": "worksheetAction",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 06 — Варианты и конструктор.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/assignments",
+    "handler": "assignments",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/student/assignments",
+    "handler": "assignments",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/assignments",
+    "handler": "assignments",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/assignments/group",
+    "handler": "assignments",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/assignments/{id}",
+    "handler": "assignmentAction",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/assignments/{id}/attempts",
+    "handler": "assignmentAction",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "POST /api/v1/assignments/{id}/{action}",
+    "handler": "assignmentAction",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "PUT /api/v1/assignments/{id}/{action}",
+    "handler": "assignmentAction",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/attempts/{id}",
+    "handler": "attempts",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/attempts/{id}/{action}",
+    "handler": "attempts",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "POST /api/v1/attempts/{id}/{action}",
+    "handler": "attempts",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "PUT /api/v1/attempts/{id}/answers/{item_id}",
+    "handler": "answerWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "DELETE /api/v1/attempts/{id}/answers/{item_id}",
+    "handler": "answerWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "POST /api/v1/attempts/{id}/answers/{item_id}/{action}",
+    "handler": "answerWrite",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "POST /api/v1/attempts/{id}/answers/{item_id}/photos",
+    "handler": "photos",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/attempts/{id}/answers/{item_id}/photos/{filename}",
+    "handler": "photos",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 07 — Домашняя работа и проверка.md"
+  },
+  {
+    "pattern": "GET /api/v1/attempts/{id}/solve",
+    "handler": "solve",
+    "source": "backend/internal/boardhttp/handler.go",
+    "note": "Backend 08 — Доска и синхронизация.md"
+  },
+  {
+    "pattern": "GET /ws/boards/{id}",
+    "handler": "upgrade",
+    "source": "backend/internal/boardhttp/handler.go",
+    "note": "Backend 08 — Доска и синхронизация.md"
+  },
+  {
+    "pattern": "GET /api/v1/boards/{id}/files/{file}",
+    "handler": "getFile",
+    "source": "backend/internal/boardhttp/handler.go",
+    "note": "Backend 08 — Доска и синхронизация.md"
+  },
+  {
+    "pattern": "PUT /api/v1/boards/{id}/files/{file}",
+    "handler": "putFile",
+    "source": "backend/internal/boardhttp/handler.go",
+    "note": "Backend 08 — Доска и синхронизация.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/workspace/items",
+    "handler": "workspaceItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/workspace/items/{id}",
+    "handler": "workspaceItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/workspace/items",
+    "handler": "workspaceItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/workspace/items/{id}",
+    "handler": "workspaceItems",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/lessons",
+    "handler": "lessons",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/student/lessons",
+    "handler": "lessons",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/lessons/{id}",
+    "handler": "lessons",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/lessons",
+    "handler": "lessons",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "PUT /api/v1/teacher/lessons/{id}",
+    "handler": "lessons",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/homework",
+    "handler": "teacherHomework",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/overview",
+    "handler": "teacherOverview",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/results/summary",
+    "handler": "resultSummary",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "POST /api/v1/teacher/workspace/items/upload",
+    "handler": "workspaceUpload",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/teacher/workspace/items/{id}/download",
+    "handler": "workspaceDownload",
+    "source": "backend/cmd/server/main.go",
+    "note": "Backend 09 — Статистика календарь workspace.md"
+  },
+  {
+    "pattern": "GET /api/v1/auth/telegram/config",
+    "handler": "telegramConfig",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  },
+  {
+    "pattern": "POST /api/v1/auth/telegram",
+    "handler": "telegramAccount",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  },
+  {
+    "pattern": "POST /api/v1/me/telegram",
+    "handler": "telegramAccount",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  },
+  {
+    "pattern": "DELETE /api/v1/me/telegram",
+    "handler": "telegramAccount",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  },
+  {
+    "pattern": "POST /api/v1/auth/password/reset/request",
+    "handler": "requestReset",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  },
+  {
+    "pattern": "POST /api/v1/auth/password/reset/confirm",
+    "handler": "confirmReset",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  },
+  {
+    "pattern": "POST /api/v1/assignments/{id}/remind",
+    "handler": "remind",
+    "source": "backend/cmd/server/account_api.go",
+    "note": "Backend 11 — Telegram и почта.md"
+  }
+]

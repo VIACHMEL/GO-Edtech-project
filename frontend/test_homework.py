@@ -2,6 +2,8 @@ from unittest.mock import patch
 
 from django.test import Client, SimpleTestCase, override_settings
 
+from backend_client import BackendError
+
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class HomeworkTests(SimpleTestCase):
@@ -9,21 +11,28 @@ class HomeworkTests(SimpleTestCase):
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")
-    def test_review_queue_uses_real_assignments_when_homework_is_placeholder(self, api):
+    def test_review_queue_uses_the_homework_page_without_loading_the_old_list(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
-            {"placeholder": True, "total": 0, "next_before_id": None, "rows": []},
-            [{"id": 12, "student_id": 5, "worksheet_title": "Графики", "status": "active",
-              "attempt_status": "submitted", "attempt_id": 61},
-             {"id": 11, "student_id": 5, "worksheet_title": "Черновая попытка", "status": "active",
-              "attempt_status": "draft", "attempt_id": 60}],
+            {"total": 1, "next_before_id": None, "rows": [
+                {"id": 12, "student_id": 5, "worksheet_title": "Графики", "status": "active",
+                 "attempt_status": "submitted", "attempt_id": 61},
+            ]},
             {"students": [{"id": 5, "name": "Маша"}]},
         ]
         response = self.client.get("/teacher/reviews/")
         self.assertContains(response, "/teacher/reviews/61/")
-        self.assertNotContains(response, "/teacher/reviews/60/")
-        self.assertContains(response, "Используется базовый список выданных работ")
-        api.assert_any_call("/api/v1/teacher/assignments?limit=21", "session")
+        self.assertNotContains(response, "Используется базовый список выданных работ")
+        self.assertEqual([call.args[0] for call in api.call_args_list], [
+            "/api/v1/me", "/api/v1/teacher/homework?limit=20&tab=review", "/api/v1/teacher/students?q=&status=all",
+        ])
+
+    @patch("backend_client.get_json")
+    def test_homework_error_is_not_replaced_by_the_old_list(self, api):
+        api.side_effect = [{"id": 2, "role": "teacher"}, BackendError(503, "Ошибка сервера")]
+        response = self.client.get("/teacher/assignments/")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(api.call_count, 2)
 
     @patch("backend_client.get_teacher_groups", return_value={"groups": []})
     @patch("backend_client.get_teacher_students", return_value={"students": [{"id": 7, "name": "Анна"}]})

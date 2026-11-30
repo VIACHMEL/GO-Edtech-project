@@ -2,7 +2,6 @@
 {% load static %}
 {% block content %}
 {% if teacher_homework %}<div class="records-page records-homework">{% endif %}
-{% if homework_placeholder %}<p class="form-notice" role="status">Используется базовый список выданных работ. Фильтры и группировка действуют в пределах этой страницы. Напоминания временно недоступны.</p>{% endif %}
 {% if selected and not review_mode %}
     {% include "homework_detail.html" %}
 {% else %}

@@ -195,12 +195,16 @@ type GroupWorkPage struct {
 
 func (db *DB) ListGroupWork(ctx context.Context, teacher, group int64) (GroupWorkPage, error) {
 	const query = `WITH work AS (
-		SELECT DISTINCT ON (a.distribution_id) a.id,a.student_id,w.title,a.status,a.due_at
+		SELECT DISTINCT ON (a.distribution_id) a.id,a.worksheet_id,a.student_id,w.title,w.subject,
+			a.distribution_id::text,a.status,a.due_at,coalesce(p.status,'') AS attempt_status,
+			coalesce(p.id,0) AS attempt_id,p.submitted_at
 		FROM assignments a JOIN worksheets w ON w.id=a.worksheet_id
 		JOIN teacher_students ts ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'
 		JOIN users s ON s.id=a.student_id AND s.status='active'
+		LEFT JOIN LATERAL (SELECT id,status,submitted_at FROM attempts
+			WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) p ON true
 		WHERE a.assigned_by=$1 AND a.group_id=$2 ORDER BY a.distribution_id,a.id DESC)
-		SELECT id,student_id,title,status,due_at,count(*) OVER () FROM work ORDER BY id DESC LIMIT 20`
+		SELECT work.*,count(*) OVER () FROM work ORDER BY id DESC LIMIT 20`
 	page := GroupWorkPage{Rows: make([]HomeworkRow, 0)}
 	rows, err := db.Pool.Query(ctx, query, teacher, group)
 	if err != nil {
@@ -209,7 +213,8 @@ func (db *DB) ListGroupWork(ctx context.Context, teacher, group int64) (GroupWor
 	defer rows.Close()
 	for rows.Next() {
 		var item HomeworkRow
-		if err := rows.Scan(&item.ID, &item.StudentID, &item.Title, &item.Status, &item.DueAt, &page.Total); err != nil {
+		if err := rows.Scan(&item.ID, &item.WorksheetID, &item.StudentID, &item.Title, &item.Subject,
+			&item.Distribution, &item.Status, &item.DueAt, &item.AttemptStatus, &item.AttemptID, &item.SubmittedAt, &page.Total); err != nil {
 			return page, worksheetError(err)
 		}
 		page.Rows = append(page.Rows, item)

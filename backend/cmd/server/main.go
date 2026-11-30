@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/boardhttp"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
@@ -50,6 +51,11 @@ func main() {
 
 	mux := http.NewServeMux()
 	sessionStore := &sessions{values: make(map[string]session)}
+	account := &accountAPI{
+		store: store, sessions: sessionStore, telegram: loadTelegram(), mail: loadResetMailer(),
+		mailSlots: make(chan struct{}, 4), reminders: make(map[int64]time.Time),
+	}
+	account.register(mux)
 	uploadRoot := os.Getenv("UPLOAD_DIR")
 	if uploadRoot == "" {
 		uploadRoot = "../data/uploads"
@@ -61,7 +67,44 @@ func main() {
 	mux.HandleFunc("POST /api/v1/login", func(w http.ResponseWriter, r *http.Request) {
 		login(w, r, store, sessionStore)
 	})
-	registerFrontendAPIStubs(mux, store, sessionStore)
+	mux.HandleFunc("GET /api/v1/teacher/homework", func(w http.ResponseWriter, r *http.Request) {
+		teacherHomework(w, r, store, sessionStore, account.telegram != nil)
+	})
+	mux.HandleFunc("GET /api/v1/teacher/overview", func(w http.ResponseWriter, r *http.Request) {
+		teacherOverview(w, r, store, sessionStore)
+	})
+	mux.HandleFunc("GET /api/v1/results/summary", func(w http.ResponseWriter, r *http.Request) {
+		resultSummary(w, r, store, sessionStore)
+	})
+	for _, pattern := range []string{"GET /api/v1/teacher/students/{id}/settings", "PUT /api/v1/teacher/students/{id}/settings"} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			studentSettings(w, r, store, sessionStore)
+		})
+	}
+	mux.HandleFunc("POST /api/v1/teacher/students/credentials", func(w http.ResponseWriter, r *http.Request) {
+		studentCredentials(w, r, store, sessionStore)
+	})
+	for _, pattern := range []string{
+		"GET /api/v1/teacher/students/{id}/boards", "GET /api/v1/teacher/groups/{id}/boards", "GET /api/v1/teacher/groups/{id}/work",
+	} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			teacherResources(w, r, store, sessionStore)
+		})
+	}
+	for _, pattern := range []string{
+		"GET /api/v1/teacher/workspace/items", "GET /api/v1/teacher/workspace/items/{id}",
+		"POST /api/v1/teacher/workspace/items", "PUT /api/v1/teacher/workspace/items/{id}",
+	} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			workspaceItems(w, r, store, sessionStore)
+		})
+	}
+	mux.HandleFunc("POST /api/v1/teacher/workspace/items/upload", func(w http.ResponseWriter, r *http.Request) {
+		workspaceUpload(w, r, store, sessionStore)
+	})
+	mux.HandleFunc("GET /api/v1/teacher/workspace/items/{id}/download", func(w http.ResponseWriter, r *http.Request) {
+		workspaceDownload(w, r, store, sessionStore)
+	})
 	mux.HandleFunc("POST /api/v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		logout(w, r, sessionStore)
 	})
