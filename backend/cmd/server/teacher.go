@@ -102,6 +102,8 @@ func groupWrite(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 		Name      string  `json:"name"`
 		Subject   *string `json:"subject"`
 		StudentID int64   `json:"student_id"`
+		Exam      *string `json:"exam"`
+		MemberIDs []int64 `json:"member_ids"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -128,8 +130,15 @@ func groupWrite(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 	}
 	status := 200
 	if group == nil {
-		group, err = store.CreateGroup(r.Context(), db.NewGroup{TeacherID: user.ID, Name: input.Name, Subject: input.Subject})
+		newGroup := db.NewGroup{TeacherID: user.ID, Name: input.Name, Subject: input.Subject}
+		exam := ""
+		if input.Exam != nil {
+			exam = *input.Exam
+		}
+		group, err = store.CreateGroupWithMembers(r.Context(), newGroup, exam, input.MemberIDs)
 		status = 201
+	} else if input.Exam != nil {
+		group, err = store.UpdateGroupWithExam(r.Context(), group.ID, user.ID, input.Name, input.Subject, *input.Exam)
 	} else {
 		group, err = store.UpdateGroup(r.Context(), group.ID, user.ID, input.Name, input.Subject)
 	}
@@ -163,25 +172,64 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		}
 		numbers[name] = value
 	}
-	tasks, err := store.ListTasks(r.Context(), db.TaskFilter{
+	filter := db.TaskFilter{
 		Subject:    query.Get("subject"),
 		Year:       numbers["year"],
 		TaskNumber: numbers["task_number"],
 		TaskType:   query.Get("task_type"),
 		Limit:      numbers["limit"],
-	})
+	}
+	catalog := query.Get("view") == "catalog"
+	var tasks []*db.Task
+	var nextBeforeID *int64
+	if catalog {
+		exactID, exactErr := optionalTaskID(query.Get("id"))
+		beforeID, beforeErr := optionalTaskID(query.Get("before_id"))
+		exam, difficulty := query.Get("exam_type"), query.Get("difficulty")
+		if exactErr != nil || beforeErr != nil || (exam != "" && exam != "oge" && exam != "ege") {
+			sendError(w, db.ErrValidation)
+			return
+		}
+		switch difficulty {
+		case "", "base", "advanced", "high", "unknown":
+		default:
+			sendError(w, db.ErrValidation)
+			return
+		}
+		filter.ExamType, filter.Difficulty, filter.Sort = exam, difficulty, query.Get("sort")
+		var page db.TaskCatalogPage
+		page, err = store.ListTaskCatalog(r.Context(), filter, exactID, beforeID)
+		tasks, nextBeforeID = page.Tasks, page.NextBeforeID
+	} else {
+		tasks, err = store.ListTasks(r.Context(), filter)
+	}
 	if err != nil {
 		sendError(w, err)
 		return
 	}
+	result, err := publicTasks(r, store, tasks)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	if catalog {
+		sendJSON(w, 200, struct {
+			Tasks        []map[string]any `json:"tasks"`
+			NextBeforeID *int64           `json:"next_before_id"`
+		}{Tasks: result, NextBeforeID: nextBeforeID})
+		return
+	}
+	sendJSON(w, 200, result)
+}
+
+func publicTasks(r *http.Request, store *db.DB, tasks []*db.Task) ([]map[string]any, error) {
 	versions := make([]int64, 0, len(tasks))
 	for _, task := range tasks {
 		versions = append(versions, task.CurrentVersionID)
 	}
 	conditions, err := store.TaskConditions(r.Context(), versions)
 	if err != nil {
-		sendError(w, err)
-		return
+		return nil, err
 	}
 	result := make([]map[string]any, 0, len(tasks))
 	for _, task := range tasks {
@@ -191,10 +239,62 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		result = append(result, map[string]any{
 			"id": task.ID, "current_version_id": task.CurrentVersionID,
 			"subject": task.Subject, "task_number": task.TaskNumber, "year": task.Year,
+			"exam_type": task.ExamType, "difficulty": db.TaskDifficulty(task),
 			"task_type": task.TaskType, "content_text": task.ContentText,
 			"source_site": task.SourceSite, "source_url": task.SourceURL,
 			"condition_html": presentation.HTML, "materials": presentation.Materials,
 		})
 	}
-	sendJSON(w, 200, result)
+	return result, nil
+}
+
+func pickTeacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+	user, err := currentUser(r, store, sessions)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	if user.Role != "teacher" {
+		sendJSON(w, 403, map[string]string{"error": "Требуется роль преподавателя"})
+		return
+	}
+	var input db.TaskPickRequest
+	if !readJSON(w, r, &input) {
+		return
+	}
+	groups, err := store.PickTaskGroups(r.Context(), input)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	var tasks []*db.Task
+	for _, group := range groups {
+		tasks = append(tasks, group.Tasks...)
+	}
+	public, err := publicTasks(r, store, tasks)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	result := make([]map[string]any, 0, len(groups))
+	for _, g := range groups {
+		result = append(result, map[string]any{
+			"task_number": g.TaskNumber, "difficulty": g.Difficulty, "count": g.Count,
+			"missing": g.Missing, "tasks": public[:len(g.Tasks)],
+		})
+		public = public[len(g.Tasks):]
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	sendJSON(w, 200, map[string]any{"groups": result})
+}
+
+func optionalTaskID(value string) (int64, error) {
+	if value == "" {
+		return 0, nil
+	}
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || id < 1 {
+		return 0, db.ErrValidation
+	}
+	return id, nil
 }

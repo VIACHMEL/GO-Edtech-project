@@ -1,0 +1,115 @@
+package db
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type HomeworkProgress struct {
+	Saved int `json:"saved"`
+	Total int `json:"total"`
+}
+
+type HomeworkRow struct {
+	ID            int64             `json:"id"`
+	WorksheetID   int64             `json:"worksheet_id"`
+	StudentID     int64             `json:"student_id"`
+	Title         string            `json:"worksheet_title"`
+	Subject       string            `json:"subject"`
+	Distribution  string            `json:"distribution_id"`
+	DueAt         *time.Time        `json:"due_at"`
+	Status        string            `json:"status"`
+	AttemptStatus string            `json:"attempt_status,omitempty"`
+	AttemptID     int64             `json:"attempt_id,omitempty"`
+	SubmittedAt   *time.Time        `json:"submitted_at,omitempty"`
+	CanRemind     bool              `json:"can_remind"`
+	Progress      *HomeworkProgress `json:"progress"`
+}
+
+type HomeworkPage struct {
+	Total        int           `json:"total"`
+	NextBeforeID *int64        `json:"next_before_id"`
+	Rows         []HomeworkRow `json:"rows"`
+}
+
+func (db *DB) ListTeacherHomework(ctx context.Context, teacher, student, before int64, limit int, activeOnly bool) (HomeworkPage, error) {
+	tab := "deliveries"
+	if activeOnly {
+		tab = "active"
+	}
+	return db.TeacherHomeworkPage(ctx, teacher, student, before, limit, tab)
+}
+
+func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher, student, before int64, limit int, tab string) (HomeworkPage, error) {
+	var page HomeworkPage
+	if student < 0 || before < 0 || limit < 1 || limit > 100 {
+		return page, ErrValidation
+	}
+	err := db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
+		if student != 0 {
+			var linked bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM teacher_students
+				WHERE teacher_id=$1 AND student_id=$2 AND status='active')`, teacher, student).Scan(&linked); err != nil {
+				return err
+			}
+			if !linked {
+				return ErrNotFound
+			}
+		}
+		// Filters select deliveries before paging them. The key includes recipients
+		// whose links were removed, so dropping visibility cannot move a delivery.
+		return tx.QueryRow(ctx, `
+			WITH visible AS (
+				SELECT a.id, a.student_id, a.worksheet_id, a.distribution_id, a.due_at, a.status,
+					latest.id AS attempt_id, latest.status AS attempt_status, latest.submitted_at,
+					(u.telegram_id IS NOT NULL AND u.telegram_reminders) AS can_remind
+				FROM assignments a JOIN teacher_students ts
+					ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'
+				JOIN users u ON u.id=a.student_id
+				LEFT JOIN LATERAL (
+					SELECT id, status, submitted_at FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1
+				) latest ON true
+				WHERE a.assigned_by=$1
+			), matching_distributions AS (
+				SELECT DISTINCT distribution_id FROM visible
+				WHERE $5::text='deliveries' AND ($2::bigint=0 OR student_id=$2)
+			), buckets AS (
+				SELECT max(a.id) AS key, a.distribution_id
+				FROM assignments a JOIN matching_distributions d ON d.distribution_id=a.distribution_id
+				WHERE a.assigned_by=$1 GROUP BY a.distribution_id
+				UNION ALL
+				SELECT id, distribution_id FROM visible
+				WHERE ($2=0 OR student_id=$2) AND CASE $5
+					WHEN 'active' THEN status='active' AND (due_at IS NULL OR due_at>=now())
+						AND coalesce(attempt_status,'draft')='draft'
+					WHEN 'completed' THEN status<>'active' OR due_at<now() OR attempt_status IN ('submitted','reviewed')
+					WHEN 'review' THEN attempt_status='submitted'
+					WHEN 'reviewed' THEN attempt_status='reviewed'
+					ELSE false END
+			), candidates AS (
+				SELECT key, distribution_id FROM buckets
+				WHERE $3::bigint=0 OR key<$3 ORDER BY key DESC LIMIT ($4::int+1)
+			), selected AS (
+				SELECT key, distribution_id FROM candidates ORDER BY key DESC LIMIT $4
+			), details AS (
+				SELECT selected.key, a.id, a.student_id, a.worksheet_id, a.distribution_id, a.can_remind,
+					w.title AS worksheet_title, w.subject, a.status, a.due_at,
+					a.attempt_status, a.attempt_id, a.submitted_at,
+					CASE WHEN a.attempt_id IS NOT NULL THEN jsonb_build_object('saved', progress.saved, 'total', progress.total) END AS progress
+				FROM selected JOIN visible a ON a.distribution_id=selected.distribution_id AND ($5='deliveries' OR a.id=selected.key)
+				JOIN worksheets w ON w.id=a.worksheet_id
+				LEFT JOIN LATERAL (
+					SELECT count(*) AS total,
+						count(*) FILTER (WHERE coalesce(answer_text, '')<>'' OR (answer_data IS NOT NULL AND answer_data<>'null'::jsonb)) AS saved
+					FROM attempt_answers WHERE attempt_id=a.attempt_id
+				) progress ON a.attempt_id IS NOT NULL
+			)
+			SELECT (SELECT count(*) FROM buckets),
+				CASE WHEN (SELECT count(*) FROM candidates)>$4 THEN (SELECT min(key) FROM selected) END,
+				coalesce((SELECT jsonb_agg(to_jsonb(details)-'key' ORDER BY key DESC, id DESC) FROM details), '[]'::jsonb)
+		`, teacher, student, before, limit, tab).Scan(&page.Total, &page.NextBeforeID, &page.Rows)
+	})
+	return page, err
+}

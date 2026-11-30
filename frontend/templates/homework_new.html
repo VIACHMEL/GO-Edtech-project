@@ -1,0 +1,10 @@
+{% extends "teacher_base.html" %}
+{% load static %}
+{% block content %}
+<div class="records-page records-issue">
+<a class="text-link" href="{% url 'teacher-assignments' %}">← Домашние работы</a>
+<div class="page-heading assignment-heading records-heading"><div><h1>Новая домашняя работа</h1><p class="page-subtitle">Настройки назначения</p></div></div>
+{% include "homework_issue_form.html" %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'assignment-issue.js' %}" defer></script>{% endblock %}

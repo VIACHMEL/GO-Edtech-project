@@ -1,23 +1,26 @@
-{% load static %}
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Вход · GO</title>
-    <link rel="stylesheet" href="{% static 'styles.css' %}">
-</head>
-<body>
-<main class="registration-page">
-    <h1>Вход</h1>
-    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-    <form method="post" class="registration-form">
+{% extends "auth_base.html" %}
+{% block title %}Вход{% endblock %}
+{% block auth_navigation %}
+    <a href="/login/" aria-current="page">Вход</a><a href="/register/">Регистрация</a>
+{% endblock %}
+{% block auth_content %}
+    <h1 id="auth-title">Войти в кабинет</h1>
+    <p class="auth-subtitle">Для преподавателей и учеников</p>
+    {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="auth-form">
         {% csrf_token %}
-        <label>Логин или email <input class="text-input" name="email" type="text" autocomplete="username" required></label>
-        <label>Пароль <input class="text-input" name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
-        <button class="button">Войти</button>
+        <label for="login-email">Логин или электронная почта</label>
+        <input class="text-input" id="login-email" name="email" type="text" value="{{ email }}" autocomplete="username" required>
+        <label for="login-password">Пароль</label>
+        <div class="password-field">
+            <input class="text-input" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            <button type="button" data-password-toggle aria-controls="login-password" hidden>Показать</button>
+        </div>
+        <div class="auth-options">
+            <label class="auth-remember"><input type="checkbox" name="remember"{% if remember %} checked{% endif %}> Запомнить меня</label>
+            <a class="text-link" href="{% url 'login-help' %}">Сбросить пароль</a>
+        </div>
+        <button class="button" type="submit">Войти</button>
     </form>
-    <a class="text-link" href="/register/">Создать аккаунт</a>
-</main>
-</body>
-</html>
+    <div class="auth-footer"><a class="secondary-button" href="/login/telegram/">Войти через Telegram</a></div>
+{% endblock %}

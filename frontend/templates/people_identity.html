@@ -1,0 +1,4 @@
+{% if url %}<a class="people-identity" href="{{ url }}">{% else %}<div class="people-identity">{% endif %}
+    {% include "people_avatar.html" with student=student %}
+    <span><strong>{{ student.name }}</strong><small class="people-identity-mobile">{{ student.grade_label }}{% if student.grade_label and student.group_label %} · {% endif %}{{ student.group_label }}</small></span>
+{% if url %}</a>{% else %}</div>{% endif %}

@@ -1,6 +1,6 @@
 .board-editor {
     min-width: 0;
-    background: var(--bg-body, #161616);
+    background: var(--board-bg, #edf2f9);
 }
 
 .board-toolbar,

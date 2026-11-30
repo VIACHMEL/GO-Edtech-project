@@ -16,7 +16,7 @@ func NewService(store *db.DB) *Service {
 
 // выдает опубликованный вариант конкретному ученику
 func (s *Service) AssignWorksheet(ctx context.Context, teacherID int64, req AssignWorksheetRequest) (AssignmentDTO, error) {
-	a, err := s.Store.AssignWorksheet(ctx, teacherID, req.WorksheetID, req.StudentID, req.Distribution, req.DueAt)
+	a, err := s.Store.AssignWorksheet(ctx, teacherID, req.WorksheetID, req.StudentID, req.Distribution, req.DueAt, req.FeedbackMode)
 	if err != nil {
 		return AssignmentDTO{}, err
 	}
@@ -25,7 +25,7 @@ func (s *Service) AssignWorksheet(ctx context.Context, teacherID int64, req Assi
 
 // выдает вариант всей группе (создает назначения для каждого ученика)
 func (s *Service) AssignWorksheetToGroup(ctx context.Context, teacherID int64, req AssignWorksheetToGroupRequest) ([]AssignmentDTO, error) {
-	as, err := s.Store.AssignWorksheetToGroup(ctx, teacherID, req.WorksheetID, req.GroupID, req.Distribution, req.DueAt)
+	as, err := s.Store.AssignWorksheetToGroup(ctx, teacherID, req.WorksheetID, req.GroupID, req.Distribution, req.DueAt, req.FeedbackMode)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,11 @@ func (s *Service) GetTeacherLiveState(ctx context.Context, teacherID, attemptID 
 
 // список заданий, выданных конкретному ученику
 func (s *Service) ListStudentAssignments(ctx context.Context, studentID, beforeID int64, limit int) ([]AssignmentDTO, error) {
-	as, err := s.Store.ListStudentAssignments(ctx, studentID, beforeID, limit)
+	return s.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, "")
+}
+
+func (s *Service) ListStudentAssignmentsByTab(ctx context.Context, studentID, beforeID int64, limit int, tab string) ([]AssignmentDTO, error) {
+	as, err := s.Store.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, tab)
 	if err != nil {
 		return nil, err
 	}
@@ -184,6 +188,12 @@ func ToAssignmentDTO(a *db.Assignment) AssignmentDTO {
 		Status:         a.Status,
 		AssignedAt:     a.AssignedAt,
 		MaxAttempts:    a.MaxAttempts,
+		FeedbackMode:   a.FeedbackMode,
+		Subject:        a.Subject,
+		StudentName:    a.StudentName,
+		AttemptID:      a.AttemptID,
+		AttemptStatus:  a.AttemptStatus,
+		Progress:       a.Progress,
 	}
 }
 
@@ -206,6 +216,9 @@ func ToAttemptDTO(a *db.Attempt) AttemptDTO {
 func ToTeacherAnswerDTO(a *db.TeacherAnswer) TeacherAnswerDTO {
 	return TeacherAnswerDTO{
 		WorksheetItemID: a.WorksheetItemID,
+		TaskVersionID:   a.TaskVersionID,
+		Content:         a.Content,
+		MaxScore:        a.MaxScore,
 		Position:        a.Position,
 		Text:            a.Text,
 		Data:            a.Data,
@@ -215,6 +228,8 @@ func ToTeacherAnswerDTO(a *db.TeacherAnswer) TeacherAnswerDTO {
 		IsCorrect:       a.IsCorrect,
 		Score:           a.Score,
 		Comment:         a.Comment,
+		ExpectedAnswer:  a.ExpectedAnswer,
+		CanAutoGrade:    a.CanAutoGrade,
 		LiveState:       a.LiveState,
 	}
 }

@@ -32,3 +32,15 @@ func TestValidateNewUser(t *testing.T) {
 		t.Fatalf("expected ErrValidation, got %v", err)
 	}
 }
+
+func TestNormalizeUsername(t *testing.T) {
+	got, err := NormalizeUsername("  Alex.123  ")
+	if err != nil || got != "alex.123" {
+		t.Fatalf("normalized username = %q, error %v", got, err)
+	}
+	for _, value := range []string{"12", "a@example.org", "-start", "кириллица", "many many"} {
+		if _, err := NormalizeUsername(value); !errors.Is(err, ErrValidation) {
+			t.Errorf("username %q should fail validation", value)
+		}
+	}
+}

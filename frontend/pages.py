@@ -1,6 +1,5 @@
 """Страницы сайта: данные и авторизация приходят из Go."""
 
-
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.http import Http404
@@ -10,6 +9,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 
 import backend_client as backend
 import learning_ui
+from overview_ui import overview_context
 
 
 @require_GET
@@ -63,6 +63,8 @@ def not_connected(request, title, active):
 
 @require_GET
 def teacher_builder(request):
+    from task_bank import label_tasks
+
     token = request.COOKIES.get("go_session", "")
     filters = {name: request.GET.get(name, "").strip()
                for name in ("subject", "year", "task_number", "task_type", "limit")}
@@ -80,19 +82,15 @@ def teacher_builder(request):
             builder.update({"worksheet_id": draft["id"], "revision": draft["revision"],
                             "draft_title": draft["title"], "selected_tasks": draft["tasks"],
                             "max_attempts": draft["max_attempts"]})
-        before = request.GET.get("before", "0")
-        if len(before) > 19 or not before.isascii() or not before.isdecimal() or not 0 <= int(before) < 2**63:
-            raise Http404("Страница не найдена")
-        worksheets = backend.get_json(f"/api/v1/teacher/worksheets?limit=20&before_id={int(before)}", token)["worksheets"]
-        drafts = [w for w in worksheets if w["status"] == "draft"]
-        next_before = worksheets[-1]["id"] if len(worksheets) == 20 else None
         assignment_context = learning_ui.builder_assignment_context(request, token)
     except backend.BackendError as error:
         return backend_error(request, error)
     builder["user_id"] = profile["id"]
+    label_tasks(builder["tasks"])
+    label_tasks(builder["selected_tasks"])
     response = render(request, "teacher_builder.html", {
         "profile": profile, "live": True, "page_title": "Конструктор", "active_page": "builder",
-        "builder": builder, "filters": filters, "drafts": drafts, "next_before": next_before,
+        "builder": builder, "filters": filters,
         **assignment_context,
     })
     response["Cache-Control"] = "no-store"
@@ -107,7 +105,14 @@ def solve(request):
     if not attempt.isascii() or not attempt.isdecimal() or len(attempt) > 19:
         raise Http404("Попытка не найдена")
     try:
-        variant = backend.get_json(f"/api/v1/attempts/{int(attempt)}/solve", request.COOKIES.get("go_session", ""))
+        token = request.COOKIES.get("go_session", "")
+        path = f"/api/v1/attempts/{int(attempt)}"
+        variant = backend.get_json(path + "/solve", token)
+        if variant.get("can_answer"):
+            answers = backend.get_json(path + "/answers", token)
+            by_item = {answer["worksheet_item_id"]: answer.get("answer_data") for answer in answers}
+            for task in variant["tasks"]:
+                task["photo_urls"] = learning_ui.answer_photo_urls(int(attempt), task["id"], by_item.get(task["id"]))
     except backend.BackendError as error:
         if error.status == 404:
             raise Http404("Попытка не найдена") from error
@@ -131,22 +136,24 @@ def backend_error(request, error):
 @require_http_methods(["GET", "POST"])
 def login(request):
     error, status = "", 200
+    email = request.POST.get("email", "")
+    remember = request.POST.get("remember") == "on"
     if request.method == "POST":
         try:
             data = backend.get_json("/api/v1/login", method="POST", data={
-                "email": request.POST.get("email", ""),
+                "email": email,
                 "password": request.POST.get("password", ""),
             })
             profile = backend.get_json("/api/v1/me", data["token"])
             rotate_token(request)
             response = redirect("/teacher/" if profile["role"] == "teacher" else "/student/")
-            response.set_cookie("go_session", data["token"], max_age=86400,
+            response.set_cookie("go_session", data["token"], max_age=86400 if remember else None,
                                 httponly=True, secure=settings.SESSION_COOKIE_SECURE,
                                 samesite="Lax", path="/")
             return response
         except backend.BackendError as exc:
             error, status = exc.message, exc.status
-    return render(request, "login.html", {"error": error}, status=status)
+    return render(request, "login.html", {"error": error, "email": email, "remember": remember}, status=status)
 
 
 @require_POST
@@ -162,13 +169,26 @@ def logout(request):
 
 @require_GET
 def account(request):
+    token = request.COOKIES.get("go_session", "")
     try:
-        profile = backend.get_json("/api/v1/me", request.COOKIES.get("go_session", ""))
+        profile = backend.get_json("/api/v1/me", token)
     except backend.BackendError as error:
         return backend_error(request, error)
     teacher = profile["role"] == "teacher"
-    return render(request, "teacher.html" if teacher else "student.html", {
-        "profile": profile, "live": True, "page_title": "Профиль",
+    roster = {}
+    if teacher:
+        for key, fetch in (("students", backend.get_teacher_students), ("groups", backend.get_teacher_groups)):
+            try:
+                page = fetch(token=token)
+                roster[key] = {"total": page.get("total", "—"), "active_count": page.get("active_count")}
+            except backend.BackendError:
+                # The cabinet's links are usable even when a summary endpoint is unavailable.
+                roster[key] = {"total": "—", "active_count": None}
+    response = render(request, "teacher.html" if teacher else "student.html", {
+        "profile": profile, "live": True, "page_title": "Обзор", "active_page": "overview",
         "workspace_role": "Преподаватель" if teacher else "Ученик",
         "workspace_label": "Кабинет", "workspace_home": "/teacher/" if teacher else "/student/",
+        "roster": roster, **overview_context(profile["role"], token),
     })
+    response["Cache-Control"] = "no-store"
+    return response

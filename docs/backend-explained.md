@@ -5,7 +5,9 @@ Django-регистрация теперь подключена к этому AP
 новой формы и обработчика: [frontend/INTERACTIONS.md](../frontend/INTERACTIONS.md).
 
 
-Состояние: 22 ноября 2026. Документ описывает **исполняемый Go API**, а не обещание готовности всех страниц или всего MVP.
+Построчные таблицы отражают снимок кода от 22 ноября 2026 года. Изменения
+каталога, назначений, фото и проверки после этой даты описаны в
+[путеводителе по редизайну](frontend-redesign-guide.md).
 Новые обработчики используют существующие `db`, `teacherdata`, `worksheetdata`, `learningdata`.
 Новых сторонних библиотек и миграций нет. Фото — локальные файлы, ссылки на них — в существующем `answer_data`.
 
@@ -25,8 +27,8 @@ Django-регистрация теперь подключена к этому AP
 позиций, назначений, попыток, ответов, фотографий, ручной/автоматической проверки и публикации.
 История — списки назначений и попыток; баллы и комментарии — в результатах ответов после публикации.
 
-Django уже подключён к входу, профилю, группам и банку внутри конструктора. Новые операции
-с вариантами/назначениями/проверкой/фото доступны через API; **страницы полного цикла ещё не подключены**.
+Django подключён к входу, профилю и группам. Текущий путь от каталога до публикации
+результата описан вместе с функциями, формами и примерами в [путеводителе](frontend-redesign-guide.md).
 Парсер Школково и SVG → TikZ не заменены этими обработчиками. Их завершение и качество
 остаются отдельными обязательными задачами MVP. Это не утверждение о готовом публичном размещении.
 
@@ -150,7 +152,7 @@ IP не используется для определения личности.
 | POST /api/v1/teacher/groups/{id}/members | teacher-владелец | `{student_id}` → `{ok:true}` |
 | DELETE /api/v1/teacher/groups/{id}/members/{student_id} | teacher-владелец | `{ok:true}` |
 | POST /api/v1/teacher/groups/{id}/archive | teacher-владелец | `{ok:true}` |
-| GET /api/v1/teacher/tasks | teacher | `subject,year,task_number,task_type,limit` → список публичных заданий |
+| GET /api/v1/teacher/tasks | teacher | `subject,year,task_number,task_type,limit` → случайный массив, `view=catalog` → `{tasks,next_before_id}` с поддержкой `id` и `before_id` |
 | POST /api/v1/teacher/invitations | teacher | `{group_id?,email?,expires_at}` → `{id,token,expires_at}`, 201 |
 | DELETE /api/v1/teacher/invitations/{id} | teacher-владелец | `{ok:true}` |
 | POST /api/v1/invitations/accept | student | `{token}` → `{ok:true}` |

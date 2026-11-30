@@ -1,0 +1,30 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · GO EdTech</title>
+    {% include "appearance_head.html" %}
+    <script src="{% static 'auth.js' %}" defer></script>
+</head>
+<body class="auth-page">
+    <a class="skip-link" href="#main">Перейти к форме</a>
+    <header class="auth-header">
+        <a class="auth-brand" href="/"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
+        <div class="auth-header-actions">{% include "appearance_picker.html" %}<a class="text-link" href="/">На главную</a></div>
+    </header>
+    <main class="auth-shell" id="main" tabindex="-1">
+        <div class="auth-visual">
+            <img src="{% static 'images/study-desk.webp' %}" alt="" width="660" height="880">
+            <div class="auth-visual-caption"><strong>Математика и информатика</strong><span>ОГЭ и ЕГЭ</span></div>
+        </div>
+        <section class="auth-content" aria-labelledby="auth-title">
+            <nav class="auth-switch" aria-label="Доступ к кабинету">
+                {% block auth_navigation %}{% endblock %}
+            </nav>
+            {% block auth_content %}{% endblock %}
+        </section>
+    </main>
+</body>
+</html>

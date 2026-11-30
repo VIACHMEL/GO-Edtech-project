@@ -51,7 +51,7 @@ async function showBoard() {
             return;
         }
     }
-    editor.show(board, url);
+    editor.show(board, url, variant.id, task.id);
 }
 
 container.addEventListener("solve:task-changed", showBoard);

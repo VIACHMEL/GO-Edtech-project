@@ -93,6 +93,9 @@ type TaskFilter struct {
 	Year       int
 	TaskNumber int
 	TaskType   string
+	ExamType   string // Catalog filter.
+	Difficulty string // Catalog filter.
+	Sort       string // Catalog order.
 	
 	Limit      int    // Кол-во возвращаемых задач
 }

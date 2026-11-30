@@ -1,0 +1,92 @@
+.records-page .records-heading { margin-bottom: 10px; }
+.records-heading h1 { font-size: clamp(27px, 3.1vw, 38px); letter-spacing: -.035em; }
+.records-heading .page-subtitle { margin-top: 5px; }
+.records-tabs { gap: 2px; margin: 0 0 15px; flex-wrap: nowrap; overflow-x: auto; }
+.records-tabs .filter-tab {
+    flex-shrink: 0;
+    min-height: 39px;
+    padding: 8px 14px;
+    margin-bottom: 0;
+    border-bottom: 2px solid transparent;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.records-tabs .filter-tab.active { border-color: var(--focus); font-weight: 700; }
+.records-filters { margin: 0 0 18px; gap: 8px; }
+.records-filters .records-search { flex: 1 1 230px; max-width: 340px; min-width: 0; }
+.records-filters .records-search input { width: 100%; }
+.records-filters :is(.text-input, .secondary-button) { min-height: 38px; }
+.records-surface { position: relative; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.records-surface .data-table { margin: 0; min-width: 660px; }
+.records-surface .data-table thead th {
+    padding: 11px 15px;
+    background: color-mix(in srgb, var(--surface) 84%, var(--bg-main));
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+.records-surface .data-table td { height: 64px; padding: 12px 15px; border-color: var(--border); text-align: left; }
+.records-surface .data-table td:first-child { width: 30%; }
+.records-surface .data-table td:first-child a { font-weight: 700; text-decoration-thickness: 1px; }
+.records-surface .data-table tr:last-child td { border-bottom: 0; }
+.records-surface .data-table :is(td, th):last-child { text-align: right; }
+.records-surface .data-table .bank-meta { display: block; margin-top: 4px; color: var(--text-secondary); }
+.records-surface .data-table :is(td, th):is(:nth-last-child(2), :nth-last-child(3)) { white-space: nowrap; }
+.records-surface .data-table td[colspan] { padding: 24px; text-align: left; }
+.records-surface .records-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.records-surface .secondary-button { justify-content: center; min-height: 32px; text-align: center; white-space: nowrap; }
+.records-surface .worksheet-actions > summary { font-size: 19px; min-width: 34px; line-height: 1; }
+.records-surface .worksheet-action-list { min-width: 116px; }
+.records-surface .worksheet-action-list a { padding: .35em .6em; text-align: left; }
+.records-surface .worksheet-action-list a:hover { background: var(--bg-hover); }
+.records-surface .worksheet-status, .records-surface .grading-status {
+    border: 0;
+    border-radius: 5px;
+    padding: 4px 8px;
+    background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+    color: var(--text-primary);
+    font-size: 11px;
+}
+.records-surface :is([data-status="published"], .is-correct) { background: color-mix(in srgb,var(--success) 20%,var(--surface)); color: var(--success); }
+.records-surface [data-status="archived"] { background: var(--bg-hover); color: var(--text-secondary); }
+.records-surface .is-incorrect { background: var(--bg-hover); }
+.record-difficulty { display: inline-flex; align-items: center; gap: 9px; }
+.record-difficulty i::before { content: "•"; color: var(--success); font-size: 18px; letter-spacing: 1px; }
+.record-difficulty[data-level="advanced"] i::before { content: "••"; color: var(--focus); }
+.record-difficulty[data-level="high"] i::before { content: "•••"; color: var(--text-primary); }
+.records-surface .homework-person .small-avatar {
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb,var(--accent) 23%,var(--surface));
+    color: var(--text-primary);
+    font-weight: 700;
+}
+.records-surface .homework-person { display: inline-flex; align-items: center; gap: 8px; }
+.records-surface tr:nth-child(3n + 2) .small-avatar { background: color-mix(in srgb,var(--success) 21%,var(--surface)); }
+.records-recipient-count { font-size: 13px; font-weight: 650; }
+.records-surface .records-person-progress { margin-left: 36px; }
+.records-surface .homework-meter { min-width: 108px; grid-template-columns: minmax(60px, 1fr) 4ch; }
+.records-surface .homework-meter progress { height: 5px; }
+.records-surface .homework-meter strong { font-size: 12px; font-variant-numeric: tabular-nums; }
+.records-count { margin: 12px 0; }
+.records-issue .assignment-issue { grid-template-columns: minmax(0, 1.7fr) minmax(260px, .9fr); gap: 16px; }
+.records-issue .learning-panel { padding: 22px; }
+.records-issue .homework-rules .button { width: 100%; min-height: 42px; }
+
+@media (max-width: 760px) {
+    .records-homework .records-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; }
+    .records-recipients .data-table td:last-child .review-actions { justify-content: flex-end; }
+    .records-tabs .filter-tab { padding-inline: 10px; font-size: 12px; }
+    .records-surface .data-table { display: block; min-width: 0; }
+    .records-surface .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .records-surface .data-table tbody { display: block; }
+    .records-surface .data-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 10px; padding: 13px; border-bottom: 1px solid var(--border); }
+    .records-surface .data-table tbody tr:last-child { border-bottom: 0; }
+    .records-surface .data-table td { height: auto; padding: 0; border: 0; overflow-wrap: anywhere; text-align: left; }
+    .records-surface .data-table td:is(:nth-last-child(2), :nth-last-child(3)) { white-space: normal; }
+    .records-surface .data-table td:is(:first-child,:last-child) { width: auto; grid-column: 1 / -1; }
+    .records-surface .data-table td:first-child { font-size: 15px; }
+    .records-surface .data-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; color: var(--text-secondary); font-size: 11px; }
+    .records-surface .records-actions { justify-content: flex-end; }
+    .records-issue .assignment-issue { grid-template-columns: minmax(0,1fr); }
+}

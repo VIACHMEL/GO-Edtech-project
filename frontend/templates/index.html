@@ -4,15 +4,82 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>GO · Платформа обучения</title>
-    <link rel="stylesheet" href="{% static 'styles.css' %}">
+    <title>GO EdTech · Задания, уроки и прогресс</title>
+    {% include "appearance_head.html" %}
 </head>
-<body>
-<main class="registration-page">
-    <h1>GO · Платформа обучения</h1>
-    <p>Рабочее пространство преподавателя и ученика</p>
-    <a class="button button-link" href="/login/">Войти</a>
-    <a class="text-link" href="/register/">Создать аккаунт</a>
-</main>
+<body class="landing-page pdf-landing">
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
+    <header class="landing-header">
+        <a class="auth-brand" href="/"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
+        <nav aria-label="О платформе">
+            <a href="#possibilities">Возможности</a><a href="#teachers">Преподавателям</a><a href="#students">Ученикам</a>
+        </nav>
+        <div class="auth-header-actions">
+            <a class="secondary-button" href="/login/">Войти</a>
+            <a class="button" href="/register/">Создать аккаунт</a>
+        </div>
+    </header>
+    <main class="landing-main pdf-main" id="main" tabindex="-1">
+        <section class="landing-hero pdf-hero" aria-labelledby="landing-title">
+            <div class="landing-intro">
+                <p class="landing-exams">ОГЭ и ЕГЭ · математика и информатика</p>
+                <h1 id="landing-title"><span class="landing-desktop-title">Задания, уроки<br> и прогресс</span><span class="landing-mobile-title">Подготовка к ОГЭ и ЕГЭ</span></h1>
+                <p class="landing-kicker">Для репетиторов и учеников</p>
+                <p class="landing-summary">Собирайте варианты, разбирайте задачи на доске и следите за домашними работами в одном кабинете.</p>
+                <div class="review-actions">
+                    <a class="button landing-dark-button landing-desktop-title" href="/login/">Открыть кабинет</a>
+                    <a class="button landing-dark-button landing-mobile-title" href="/register/">Создать аккаунт</a>
+                    <a class="secondary-button landing-desktop-title" href="#possibilities">Посмотреть возможности</a>
+                </div>
+            </div>
+            <div class="demo-stage" aria-label="Пример решения задачи на платформе">
+                <div class="demo-lesson">
+                    <div class="demo-lesson-head"><strong>ОГЭ · Математика</strong><small>Задание 11 из 19</small></div>
+                    <div class="demo-lesson-content">
+                        <div>
+                            <h2>График функции</h2>
+                            <p>На рисунке изображён график. Найдите значение функции при x = 1.</p>
+                            <img src="{% static 'images/landing-function.png' %}" width="112" height="66" alt="Парабола на координатной сетке">
+                        </div>
+                        <div class="demo-board"><strong>Доска</strong><p>x = 1 <span>y = −2</span></p></div>
+                    </div>
+                    <span class="demo-saved">Ответ сохранён</span>
+                </div>
+            </div>
+        </section>
+        <section class="landing-features pdf-features" aria-label="Что есть на платформе">
+            <dl>
+                <div><dt>Банк заданий</dt><dd>Соберите вариант по номерам и уровням.</dd></div>
+                <div><dt>Доска</dt><dd>Читайте условие и решайте рядом.</dd></div>
+                <div><dt>Домашние работы</dt><dd>Назначайте и отслеживайте выполнение.</dd></div>
+            </dl>
+        </section>
+        <section class="pdf-feature-section" id="possibilities" aria-labelledby="features-title">
+            <h2 id="features-title">От подготовки к уроку до проверки</h2>
+            <article class="landing-chapter" id="teachers">
+                <div><h3>Соберите вариант к занятию</h3><p>Выберите экзамен, номера и сложность. Соберите работу из банка или подберите задания автоматически.</p></div>
+                <div class="landing-preview" aria-label="Пример банка заданий">
+                    <div class="landing-preview-head"><strong>Банк заданий</strong><span>ЕГЭ · Информатика</span></div>
+                    <ul><li><strong>№ 2. Таблицы истинности</strong><span>Базовый</span></li><li><strong>№ 8. Комбинаторика</strong><span>Средний</span></li><li><strong>№ 14. Системы счисления</strong><span>Сложный</span></li></ul>
+                </div>
+            </article>
+            <article class="landing-chapter" id="students">
+                <div><h3>Решайте рядом с условием</h3><p>Разбирайте графики и схемы на доске, сохраняйте ответы и прикладывайте фото решения.</p></div>
+                <div class="landing-preview" aria-label="Пример условия и доски">
+                    <div class="landing-preview-head"><strong>График функции</strong><span>ОГЭ · Математика</span></div>
+                    <div class="landing-preview-board"><img src="{% static 'images/landing-function.png' %}" width="112" height="66" alt="График параболы"><div class="demo-board">x = 1<br>y = −2</div></div>
+                </div>
+            </article>
+            <article class="landing-chapter">
+                <div><h3>Проверьте работу и верните комментарий</h3><p>Откройте ответ ученика, поставьте балл и опубликуйте разбор. Результат появится в кабинете ученика.</p></div>
+                <div class="landing-preview" aria-label="Пример проверки работы">
+                    <div class="landing-preview-head"><strong>Проверка работы</strong><span>Задание 11</span></div>
+                    <ul><li><strong>Ответ ученика</strong><span>−2</span></li><li><strong>Оценка</strong><span class="grading-status is-correct">1 из 1</span></li><li><strong>Комментарий</strong><span>Верно прочитано значение по графику.</span></li></ul>
+                </div>
+            </article>
+            <div class="landing-chapter-cta"><a class="button" href="/register/">Создать аккаунт</a></div>
+        </section>
+        <footer><strong>GO EdTech</strong><a class="text-link" href="/login/">Войти в кабинет</a></footer>
+    </main>
 </body>
 </html>

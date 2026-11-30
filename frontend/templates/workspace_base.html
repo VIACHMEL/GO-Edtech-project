@@ -4,40 +4,45 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="dark">
     <title>{{ page_title }} · GO</title>
-    <link rel="stylesheet" href="{% static 'styles.css' %}">
+    {% include "appearance_head.html" %}
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к содержимому</a>
     <div class="workspace">
         <aside class="sidebar">
-            <a class="brand" href="{{ workspace_home|default:'/teacher/' }}" aria-label="GO — главная кабинета">
+            <a class="brand" href="{% if workspace_home %}{{ workspace_home }}{% elif profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}" aria-label="GO — главная кабинета">
                 <span class="brand-symbol">GO</span>
-                <span class="brand-name">{{ workspace_role|default:"Преподаватель" }}</span>
+                <span class="brand-name">GO EdTech</span>
             </a>
+            <p class="cabinet-label">{% if profile.role == 'student' %}Кабинет ученика{% else %}Кабинет преподавателя{% endif %}</p>
 
-            <p class="nav-caption">Навигация</p>
             {% block navigation %}{% endblock %}
 
             <div class="sidebar-bottom">
-                <div class="profile">
+                <a class="nav-link{% if active_page == 'settings' %} active{% endif %}" href="/settings/">⚙ <span>Настройки</span></a>
+                <a href="/settings/" class="profile">
                     <span class="avatar" aria-hidden="true">{{ profile.name|slice:":1" }}</span>
                     <div class="profile-info"><p class="profile-name">{{ profile.name }}</p><p class="profile-subject">{{ profile.subject }}</p></div>
-                </div>
+                </a>
             </div>
         </aside>
 
         <div class="page">
             <header class="topbar">
-                <span>{{ workspace_label|default:"Кабинет преподавателя" }} <span class="breadcrumb-separator" aria-hidden="true">/</span> <span class="topbar-current">{{ page_title }}</span></span>
-                <form method="post" action="/logout/">{% csrf_token %}<button class="secondary-button">Выйти</button></form>
+                <a class="auth-brand mobile-brand" href="{% if profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
+                <span class="desktop-crumb">{% if profile.role == 'student' %}Кабинет ученика{% else %}{{ workspace_label|default:"Кабинет преподавателя" }}{% endif %} <span class="breadcrumb-separator" aria-hidden="true">/</span> <span class="topbar-current">{{ page_title }}</span></span>
+                <div class="topbar-actions">
+                    {% include "appearance_picker.html" %}
+                    <form method="post" action="/logout/">{% csrf_token %}<button class="secondary-button">Выйти</button></form>
+                </div>
             </header>
 
             <main id="main" class="main" tabindex="-1">
                 {% block content %}{% endblock %}
             </main>
         </div>
+        {% include "cabinet_mobile_nav.html" %}
     </div>
     {% block scripts %}{% endblock %}
 </body>

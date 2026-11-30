@@ -43,11 +43,14 @@ class BoardFixture:
             route.fulfill(content_type="text/html; charset=utf-8", body='''<!doctype html>
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <link rel="stylesheet" href="/static/styles.css">
+                <h2 id="solve-task-title">Второе задание</h2>
+                <div id="solve-task-prompt"><p>Условие для совместной доски.</p></div>
+                <div id="solve-pin-action"></div>
                 <div id="solve-board" data-current-index="0"></div>
                 <div id="solve-board-navigation-status"></div>
                 <button data-task-index="1">Второе задание</button>
                 <script type="application/json" id="variant-data">
-                    {"id":9,"tasks":[{}, {"board":{"id":12,"ws_path":"/ws/boards/12"}}]}
+                    {"id":9,"tasks":[{}, {"id":34,"board":{"id":12,"ws_path":"/ws/boards/12"}}]}
                 </script>
                 <script>
                     document.querySelector('[data-task-index="1"]').addEventListener("click", () => {
@@ -138,6 +141,11 @@ def check_board(browser):
     expect(viewer.get_by_role("button", name="Свернуть доску")).to_be_visible()
     viewer.keyboard.press("Escape")
     expect(viewer.locator(".board-editor")).to_have_attribute("data-expanded", "false")
+
+    expect(viewer.get_by_role("button", name="Добавить на доску")).to_be_enabled()
+    sender.get_by_role("button", name="Добавить на доску").click()
+    expect(sender.get_by_role("button", name="Показать на доске")).to_be_enabled()
+    expect(viewer.get_by_role("button", name="Показать на доске")).to_be_enabled()
     assert not errors, errors
 
 

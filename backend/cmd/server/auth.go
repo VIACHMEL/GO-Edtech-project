@@ -24,8 +24,9 @@ const passwordIterations = 600000
 var errUnauthorized = errors.New("требуется вход")
 
 type session struct {
-	userID  int64
-	expires time.Time
+	userID      int64
+	authVersion int64
+	expires     time.Time
 }
 
 type sessions struct {
@@ -68,21 +69,21 @@ func checkPassword(password, hash string) bool {
 func login(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
 	var input struct {
 		Email    string `json:"email"`
+		Login    string `json:"login"`
 		Password string `json:"password"`
 	}
 	if !readJSON(w, r, &input) {
 		return
 	}
 	if len(input.Password) < 8 || len(input.Password) > 128 {
-		sendJSON(w, 401, map[string]string{"error": "Неверный email или пароль"})
+		sendJSON(w, 401, map[string]string{"error": "Неверный логин, email или пароль"})
 		return
 	}
-	// Локальный логин без @ означает адрес <логин>@local.test.
-	email := strings.TrimSpace(input.Email)
-	if !strings.Contains(email, "@") {
-		email += "@local.test"
+	identity := input.Login
+	if identity == "" {
+		identity = input.Email
 	}
-	credentials, err := store.GetUserByEmail(r.Context(), email)
+	credentials, err := store.GetUserForLogin(r.Context(), identity)
 	if err != nil && !errors.Is(err, db.ErrNotFound) && !errors.Is(err, db.ErrValidation) {
 		sendError(w, err)
 		return
@@ -94,27 +95,47 @@ func login(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessi
 	}
 	valid := checkPassword(input.Password, hash)
 	if err != nil || !valid || credentials.Status != "active" {
-		sendJSON(w, 401, map[string]string{"error": "Неверный email или пароль"})
+		sendJSON(w, 401, map[string]string{"error": "Неверный логин, email или пароль"})
 		return
 	}
 	if credentials.Role != "teacher" && credentials.Role != "student" {
 		sendJSON(w, 403, map[string]string{"error": "Доступ запрещён"})
 		return
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		sendError(w, err)
-		return
+	sendSession(w, sessions, credentials.ID, credentials.AuthVersion)
+}
+
+func newToken() (string, error) {
+	var raw [32]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
 	}
-	token := hex.EncodeToString(raw)
+	return hex.EncodeToString(raw[:]), nil
+}
+
+func (sessions *sessions) issue(userID, authVersion int64) (string, error) {
+	token, err := newToken()
+	if err != nil {
+		return "", err
+	}
+	now := time.Now()
 	sessions.mu.Lock()
+	defer sessions.mu.Unlock()
 	for key, value := range sessions.values {
-		if !time.Now().Before(value.expires) {
+		if !now.Before(value.expires) || (value.userID == userID && value.authVersion < authVersion) {
 			delete(sessions.values, key)
 		}
 	}
-	sessions.values[token] = session{credentials.ID, time.Now().Add(sessionLifetime)}
-	sessions.mu.Unlock()
+	sessions.values[token] = session{userID: userID, authVersion: authVersion, expires: now.Add(sessionLifetime)}
+	return token, nil
+}
+
+func sendSession(w http.ResponseWriter, sessions *sessions, userID, authVersion int64) {
+	token, err := sessions.issue(userID, authVersion)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
 	sendJSON(w, 200, map[string]string{"token": token})
 }
 
@@ -135,7 +156,7 @@ func currentUser(r *http.Request, store *db.DB, sessions *sessions) (*db.User, e
 		return nil, errUnauthorized
 	}
 	user, err := store.GetUser(r.Context(), value.userID)
-	if errors.Is(err, db.ErrNotFound) || (err == nil && user.Status != "active") {
+	if errors.Is(err, db.ErrNotFound) || (err == nil && (user.Status != "active" || user.AuthVersion != value.authVersion)) {
 		sessions.mu.Lock()
 		delete(sessions.values, token)
 		sessions.mu.Unlock()

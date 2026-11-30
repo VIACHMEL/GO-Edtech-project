@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 func register(w http.ResponseWriter, r *http.Request, store *db.DB) {
 	var input struct {
 		Email    string `json:"email"`
+		Username string `json:"username"`
 		Password string `json:"password"`
 		Name     string `json:"name"`
 		Role     string `json:"role"`
@@ -27,7 +29,7 @@ func register(w http.ResponseWriter, r *http.Request, store *db.DB) {
 		sendError(w, err)
 		return
 	}
-	user, err := store.CreateUser(r.Context(), db.NewUser{Email: input.Email, PasswordHash: hash, Name: input.Name, Role: input.Role, Grade: input.Grade})
+	user, err := store.CreateUser(r.Context(), db.NewUser{Email: input.Email, Username: input.Username, PasswordHash: hash, Name: input.Name, Role: input.Role, Grade: input.Grade})
 	if err != nil {
 		sendError(w, err)
 		return
@@ -42,13 +44,23 @@ func updateProfile(w http.ResponseWriter, r *http.Request, store *db.DB, session
 		return
 	}
 	var input struct {
-		Name  string `json:"name"`
-		Grade *int16 `json:"grade"`
+		Name  string          `json:"name"`
+		Grade json.RawMessage `json:"grade"`
 	}
 	if !readJSON(w, r, &input) {
 		return
 	}
-	updated, err := store.UpdateUserProfile(r.Context(), user.ID, input.Name, input.Grade)
+	var updated *db.User
+	if input.Grade == nil {
+		updated, err = store.UpdateUserName(r.Context(), user.ID, input.Name)
+	} else {
+		var grade *int16
+		if err := json.Unmarshal(input.Grade, &grade); err != nil {
+			sendError(w, db.ErrValidation)
+			return
+		}
+		updated, err = store.UpdateUserProfile(r.Context(), user.ID, input.Name, grade)
+	}
 	if err != nil {
 		sendError(w, err)
 		return

@@ -13,6 +13,11 @@ var (
 	ErrIncompleteGrading = errors.New("db: some answers have not been graded")
 )
 
+const (
+	FeedbackTeacherReview = "teacher_review"
+	FeedbackImmediate     = "immediate"
+)
+
 type Assignment struct {
 	MaxAttempts    int
 	ID             int64
@@ -25,6 +30,12 @@ type Assignment struct {
 	DueAt          *time.Time
 	Status         string
 	AssignedAt     time.Time
+	FeedbackMode   string
+	Subject        string
+	StudentName    string
+	AttemptID      *int64
+	AttemptStatus  *string
+	Progress       *HomeworkProgress
 }
 
 type Attempt struct {
@@ -61,6 +72,7 @@ type AnswerGrade struct {
 // StudentAnswer deliberately has no internal grading fields or reference answer.
 type StudentAnswer struct {
 	WorksheetItemID int64          `json:"worksheet_item_id"`
+	TaskVersionID   int64          `json:"-"`
 	Position        int            `json:"position"`
 	Content         string         `json:"content"`
 	MaxScore        string         `json:"max_score"`
@@ -72,6 +84,9 @@ type StudentAnswer struct {
 
 type TeacherAnswer struct {
 	WorksheetItemID int64
+	TaskVersionID   int64
+	Content         string
+	MaxScore        string
 	Position        int
 	Text            string
 	Data            map[string]any
@@ -81,6 +96,8 @@ type TeacherAnswer struct {
 	IsCorrect       *bool
 	Score           *string
 	Comment         string
+	ExpectedAnswer  string
+	CanAutoGrade    bool
 	// -1: no answer, 0: incorrect, 1: correct, nil: pending.
 	LiveState *int
 }

@@ -1,13 +1,38 @@
 """HTTP calls from Django forms to the existing Go learning API."""
 
 import json
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
 import backend_client as backend
+
+MOSCOW = ZoneInfo("Europe/Moscow")
+PHOTO_NAME = re.compile(r"[a-f0-9]{64}\.(?:jpg|png)")
+
+
+def form_deadline(value):
+    if not value:
+        return None
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(tzinfo=MOSCOW).isoformat()
+
+
+def answer_photo_urls(attempt, item, data):
+    photos = (data or {}).get("photos")
+    if not isinstance(photos, list):
+        return []
+    return [
+        reverse("attempt-photo", args=[attempt, item, name])
+        for name in photos if isinstance(name, str) and PHOTO_NAME.fullmatch(name)
+    ]
 
 
 @require_POST
@@ -33,7 +58,8 @@ def builder_assignment_context(request, token):
         return {}
     worksheet = backend.get_json(f"/api/v1/teacher/worksheets/{worksheet_id}", token)
     students = backend.get_teacher_students(token=token)["students"]
-    return {"worksheet": worksheet, "students": students, "distribution": str(uuid4())}
+    groups = backend.get_teacher_groups(status="active", token=token)["groups"]
+    return {"worksheet": worksheet, "students": students, "groups": groups, "distribution": str(uuid4())}
 
 
 def request_error(error):
@@ -43,53 +69,340 @@ def request_error(error):
 
 
 @require_POST
-def assign_worksheet(request):
-    token = request.COOKIES.get("go_session", "")
+def create_invitation(request):
     try:
-        worksheet_id = int(request.POST.get("worksheet_id", ""))
-        student_id = int(request.POST.get("student_id", ""))
-        distribution = str(UUID(request.POST.get("distribution", "")))
-    except ValueError:
-        return HttpResponse("Выберите ученика и вариант.", status=400, content_type="text/plain; charset=utf-8")
-    try:
-        assignment = backend.get_json("/api/v1/teacher/assignments", token, "POST", {
-            "worksheet_id": worksheet_id, "student_id": student_id, "distribution": distribution,
-        })
+        invitation = backend.get_json(
+            "/api/v1/teacher/invitations", request.COOKIES.get("go_session", ""), "POST",
+            {"expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()},
+        )
     except backend.BackendError as error:
         return request_error(error)
+    response = render(request, "teacher_invitation.html", {
+        "page_title": "Приглашение ученика", "active_page": "students",
+        "invitation_code": invitation["token"],
+    })
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_POST
+def accept_invitation(request):
+    code = request.POST.get("token", "").strip()
+    if not re.fullmatch(r"[a-f0-9]{64}", code):
+        return request_error(backend.BackendError(400, "Проверьте код приглашения."))
+    try:
+        backend.get_json("/api/v1/invitations/accept", request.COOKIES.get("go_session", ""), "POST", {"token": code})
+    except backend.BackendError as error:
+        return request_error(error)
+    return redirect("/student/assignments/")
+
+
+@require_POST
+def assign_worksheet(request):
+    token = request.COOKIES.get("go_session", "")
+    recipient = request.POST.get("recipient", "")
+    kind, _, target = recipient.partition(":")
+    if not recipient:
+        kind, target = "student", request.POST.get("student_id", "")
+    mode = request.POST.get("feedback_mode", "teacher_review")
+    try:
+        worksheet_id = int(request.POST.get("worksheet_id", ""))
+        target_id = int(target)
+        distribution = str(UUID(request.POST.get("distribution", "")))
+        if kind not in ("student", "group") or not 0 < target_id < 2**63 or not 0 < worksheet_id < 2**63:
+            raise ValueError
+    except ValueError:
+        return request_error(backend.BackendError(400, "Выберите вариант и получателя."))
+    if mode not in ("teacher_review", "immediate"):
+        return request_error(backend.BackendError(400, "Выберите режим проверки."))
+    try:
+        due_at = form_deadline(request.POST.get("due_at", ""))
+    except ValueError:
+        return request_error(backend.BackendError(400, "Укажите дату и время сдачи."))
+    path = "/api/v1/teacher/assignments"
+    if kind == "group":
+        path += "/group"
+    payload = {
+        "worksheet_id": worksheet_id, f"{kind}_id": target_id,
+        "distribution": distribution, "feedback_mode": mode,
+    }
+    if due_at:
+        payload["due_at"] = due_at
+    try:
+        assignment = backend.get_json(path, token, "POST", payload)
+    except backend.BackendError as error:
+        return request_error(error)
+    if kind == "group":
+        if not assignment:
+            return redirect("teacher-assignments")
+        return redirect(f"/teacher/assignments/?assignment={assignment[0]['id']}&tab=deliveries")
     return redirect(f"/teacher/assignments/?assignment={assignment['id']}")
 
 
-def assignment_list(request, role):
-    token = request.COOKIES.get("go_session", "")
+def homework_navigation(params):
+    query = {}
+    tab = params.get("tab")
+    if tab in {"active", "deliveries", "completed", "drafts", "review", "reviewed", "pending", "lesson"}:
+        query["tab"] = tab
+    for name in ("student", "before_id"):
+        value = params.get(name, "")
+        if not value:
+            continue
+        if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) >= 2**63:
+            raise backend.BackendError(400, "Некорректный фильтр или страница работ.")
+        query[name] = value
+    return query
+
+
+@require_POST
+def manage_assignment(request, assignment):
     try:
-        profile = backend.get_json("/api/v1/me", token)
-        assignments = backend.get_json(f"/api/v1/{role}/assignments", token)
-        students = {}
-        if role == "teacher":
-            students = {s["id"]: s["name"] for s in backend.get_teacher_students(token=token)["students"]}
-        selected = next((a for a in assignments if str(a["id"]) == request.GET.get("assignment")), None)
-        attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected else []
+        navigation = homework_navigation(request.GET)
     except backend.BackendError as error:
         return request_error(error)
-    for assignment in assignments:
-        assignment["student_name"] = students.get(assignment["student_id"], "")
-    base = f"/{role}/assignments/"
-    title = "Назначенные работы" if role == "teacher" else "Задания и варианты"
+    action = request.POST.get("action")
+    if action == "deadline":
+        try:
+            payload = {"due_at": form_deadline(request.POST.get("due_at", ""))}
+        except ValueError:
+            return request_error(backend.BackendError(400, "Укажите дату и время сдачи."))
+    elif action == "withdraw":
+        action, payload = "status", {"status": "cancelled"}
+    elif action == "remind":
+        try:
+            backend.get_json(f"/api/v1/assignments/{assignment}/remind",
+                             request.COOKIES.get("go_session", ""), "POST")
+        except backend.BackendError as error:
+            return request_error(error)
+        return redirect("/teacher/assignments/?" + urlencode({"assignment": assignment, "reminder": "sent", **navigation}))
+    else:
+        raise Http404("Действие не найдено.")
+    try:
+        backend.get_json(
+            f"/api/v1/assignments/{assignment}/{action}", request.COOKIES.get("go_session", ""), "PUT", payload,
+        )
+    except backend.BackendError as error:
+        return request_error(error)
+    return redirect("/teacher/assignments/?" + urlencode({"assignment": assignment, **navigation}))
+
+
+def teacher_homework_page(token, params):
+    page = backend.get_json("/api/v1/teacher/homework?" + urlencode(params), token)
+    if not page.get("placeholder"):
+        return page
+
+    # Keep the real assignments visible until the grouped endpoint is supplied.
+    size = int(params["limit"])
+    query = {"limit": size + 1}
+    if params.get("before_id"):
+        query["before_id"] = params["before_id"]
+    assignments = backend.get_json("/api/v1/teacher/assignments?" + urlencode(query), token)
+    tab = params["tab"]
+    student = params.get("student_id")
+    now = datetime.now(timezone.utc)
+    visible = []
+    for assignment in assignments[:size]:
+        if student and str(assignment["student_id"]) != str(student):
+            continue
+        status = assignment.get("attempt_status") or "draft"
+        due_at = assignment.get("due_at")
+        active = assignment["status"] == "active" and status == "draft" and (
+            not due_at or parse_datetime(due_at) >= now
+        )
+        show = {"deliveries": True, "active": active, "completed": not active,
+                "review": status == "submitted", "reviewed": status == "reviewed"}
+        if show[tab]:
+            visible.append(assignment)
+    return {"rows": visible, "total": None,
+            "next_before_id": assignments[size - 1]["id"] if len(assignments) > size else None,
+            "placeholder": True}
+
+
+def assignment_list(request, role, review_mode=False):
+    token = request.COOKIES.get("go_session", "")
+    progress = None
+    teacher_homework = role == "teacher" and not review_mode
+    base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
+    selected_id = request.GET.get("assignment", "")
+    queue_mode = review_mode and not selected_id
+    next_before, homework_total = None, None
+    homework_placeholder = False
+    try:
+        navigation = homework_navigation(request.GET)
+        permitted_tabs = (
+            {"deliveries", "active", "completed", "drafts"} if teacher_homework else
+            {"review", "reviewed", "lesson"} if review_mode else {"active", "pending", "completed"}
+        )
+        tab = navigation.get("tab", "")
+        if tab not in permitted_tabs:
+            navigation.pop("tab", None)
+            tab = "deliveries" if teacher_homework else "review" if review_mode else "active"
+        filter_student = navigation.get("student", "")
+        before = navigation.pop("before_id", "")
+        if teacher_homework or queue_mode or (role == "student" and not before and not selected_id):
+            navigation["tab"] = tab
+        list_params = {"limit": 20 if teacher_homework or queue_mode else 21}
+        if teacher_homework or queue_mode or (role == "student" and "tab" in navigation):
+            list_params["tab"] = "active" if tab == "lesson" else tab
+            if filter_student:
+                list_params["student_id"] = filter_student
+        if before:
+            list_params["before_id"] = before
+        profile = backend.get_json("/api/v1/me", token)
+        if profile["role"] != role:
+            raise backend.BackendError(403, "Этот раздел недоступен для вашей роли.")
+        if teacher_homework and tab == "drafts":
+            variants = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "status": "draft", "before_id": before or 0}), token)
+            draft_rows = variants["worksheets"]
+            assignments, homework_total = [], None
+            if len(draft_rows) > 20:
+                draft_rows = draft_rows[:20]
+                next_before = draft_rows[-1]["id"]
+        elif teacher_homework or queue_mode:
+            page = teacher_homework_page(token, list_params)
+            assignments, homework_total = page["rows"], page["total"]
+            next_before = page.get("next_before_id")
+            homework_placeholder = page.get("placeholder", False)
+        else:
+            assignments = backend.get_json(f"/api/v1/{role}/assignments?" + urlencode(list_params), token)
+            if len(assignments) > 20:
+                assignments = assignments[:20]
+                next_before = assignments[-1]["id"]
+        students = {}
+        if role == "teacher" and tab != "drafts":
+            students = {s["id"]: s for s in backend.get_teacher_students(token=token)["students"]}
+        selected = next((a for a in assignments if str(a["id"]) == selected_id), None)
+        if selected is None and re.fullmatch(r"[1-9][0-9]{0,18}", selected_id):
+            selected = backend.get_json(f"/api/v1/assignments/{selected_id}", token)
+        attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected else []
+        if selected and not review_mode and attempts:
+            if "progress" in selected and role != "student":
+                progress = selected["progress"]
+            else:
+                progress = saved_attempt_progress(attempts, token)
+    except backend.BackendError as error:
+        return request_error(error)
+    page_navigation = {**navigation, "before_id": before} if before else navigation
+    if review_mode and tab == "lesson":
+        assignments = [row for row in assignments if row.get("attempt_status") == "draft"]
+    rows = assignments if selected is None or selected in assignments else [*assignments, selected]
+    now = datetime.now(timezone.utc)
+    for assignment in rows:
+        assignment["student"] = students.get(assignment["student_id"])
+        due_at = assignment.get("due_at")
+        deadline = parse_datetime(due_at).astimezone(MOSCOW) if due_at else None
+        if deadline:
+            assignment["local_deadline"] = deadline.strftime("%d.%m.%Y, %H:%M")
+            assignment["deadline_input"] = deadline.strftime("%Y-%m-%dT%H:%M")
+        submitted = assignment.get("submitted_at")
+        if submitted:
+            assignment["local_submitted"] = parse_datetime(submitted).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
+        assignment["deadline_passed"] = bool(deadline and deadline < now)
+        if assignment.get("progress") and assignment["progress"]["total"]:
+            assignment["percent"] = round(100 * assignment["progress"]["saved"] / assignment["progress"]["total"])
+        else:
+            assignment["percent"] = 0
+        assignment["open_url"] = base + "?" + urlencode({"assignment": assignment["id"], **page_navigation})
+    deliveries = {}
+    if teacher_homework and tab == "deliveries":
+        for a in assignments:
+            delivery = deliveries.setdefault(a["distribution_id"], {"title": a["worksheet_title"], "recipients": [], "primary": a})
+            delivery["recipients"].append(a)
+            if a is selected:
+                delivery["primary"] = a
+    recipients = next((delivery["recipients"] for delivery in deliveries.values() if delivery["primary"] is selected), [selected] if selected else [])
+    title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
+    if review_mode:
+        attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
     response = render(request, "live_assignments.html", {
         "profile": profile, "live": True, "base_template": f"{role}_base.html",
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
-        "page_title": title, "active_page": "assignments", "base_url": base,
+        "page_title": title, "active_page": "reviews" if review_mode else "assignments",
         "assignments": assignments, "selected": selected, "attempts": attempts,
+        "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,
+        "deliveries": deliveries.values(), "homework_total": homework_total, "homework_placeholder": homework_placeholder,
+        "filter_student_id": filter_student,
+        "filter_student": students.get(int(filter_student)) if filter_student else None,
+        "homework_query": urlencode(page_navigation), "before_id": before,
+        "first_page": base + ("?" + urlencode(navigation) if navigation else "") if before else "",
+        "next_page": base + "?" + urlencode({**navigation, "before_id": next_before}) if next_before else "",
+        "is_teacher": role == "teacher", "review_mode": review_mode,
+        "queue_mode": queue_mode, "students": students.values(), "recipients": recipients,
+        "reminder_sent": teacher_homework and request.GET.get("reminder") == "sent",
+        "draft_rows": draft_rows if teacher_homework and tab == "drafts" else [],
+        "list_url": base + ("?" + urlencode(page_navigation) if page_navigation else ""),
+        "progress_positions": range(1, progress["total"] + 1) if progress else [],
         "can_start": selected and selected["status"] == "active" and role == "student"
-        and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected["max_attempts"]),
+        and not selected["deadline_passed"]
+        and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected.get("max_attempts", 1)),
     })
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def saved_attempt_progress(attempts, token):
+    if not attempts:
+        return None
+    latest = max(attempts, key=lambda attempt: attempt["attempt_no"])
+    answers = backend.get_json(f"/api/v1/attempts/{latest['id']}/answers", token)
+    if not answers:
+        return None
+    filled = [answer for answer in answers if (
+        answer["live_state"] != -1 if "live_state" in answer else bool(answer.get("answer_text") or answer.get("answer_data"))
+    )]
+    progress = {"total": len(answers), "saved": len(filled)}
+    if all("position" in answer for answer in answers):
+        progress["positions"] = [answer["position"] for answer in filled]
+    return progress
+
+
+@require_GET
+def teacher_assignment_progress(request, assignment):
+    token = request.COOKIES.get("go_session", "")
+    try:
+        profile = backend.get_json("/api/v1/me", token)
+        if profile["role"] != "teacher":
+            raise backend.BackendError(403, "Требуется роль преподавателя.")
+        attempts = backend.get_json(f"/api/v1/assignments/{assignment}/attempts", token)
+        progress = saved_attempt_progress(attempts, token)
+    except backend.BackendError as error:
+        return JsonResponse({"error": error.message}, status=error.status)
+    response = JsonResponse({"progress": progress})
     response["Cache-Control"] = "no-store"
     return response
 
 
 @require_GET
 def teacher_assignments(request):
+    if request.GET.get("new") == "1":
+        token = request.COOKIES.get("go_session", "")
+        try:
+            profile = backend.get_json("/api/v1/me", token)
+            if profile["role"] != "teacher":
+                raise backend.BackendError(403, "Требуется роль преподавателя.")
+            context = builder_assignment_context(request, token)
+            variants = backend.get_json("/api/v1/teacher/worksheets?status=published&limit=100", token)["worksheets"]
+            if "worksheet" in context and context["worksheet"]["status"] != "published":
+                raise backend.BackendError(409, "Сначала опубликуйте вариант.")
+            if "worksheet" in context and all(item["id"] != context["worksheet"]["id"] for item in variants):
+                worksheet = context["worksheet"]
+                variants = [{**worksheet, "task_count": len(worksheet.get("items", []))}, *variants]
+            if "students" not in context:
+                context.update(students=backend.get_teacher_students(token=token)["students"],
+                               groups=backend.get_teacher_groups(status="active", token=token)["groups"],
+                               distribution=str(uuid4()))
+            requested_recipient = request.GET.get("recipient", "")
+            for kind, recipients in (("student", context["students"]), ("group", context["groups"])):
+                if any(f"{kind}:{recipient['id']}" == requested_recipient for recipient in recipients):
+                    context["initial_recipient"] = requested_recipient
+        except backend.BackendError as error:
+            return request_error(error)
+        response = render(request, "homework_new.html", {
+            "profile": profile, "page_title": "Новая домашняя работа", "active_page": "assignments",
+            "variants": variants, **context,
+        })
+        response["Cache-Control"] = "no-store"
+        return response
     return assignment_list(request, "teacher")
 
 
@@ -138,6 +451,19 @@ def save_answer(request, attempt, item):
         })
 
     return go_json_response(save)
+
+
+@require_POST
+def upload_answer_photo(request, attempt, item):
+    revision = request.GET.get("expected_revision", "")
+    if not re.fullmatch(r"[0-9]{1,10}", revision) or int(revision) > 2147483647:
+        return JsonResponse({"error": "Обновите страницу, чтобы получить текущую версию ответа."}, status=400)
+    limit = 8 * 1024 * 1024
+    content = request.read(limit + 1)
+    if len(content) > limit:
+        return JsonResponse({"error": "Фото должно быть не больше 8 МиБ."}, status=413)
+    path = f"/api/v1/attempts/{attempt}/answers/{item}/photos?expected_revision={revision}"
+    return go_json_response(lambda: backend.post_private_photo(path, request.COOKIES.get("go_session", ""), content))
 
 
 @require_POST

@@ -1,0 +1,26 @@
+<nav class="mobile-tabs" aria-label="Основные разделы">
+    {% if profile.role == 'student' %}
+    <a href="/student/"{% if active_page == 'overview' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Главная</a>
+    <a href="/student/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Работы</a>
+    <a href="/student/statistics/"{% if active_page == 'statistics' %} aria-current="page"{% endif %}><span aria-hidden="true">▥</span>Итоги</a>
+    {% else %}
+    <a href="/teacher/"{% if active_page == 'overview' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Главная</a>
+    <a href="/teacher/students/"{% if active_page == 'students' or active_page == 'groups' %} aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Ученики</a>
+    <a href="/teacher/assignments/"{% if active_page == 'assignments' or active_page == 'reviews' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Работы</a>
+    {% endif %}
+    <details class="mobile-more">
+        <summary><span aria-hidden="true">☰</span>Ещё</summary>
+        <div class="mobile-more-links">
+            {% if profile.role == 'student' %}
+            <a href="/student/calendar/">Календарь</a><a href="/student/comments/">Комментарии</a>
+            {% else %}
+            <a href="/teacher/groups/">Группы</a><a href="/teacher/reviews/">Проверка</a>
+            <a href="/teacher/bank/">Банк заданий</a><a href="/teacher/worksheets/">Варианты</a>
+            <a href="/teacher/statistics/">Статистика</a><a href="/teacher/calendar/">Календарь</a>
+            <a href="/teacher/workspace/">Рабочая область</a>
+            {% endif %}
+            <a href="/settings/">Настройки</a>
+            <form method="post" action="/logout/">{% csrf_token %}<button class="secondary-button">Выйти</button></form>
+        </div>
+    </details>
+</nav>

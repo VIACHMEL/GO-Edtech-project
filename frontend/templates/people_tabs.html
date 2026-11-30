@@ -1,0 +1,3 @@
+<nav class="people-tabs" aria-label="{{ label }}">
+    {% for item in tabs %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+</nav>

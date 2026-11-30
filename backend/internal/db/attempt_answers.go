@@ -258,8 +258,11 @@ func (db *DB) GetAttemptAnswers(ctx context.Context, student, attemptID int64) (
 		if assignment.StudentID != student {
 			return ErrNotFound
 		}
-		rows, err := tx.Query(ctx, `SELECT i.id,i.position,i.content_snapshot,i.max_score::text,COALESCE(a.answer_text,''),a.answer_data,
-   a.answer_revision,a.is_correct,a.score::text,COALESCE(a.teacher_comment,'')
+		immediate := assignment.FeedbackMode == FeedbackImmediate && attempt.Status == "submitted"
+		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,i.content_snapshot,i.max_score::text,COALESCE(a.answer_text,''),a.answer_data,
+   a.answer_revision,a.is_correct,a.score::text,COALESCE(a.teacher_comment,''),
+   COALESCE(i.task_type_snapshot='short_answer' AND btrim(COALESCE(i.answer_snapshot,''))<>''
+    AND a.grade_status='auto' AND a.graded_revision=a.answer_revision, false)
    FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID)
 		if err != nil {
 			return err
@@ -270,11 +273,17 @@ func (db *DB) GetAttemptAnswers(ctx context.Context, student, attemptID int64) (
 			var correct *bool
 			var score *string
 			var comment string
-			if err := rows.Scan(&answer.WorksheetItemID, &answer.Position, &answer.Content, &answer.MaxScore, &answer.Text, &answer.Data, &answer.AnswerRevision, &correct, &score, &comment); err != nil {
+			var autoShortAnswer bool
+			if err := rows.Scan(&answer.WorksheetItemID, &answer.TaskVersionID, &answer.Position, &answer.Content, &answer.MaxScore, &answer.Text, &answer.Data, &answer.AnswerRevision, &correct, &score, &comment, &autoShortAnswer); err != nil {
 				return err
 			}
-			if attempt.ResultPublishedAt != nil && correct != nil && score != nil {
-				answer.Result = &AnswerGrade{IsCorrect: *correct, Score: *score, Comment: comment}
+			photos, _ := answer.Data["photos"].([]any)
+			if correct != nil && score != nil {
+				if attempt.ResultPublishedAt != nil {
+					answer.Result = &AnswerGrade{IsCorrect: *correct, Score: *score, Comment: comment}
+				} else if immediate && autoShortAnswer && len(photos) == 0 {
+					answer.Result = &AnswerGrade{IsCorrect: *correct, Score: *score}
+				}
 			}
 			result = append(result, answer)
 		}
@@ -290,10 +299,12 @@ func (db *DB) GetAttemptAnswers(ctx context.Context, student, attemptID int64) (
 func (db *DB) GetTeacherLiveState(ctx context.Context, teacher, attemptID int64) ([]*TeacherAnswer, error) {
 	result := make([]*TeacherAnswer, 0)
 	err := db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
-		if _, err := teacherAttempt(ctx, tx, teacher, attemptID); err != nil {
+		attempt, err := teacherAttempt(ctx, tx, teacher, attemptID)
+		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT i.id,i.position,COALESCE(a.answer_text,''),a.answer_data,a.answer_revision,
+		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,COALESCE(i.content_snapshot,''),i.max_score::text,
+   COALESCE(a.answer_text,''),a.answer_data,a.answer_revision,
    a.grade_status,a.graded_revision,a.is_correct,a.score::text,COALESCE(a.teacher_comment,''),
    i.task_type_snapshot,COALESCE(i.answer_snapshot,'')
    FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID)
@@ -303,10 +314,13 @@ func (db *DB) GetTeacherLiveState(ctx context.Context, teacher, attemptID int64)
 		defer rows.Close()
 		for rows.Next() {
 			a := new(TeacherAnswer)
-			var typ, expected string
-			if err := rows.Scan(&a.WorksheetItemID, &a.Position, &a.Text, &a.Data, &a.AnswerRevision, &a.GradeStatus, &a.GradedRevision, &a.IsCorrect, &a.Score, &a.Comment, &typ, &expected); err != nil {
+			var typ string
+			if err := rows.Scan(&a.WorksheetItemID, &a.TaskVersionID, &a.Position, &a.Content, &a.MaxScore, &a.Text, &a.Data, &a.AnswerRevision, &a.GradeStatus, &a.GradedRevision, &a.IsCorrect, &a.Score, &a.Comment, &typ, &a.ExpectedAnswer); err != nil {
 				return err
 			}
+			expected := strings.TrimSpace(a.ExpectedAnswer)
+			hasAutoGrade := typ == "short_answer" && expected != ""
+			a.CanAutoGrade = hasAutoGrade && a.GradeStatus != "manual" && attempt.Status != "reviewed"
 			state := -1
 			if a.Text == "" && a.Data == nil {
 				a.LiveState = &state
@@ -316,9 +330,9 @@ func (db *DB) GetTeacherLiveState(ctx context.Context, teacher, attemptID int64)
 					state = 1
 				}
 				a.LiveState = &state
-			} else if typ == "short_answer" && strings.TrimSpace(expected) != "" {
+			} else if hasAutoGrade {
 				state = 0
-				if strings.TrimSpace(a.Text) == strings.TrimSpace(expected) {
+				if strings.TrimSpace(a.Text) == expected {
 					state = 1
 				}
 				a.LiveState = &state

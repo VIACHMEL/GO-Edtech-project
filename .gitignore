@@ -46,3 +46,4 @@ pipelines/shkolkovo/batch_local.py
 data/uploads/
 data/postgres/
 data/postgres-socket/
+photo_reference/

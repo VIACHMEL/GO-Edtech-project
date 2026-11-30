@@ -60,13 +60,17 @@ func (s *Service) GetTeacherGroups(ctx context.Context, teacherID int64, query, 
 
 func ToStudentDTO(student db.TeacherStudentView) StudentListItemDTO {
 	item := StudentListItemDTO{
-		ID:       student.ID,
-		Name:     student.Name,
-		Email:    student.Email,
-		Grade:    student.Grade,
-		State:    student.Status,
-		Initials: avatarLetter(student.Name),
-		Groups:   make([]StudentGroupDTO, 0, len(student.Groups)),
+		ID:          student.ID,
+		Name:        student.Name,
+		Email:       student.Email,
+		Username:    student.Username,
+		Phone:       student.Phone,
+		Telegram:    student.Telegram,
+		AvatarColor: student.AvatarColor,
+		Grade:       student.Grade,
+		State:       student.Status,
+		Initials:    avatarLetter(student.Name),
+		Groups:      make([]StudentGroupDTO, 0, len(student.Groups)),
 	}
 	for _, group := range student.Groups {
 		item.Groups = append(item.Groups, StudentGroupDTO{ID: group.ID, Name: group.Name})
@@ -79,6 +83,7 @@ func ToGroupDTO(group db.TeacherGroupView) GroupListItemDTO {
 		ID:      group.ID,
 		Name:    group.Name,
 		Subject: group.Subject,
+		Exam:    group.Exam,
 		State:   group.Status,
 		Members: make([]GroupMemberDTO, 0, len(group.Members)),
 	}
@@ -88,6 +93,7 @@ func ToGroupDTO(group db.TeacherGroupView) GroupListItemDTO {
 			Name:     member.Name,
 			Email:    member.Email,
 			Initials: avatarLetter(member.Name),
+			Grade:    member.Grade,
 		})
 	}
 	item.MemberCount = len(item.Members)

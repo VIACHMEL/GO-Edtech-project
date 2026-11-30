@@ -1,0 +1,89 @@
+{% extends "teacher_base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-heading">
+    <div><h1>Собрать вариант</h1><p class="page-subtitle">Банк заданий / Автоподбор по параметрам</p></div>
+</div>
+<nav class="filter-tabs" aria-label="Способ сборки"><a class="filter-tab active" aria-current="page" href="{% url 'teacher-generate' %}">Автоподбор</a><a class="filter-tab" href="{% url 'teacher-bank' %}">Добавить вручную</a></nav>
+<form method="post" id="pick-form" class="learning-split generator-layout">
+    <section class="learning-panel">
+        {% csrf_token %}
+        <h2>Параметры заданий</h2>
+        {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+        <div class="pick-row">
+            <label>Предмет <select name="subject" class="text-input">{% for code, label in subjects.items %}<option value="{{ code }}"{% if subject == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label>Экзамен <select name="exam_type" class="text-input">{% for code, label in exams.items %}<option value="{{ code }}"{% if exam == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        </div>
+        <div class="pick-modes" aria-label="Режим сложности">
+            <label><input type="radio" name="mode" value="common"{% if mode != 'levels' %} checked{% endif %}> Одна сложность</label>
+            <label><input type="radio" name="mode" value="levels"{% if mode == 'levels' %} checked{% endif %}> Уровни для каждого номера</label>
+        </div>
+        <fieldset class="pick-mode-fields" data-pick-mode="common"{% if mode == 'levels' %} hidden disabled{% endif %}>
+        <label class="pick-common">Общая сложность <select name="difficulty" class="text-input"><option value="">Любая</option>{% for code, label in difficulties.items %}<option value="{{ code }}"{% if common == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <div class="pick-grid-label"><span>Номер</span><span>Количество</span><span>Уровень</span></div>
+        <div id="pick-rules">
+            {% for number, count, level in rows %}
+            <fieldset class="pick-row">
+                <legend class="visually-hidden">Условие подбора</legend>
+                <label><span class="visually-hidden">Номер задачи</span><input name="number" type="number" min="1" max="1000" class="text-input" value="{{ number }}" required><small data-pick-topic></small></label>
+                <label><span class="visually-hidden">Количество</span><input name="count" type="number" min="1" max="100" class="text-input" value="{{ count }}" required></label>
+                <label><span class="visually-hidden">Сложность</span><select name="level" class="text-input"><option value="">Общий уровень</option><option value="any"{% if level == "any" %} selected{% endif %}>Любая</option>{% for code, label in difficulties.items %}<option value="{{ code }}"{% if level == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                <button class="secondary-button" type="button" data-remove-rule aria-label="Убрать условие" hidden>×</button>
+            </fieldset>
+            {% endfor %}
+        </div>
+        <button class="secondary-button" data-add-rule="pick-rules" type="button" hidden>＋ Добавить номер</button>
+        </fieldset>
+        <fieldset class="pick-mode-fields" data-pick-mode="levels"{% if mode != 'levels' %} hidden disabled{% endif %}>
+            <div class="pick-grid-label pick-level-grid"><span>Номер</span><span>Базовый</span><span>Средний</span><span>Сложный</span></div>
+            <div id="pick-level-rules">
+                {% for number, base, advanced, high in level_rows %}
+                <fieldset class="pick-row pick-level-grid">
+                    <legend class="visually-hidden">Количество заданий по уровню</legend>
+                    <label><span class="visually-hidden">Номер</span><input name="level_number" type="number" min="1" max="1000" class="text-input" value="{{ number }}" required><small data-pick-topic></small></label>
+                    <label><span class="visually-hidden">Базовый</span><input name="base" type="number" min="0" max="100" class="text-input" value="{{ base }}" required></label>
+                    <label><span class="visually-hidden">Средний</span><input name="advanced" type="number" min="0" max="100" class="text-input" value="{{ advanced }}" required></label>
+                    <label><span class="visually-hidden">Сложный</span><input name="high" type="number" min="0" max="100" class="text-input" value="{{ high }}" required></label>
+                    <button class="secondary-button" type="button" data-remove-rule aria-label="Убрать условие" hidden>×</button>
+                </fieldset>
+                {% endfor %}
+            </div>
+            <button class="secondary-button" data-add-rule="pick-level-rules" type="button" hidden>＋ Добавить номер</button>
+        </fieldset>
+    </section>
+    <aside class="learning-panel pick-summary">
+        <h2>Сводка</h2>
+        <p class="pick-total"><span data-pick-total>0</span> заданий</p>
+        <p class="bank-meta" data-pick-subject></p>
+        <dl><div><dt>Базовый</dt><dd data-pick-count="base">0</dd></div><div><dt>Средний</dt><dd data-pick-count="advanced">0</dd></div><div><dt>Сложный</dt><dd data-pick-count="high">0</dd></div><div data-pick-other hidden><dt>Без уровня</dt><dd data-pick-count="other">0</dd></div></dl>
+        <button class="button" type="submit">Подобрать задания</button>
+        <p class="field-hint">Состав можно изменить после подбора.</p>
+    </aside>
+</form>
+{% if groups %}
+<section class="bank-results" aria-label="Результаты подбора">
+    <div class="page-heading"><div><h2>Найдено {{ found }} задач</h2>{% if missing %}<p class="form-notice">По заданным условиям не хватило задач: {{ missing }}.</p>{% endif %}</div></div>
+    <form action="{% url 'teacher-bank' %}" method="post" id="generated-tasks" data-pick-url="{% url 'teacher-pick-tasks' %}?preview=1" data-exam="{{ exam }}">
+        {% csrf_token %}
+        {% for group in groups %}
+        <details class="bank-card"{% if forloop.first %} open{% endif %}>
+            <summary>№ {{ group.task_number }}{% if group.topic_label %} · {{ group.topic_label }}{% endif %} · {{ group.level_label }} · найдено {{ group.tasks|length }} из {{ group.count }}</summary>
+            {% for task in group.tasks %}
+            <article class="pick-task" data-task-id="{{ task.id }}" data-subject="{{ task.subject }}" data-number="{{ group.task_number }}" data-level="{{ group.difficulty }}">
+                <input type="hidden" name="task" value="{{ task.current_version_id }}:{{ task.subject }}">
+                <header class="pick-task-header"><div><h3>Задание ID {{ task.id }}</h3><span class="pick-task-level">{{ task.difficulty_label }}</span></div>
+                    {% if task.linked_numbers %}<span class="field-hint">Замена связанного блока пока недоступна</span>{% else %}<button class="secondary-button" type="button" data-replace-generated>Заменить автоматически</button>{% endif %}
+                </header>
+                <p class="pick-replacement-status" role="status"></p>
+                <div data-task-preview>{% include "task_condition.html" %}</div>
+            </article>
+            {% empty %}<p>По этому условию задач нет.</p>{% endfor %}
+        </details>
+        {% endfor %}
+        {% if found %}<button class="button" type="submit">{% if missing %}Сохранить найденные задачи{% else %}Сохранить черновик{% endif %}</button>{% endif %}
+    </form>
+</section>
+{% endif %}
+{{ exam_topics|json_script:"pick-topic-data" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'task-pick.js' %}?v=2" defer></script><script src="{% static 'generated-replacement.js' %}" defer></script>{% endblock %}
