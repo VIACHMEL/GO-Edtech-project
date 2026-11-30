@@ -1,0 +1,6 @@
+{% if work.progress %}
+    {% if work.attempt_status == 'reviewed' %}Опубликована{% elif work.attempt_status == 'submitted' %}Сдана{% elif work.attempt_status == 'draft' %}В работе{% endif %}
+    {% if work.progress.total %}
+        <span class="homework-meter"><progress value="{{ work.progress.saved }}" max="{{ work.progress.total }}" aria-label="Сохранено ответов: {{ work.progress.saved }} из {{ work.progress.total }}"></progress><strong>{% widthratio work.progress.saved work.progress.total 100 %}%</strong></span>
+    {% endif %}
+{% else %}Ещё не начато{% endif %}

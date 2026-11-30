@@ -19,11 +19,16 @@
     gap: 8px 20px;
     padding-block: 10px;
     border-bottom: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    color: var(--nav-text);
 }
-.solve-header > .text-link { font-size: 13px; }
+.solve-back { font-size: 13px; font-weight: 600; }
+.solve-back:hover { text-decoration: underline; }
+.solve-back-mobile, .solve-mobile-position, .solve-answer-tab { display: none; }
 .solve-heading { flex: 1 1 12rem; min-width: 0; }
 .solve-heading h1 { font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
 .solve-heading > p { color: var(--text-muted); }
+.solve-header .solve-heading > p { color: var(--nav-secondary); }
 .solve-actions { gap: 8px; }
 .solve-main { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
 .solve-toolbar {
@@ -54,7 +59,7 @@
 }
 .task-nav-button { min-width: 36px; flex: 0 0 auto; padding-inline: 7px; font-variant-numeric: tabular-nums; }
 .task-nav-button:hover, .solve-modes button:hover { background: var(--bg-hover); }
-.task-nav-button.answered { box-shadow: inset 0 -3px var(--success); }
+.task-nav-button.answered { background: var(--bg-active); }
 .task-nav-button.current { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .task-nav-button:disabled { cursor: default; }
 .solve-progress { gap: 7px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -65,7 +70,7 @@
 .solve-narrow-label { display: none; }
 
 .solve-workspace {
-    --solve-reader-width: 46%;
+    --solve-reader-width: 40%;
     min-width: 0;
     min-height: 0;
     display: grid;
@@ -76,7 +81,7 @@
 }
 .solve-task-details {
     min-width: 0;
-    padding: clamp(18px, 3vw, 40px);
+    padding: clamp(17px, 2.4vw, 34px);
     background: var(--surface);
 }
 .solve-reading { max-width: 70ch; margin-inline: auto; }
@@ -123,7 +128,9 @@
     min-width: 0;
     min-height: 0;
     padding: 13px clamp(10px, 2vw, 22px) 16px;
-    background: var(--board-bg);
+    background-color: var(--board-bg);
+    background-image: radial-gradient(var(--control-border) .65px, transparent .65px);
+    background-size: 16px 16px;
     display: flex;
     flex-direction: column;
 }
@@ -167,13 +174,28 @@
     .solve-task-details, .solve-board { overflow: auto; }
 }
 @media (max-width: 860px) {
+    .solve-page { background: var(--bg-main); }
+    .solve-main { display: flex; flex-direction: column; }
+    .solve-header { background: var(--surface); color: var(--text-primary); min-height: 55px; }
+    .solve-header .solve-heading, .solve-header .appearance-picker, .solve-back-wide { display: none; }
+    .solve-back-mobile { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+    .solve-mobile-position { display: block; width: 100%; font-size: 22px; font-weight: 700; }
     .solve-narrow-label { display: inline; }
     .solve-wide-label { display: none; }
+    .solve-answer-tab { display: inline-block; }
+    .solve-toolbar { background: var(--bg-main); padding-bottom: 0; }
+    .solve-modes { width: 100%; background: transparent; padding: 0; border: 0; gap: 15px; }
+    .solve-modes button { border-radius: 0; padding-inline: 12px; }
+    .solve-modes button[aria-pressed="true"] { background: none; border-bottom: 2px solid var(--focus); }
+    .solve-task-details, .solve-dock { background: var(--bg-main); }
+    .solve-task-details h2 { font-size: 20px; }
+    .solve-board { margin: 13px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
     .solve-workspace[data-view="split"] { grid-template-columns: minmax(0, 1fr); }
     .solve-divider { display: none; }
-    .solve-dock { position: sticky; bottom: 0; z-index: 3; }
+    .solve-dock { padding-block: 16px; border: 0; }
+    .solve-answer-row { display: grid; }
+    .solve-controls .button { margin-left: auto; }
     .solve-page .solve-board-canvas { min-height: min(520px, 55svh); }
-    .solve-page:has(.solve-workspace[data-view="board"]) .solve-dock { position: static; }
 }
 @media (max-width: 860px) and (min-height: 720px) {
     .solve-page:has(.solve-workspace[data-view="board"]) { height: 100dvh; }

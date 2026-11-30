@@ -7,9 +7,12 @@ export default defineConfig({
         outDir: "../static/solve-board/dist",
         emptyOutDir: true,
         rollupOptions: {
-            input: fileURLToPath(new URL("./src/solve-board.js", import.meta.url)),
+            input: {
+                "solve-board": fileURLToPath(new URL("./src/solve-board.js", import.meta.url)),
+                "task-math": fileURLToPath(new URL("./src/task-math.js", import.meta.url)),
+            },
             output: {
-                entryFileNames: "solve-board.js",
+                entryFileNames: "[name].js",
             },
         },
     },

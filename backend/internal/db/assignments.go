@@ -44,11 +44,14 @@ func (db *DB) learningTx(ctx context.Context, actor int64, role string, action f
 	return worksheetError(tx.Commit(ctx))
 }
 
-func scanAssignment(row pgx.Row, includeTitle bool) (*Assignment, error) {
+func scanAssignment(row pgx.Row, includeTitle bool, catalog ...bool) (*Assignment, error) {
 	a := new(Assignment)
 	fields := []any{&a.ID, &a.WorksheetID, &a.StudentID, &a.AssignedBy, &a.GroupID, &a.DistributionID, &a.DueAt, &a.Status, &a.AssignedAt, &a.MaxAttempts, &a.FeedbackMode}
 	if includeTitle {
 		fields = append(fields, &a.WorksheetTitle)
+	}
+	if len(catalog) != 0 && catalog[0] {
+		fields = append(fields, &a.Subject, &a.AttemptID, &a.AttemptStatus, &a.Progress)
 	}
 	err := row.Scan(fields...)
 	if err != nil {
@@ -230,22 +233,39 @@ func (db *DB) distributeWorksheet(ctx context.Context, teacher, worksheet int64,
 
 func (db *DB) GetAssignment(ctx context.Context, actor, id int64) (*Assignment, error) {
 	var result *Assignment
-	err := db.learningTx(ctx, actor, "", func(tx pgx.Tx) error { var err error; result, err = assignmentForActor(ctx, tx, actor, id); return err })
+	err := db.learningTx(ctx, actor, "", func(tx pgx.Tx) error {
+		var err error
+		result, err = assignmentForActor(ctx, tx, actor, id)
+		if err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT w.title, w.subject, u.name FROM worksheets w
+			JOIN users u ON u.id=$2 WHERE w.id=$1`, result.WorksheetID, result.StudentID).
+			Scan(&result.WorksheetTitle, &result.Subject, &result.StudentName)
+	})
 	return result, err
 }
 
 func (db *DB) ListStudentAssignments(ctx context.Context, student, before int64, limit int) ([]*Assignment, error) {
-	return db.listAssignments(ctx, student, "student", before, limit)
+	return db.ListStudentAssignmentsByTab(ctx, student, before, limit, "")
+}
+func (db *DB) ListStudentAssignmentsByTab(ctx context.Context, student, before int64, limit int, tab string) ([]*Assignment, error) {
+	return db.listAssignments(ctx, student, "student", before, limit, tab)
 }
 func (db *DB) ListTeacherAssignments(ctx context.Context, teacher, before int64, limit int) ([]*Assignment, error) {
-	return db.listAssignments(ctx, teacher, "teacher", before, limit)
+	return db.listAssignments(ctx, teacher, "teacher", before, limit, "")
 }
-func (db *DB) listAssignments(ctx context.Context, actor int64, role string, before int64, limit int) ([]*Assignment, error) {
+func (db *DB) listAssignments(ctx context.Context, actor int64, role string, before int64, limit int, tab string) ([]*Assignment, error) {
 	if before < 0 {
 		return nil, ErrValidation
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 20
+	}
+	switch tab {
+	case "", "active", "pending", "completed":
+	default:
+		return nil, ErrValidation
 	}
 	result := make([]*Assignment, 0)
 	err := db.learningTx(ctx, actor, role, func(tx pgx.Tx) error {
@@ -253,15 +273,41 @@ func (db *DB) listAssignments(ctx context.Context, actor int64, role string, bef
 		if role == "teacher" {
 			filter = "assigned_by=$1 AND EXISTS(SELECT 1 FROM teacher_students ts WHERE ts.teacher_id=$1 AND ts.student_id=assignments.student_id AND ts.status='active')"
 		}
-		rows, err := tx.Query(ctx, "SELECT "+assignmentColumns+`,
- (SELECT title FROM worksheets WHERE id=assignments.worksheet_id)
- FROM assignments WHERE `+filter+" AND ($2::bigint=0 OR id<$2) ORDER BY id DESC LIMIT $3", actor, before, limit)
+		rows, err := tx.Query(ctx, `WITH listed AS (
+			SELECT `+assignmentColumns+`, latest.latest_id, latest.latest_status
+			FROM assignments
+			LEFT JOIN LATERAL (
+				SELECT id AS latest_id, status AS latest_status
+				FROM attempts WHERE assignment_id=assignments.id ORDER BY attempt_no DESC LIMIT 1
+			) latest ON true
+			WHERE `+filter+` AND ($2::bigint=0 OR id<$2)
+			AND CASE $4::text
+				WHEN 'active' THEN status='active' AND (due_at IS NULL OR due_at>=now())
+					AND coalesce(latest.latest_status,'draft')='draft'
+				WHEN 'pending' THEN latest.latest_status='submitted'
+				WHEN 'completed' THEN latest.latest_status='reviewed' OR (coalesce(latest.latest_status,'draft')='draft'
+					AND (status<>'active' OR due_at<now()))
+				ELSE true END
+			ORDER BY id DESC LIMIT $3
+		)
+		SELECT listed.id, listed.worksheet_id, listed.student_id, listed.assigned_by,
+			listed.group_id, listed.distribution_id, listed.due_at, listed.status,
+			listed.assigned_at, listed.max_attempts, listed.feedback_mode,
+			w.title, w.subject, listed.latest_id, listed.latest_status,
+			CASE WHEN listed.latest_id IS NOT NULL THEN jsonb_build_object('saved', progress.saved, 'total', progress.total) END
+		FROM listed JOIN worksheets w ON w.id=listed.worksheet_id
+		LEFT JOIN LATERAL (
+			SELECT count(*) AS total,
+				count(*) FILTER (WHERE coalesce(answer_text, '')<>'' OR (answer_data IS NOT NULL AND answer_data<>'null'::jsonb)) AS saved
+			FROM attempt_answers WHERE attempt_id=listed.latest_id
+		) progress ON listed.latest_id IS NOT NULL
+		ORDER BY listed.id DESC`, actor, before, limit, tab)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			a, err := scanAssignment(rows, true)
+			a, err := scanAssignment(rows, true, true)
 			if err != nil {
 				return err
 			}

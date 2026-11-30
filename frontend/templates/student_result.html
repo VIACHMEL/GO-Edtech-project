@@ -1,39 +1,60 @@
 {% extends "student_base.html" %}
+{% load static %}
 {% block content %}
-<a class="text-link" href="/student/assignments/?assignment={{ attempt.assignment_id }}">← К моим заданиям</a>
-<div class="page-heading">
-    <div><h1>{{ assignment.worksheet_title|default:"Результат работы" }}</h1><p class="page-subtitle">Попытка №{{ attempt.attempt_no }}</p></div>
+<a class="text-link" href="/student/assignments/?assignment={{ attempt.assignment_id }}">← Мои задания</a>
+<div class="page-heading assignment-heading">
+    <div><h1>{% if result_section == 'result' %}Результат работы{% else %}Работа над ошибками{% endif %}</h1><p class="page-subtitle">{{ assignment.worksheet_title }} · Попытка №{{ attempt.attempt_no }}</p></div>
 </div>
 {% if attempt.result_published_at %}
-    <p class="form-notice" role="status">Результат опубликован преподавателем.</p>
+<nav class="filter-tabs" aria-label="Результат работы">
+    <a class="filter-tab{% if result_section == 'result' %} active{% endif %}" href="?view=result">Результат</a>
+    {% if incorrect_answers %}<a class="filter-tab{% if result_section == 'errors' %} active{% endif %}" href="?view=errors">Разбор ошибок</a>{% endif %}
+    {% if commented_answers %}<a class="filter-tab{% if result_section == 'comments' %} active{% endif %}" href="?view=comments">Комментарии</a>{% endif %}
+</nav>
 {% elif immediate_feedback %}
     <p class="form-notice" role="status">Работа сдана. Здесь видны предварительные результаты автопроверки. Итог и комментарии появятся после проверки преподавателем.</p>
 {% else %}
     <p class="form-notice" role="status">Работа сдана. Результат появится после проверки преподавателем.</p>
 {% endif %}
-<div class="review-answers">
-    {% for answer in answers %}
-        <article class="bank-card" id="answer-{{ answer.worksheet_item_id }}">
-            <header class="bank-card-head">
-                <h2>Задание {{ answer.position }}</h2>
-                {% if attempt.result_published_at or immediate_feedback %}
-                    {% if answer.result %}
-                        <span class="grading-status{% if answer.result.is_correct %} is-correct{% else %} is-incorrect{% endif %}">
-                            {% if answer.result.is_correct %}Верно{% else %}Есть ошибка{% endif %} · {{ answer.result.score }} из {{ answer.max_score }}
-                        </span>
-                    {% elif immediate_feedback %}
-                        <span class="grading-status">Ожидает проверки</span>
-                    {% endif %}
-                {% endif %}
-            </header>
-            <p class="bank-meta">Мой ответ</p>
-            <p class="review-answer-text">{{ answer.answer_text|default:"Нет текстового ответа"|linebreaksbr }}</p>
+{% if selected_answer %}
+    <nav class="learning-toolbar" aria-label="Задания">{% if result_section == 'errors' %}{% for answer in incorrect_answers %}<a class="secondary-button{% if answer == selected_answer %} is-current{% endif %}" href="?view=errors&amp;item={{ answer.worksheet_item_id }}">№ {{ answer.position }}</a>{% endfor %}{% else %}{% for answer in commented_answers %}<a class="secondary-button{% if answer == selected_answer %} is-current{% endif %}" href="?view=comments&amp;item={{ answer.worksheet_item_id }}">№ {{ answer.position }}</a>{% endfor %}{% endif %}</nav>
+    {% with answer=selected_answer %}
+    <div class="learning-split">
+        <article class="learning-panel">
+            <h2 data-task-title>Задание №{{ answer.position }}</h2>
+            {% include "task_condition.html" with task=answer %}
+            <p class="bank-meta">Мой ответ</p><p class="review-answer-text">{{ answer.answer_text|default:"Нет текстового ответа"|linebreaksbr }}</p>
+            <p class="bank-meta">Баллы · {{ answer.result.score }} из {{ answer.max_score }}</p>
             {% include "review_photos.html" %}
-            {% if attempt.result_published_at and answer.result.comment %}
-                <p class="bank-meta">Комментарий преподавателя</p>
-                <p class="review-answer-text">{{ answer.result.comment|linebreaksbr }}</p>
-            {% endif %}
         </article>
-    {% empty %}<p class="empty-state">В этой попытке пока нет заданий.</p>{% endfor %}
-</div>
+        {% if answer.result.comment %}<aside class="learning-panel"><h2>Комментарий преподавателя</h2><p class="review-answer-text">{{ answer.result.comment|linebreaksbr }}</p></aside>{% endif %}
+    </div>
+    {% endwith %}
+{% else %}
+    {% if attempt.result_published_at %}
+    <dl class="result-metrics">
+        <div class="learning-panel"><dt>Баллы</dt><dd>{{ score_summary.score }}{% if score_summary.percentage is not None %} из {{ score_summary.max_score }}{% endif %}</dd></div>
+        {% if score_summary.percentage is not None %}<div class="learning-panel"><dt>Результат</dt><dd>{{ score_summary.percentage }}%</dd></div>{% endif %}
+        <div class="learning-panel"><dt>На повторение</dt><dd>{{ incorrect_answers|length }}</dd></div>
+    </dl>
+    {% endif %}
+    <section class="learning-panel learning-table table-scroll">
+        <table class="data-table">
+            <thead><tr><th scope="col">Задание</th><th scope="col">Мой ответ</th><th scope="col">Балл</th><th scope="col">Обратная связь</th></tr></thead>
+            <tbody>{% for answer in answers %}
+            <tr id="answer-{{ answer.worksheet_item_id }}"><td><strong>№ {{ answer.position }}</strong></td><td>{{ answer.answer_text|default:"Нет текстового ответа"|linebreaksbr }}{% include "review_photos.html" %}</td>
+                <td>{% if attempt.result_published_at or immediate_feedback %}{% if answer.result %}{{ answer.result.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}{% else %}На проверке{% endif %}{% else %}—{% endif %}</td>
+                <td>{% if attempt.result_published_at or immediate_feedback %}
+                    {% if answer.result.is_correct %}<span class="grading-status is-correct">Верно</span>{% elif answer.result.is_correct is False %}
+                        {% if attempt.result_published_at %}<a class="secondary-button" href="?view=errors&amp;item={{ answer.worksheet_item_id }}">Открыть разбор</a>{% else %}<span class="grading-status is-incorrect">Есть ошибка</span>{% endif %}
+                    {% endif %}
+                    {% if attempt.result_published_at and answer.result.comment %}<details class="result-comment"><summary>Комментарий</summary><p>{{ answer.result.comment|linebreaksbr }}</p></details>{% endif %}
+                {% else %}—{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="4">В этой попытке пока нет заданий.</td></tr>{% endfor %}</tbody>
+        </table>
+    </section>
+{% endif %}
+{% include "condition_preview.html" %}
 {% endblock %}
+{% block scripts %}<script src="{% static 'condition-preview.js' %}" defer></script>{% endblock %}

@@ -31,6 +31,11 @@ type Assignment struct {
 	Status         string
 	AssignedAt     time.Time
 	FeedbackMode   string
+	Subject        string
+	StudentName    string
+	AttemptID      *int64
+	AttemptStatus  *string
+	Progress       *HomeworkProgress
 }
 
 type Attempt struct {
@@ -67,6 +72,7 @@ type AnswerGrade struct {
 // StudentAnswer deliberately has no internal grading fields or reference answer.
 type StudentAnswer struct {
 	WorksheetItemID int64          `json:"worksheet_item_id"`
+	TaskVersionID   int64          `json:"-"`
 	Position        int            `json:"position"`
 	Content         string         `json:"content"`
 	MaxScore        string         `json:"max_score"`
@@ -78,6 +84,9 @@ type StudentAnswer struct {
 
 type TeacherAnswer struct {
 	WorksheetItemID int64
+	TaskVersionID   int64
+	Content         string
+	MaxScore        string
 	Position        int
 	Text            string
 	Data            map[string]any

@@ -27,13 +27,13 @@ class RedesignTests(SimpleTestCase):
         self.assertContains(response, "ID 42")
         self.assertContains(response, BANK_TASK["materials"][0]["url"])
         self.assertNotContains(response, "private-key")
-        self.assertEqual(api.call_args.args[:2], ("/api/v1/teacher/tasks?view=catalog&subject=math&task_number=12&limit=20", "test-token"))
+        self.assertEqual(api.call_args.args[:2], ("/api/v1/teacher/tasks?view=catalog&subject=math&task_number=12&limit=20&sort=number", "test-token"))
 
     @patch("backend_client.get_json")
     def test_bank_links_next_page_with_the_same_filters(self, api):
         api.side_effect = [TEACHER, {"tasks": [BANK_TASK], "next_before_id": 42}]
         response = self.client.get("/teacher/bank/?subject=math&task_number=12&limit=1")
-        self.assertContains(response, '?subject=math&amp;task_number=12&amp;limit=1&amp;before_id=42')
+        self.assertContains(response, '?subject=math&amp;task_number=12&amp;limit=1&amp;sort=number&amp;before_id=42')
         self.assertContains(response, "Следующие задания")
 
     @patch("backend_client.get_json")
@@ -41,7 +41,7 @@ class RedesignTests(SimpleTestCase):
         api.side_effect = [TEACHER, {"tasks": [BANK_TASK], "next_before_id": None}]
         response = self.client.get("/teacher/bank/?id=42")
         self.assertContains(response, "ID 42")
-        api.assert_called_with("/api/v1/teacher/tasks?view=catalog&limit=20&id=42", "test-token")
+        api.assert_called_with("/api/v1/teacher/tasks?view=catalog&limit=20&id=42&sort=number", "test-token")
         self.assertNotContains(response, "Следующие задания")
 
     @patch("backend_client.get_json", return_value={"id": 19})
@@ -125,12 +125,14 @@ class RedesignTests(SimpleTestCase):
 
     @patch("backend_client.get_json")
     def test_teacher_overview_uses_real_roster_totals(self, api):
-        api.side_effect = [TEACHER, {"total": 24, "active_count": 20}, {"total": 5}]
+        api.side_effect = [TEACHER, {"total": 24, "active_count": 20}, {"total": 5}, [],
+                           {"pending": 7, "activity": [{"day": "2026-11-30", "count": 3}]}]
         response = self.client.get("/teacher/")
         self.assertContains(response, "24")
-        self.assertContains(response, "Активны: 20")
-        self.assertContains(response, "Открыть проверку")
-        self.assertNotContains(response, "Активность учеников")
+        self.assertContains(response, "20 активных")
+        self.assertContains(response, "К проверке")
+        self.assertContains(response, "Активность учеников")
+        self.assertContains(response, "Ближайшие занятия")
 
     @patch("backend_client.get_private_photo", create=True, return_value=(b"image", "image/png"))
     def test_photo_is_relayed_using_the_session_without_public_caching(self, api):

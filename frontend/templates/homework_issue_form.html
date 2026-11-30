@@ -1,0 +1,45 @@
+<form method="post" action="/teacher/assignments/issue/" class="learning-split assignment-issue" id="assignment-issue">
+    {% csrf_token %}
+    <input type="hidden" name="distribution" value="{{ distribution }}">
+    <section class="learning-panel">
+        <h2>Работа и получатели</h2>
+        <label>Вариант
+            {% if variants %}
+                <select name="worksheet_id" class="text-input" required>
+                    <option value="">Выберите готовый вариант</option>
+                    {% for item in variants %}<option value="{{ item.id }}" data-task-count="{{ item.task_count }}"{% if item.id == worksheet.id %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+                </select>
+            {% elif worksheet %}
+                <input name="worksheet_id" type="hidden" value="{{ worksheet.id }}" data-task-count="{{ worksheet.items|length }}">
+                <span class="text-input">{{ worksheet.title }}</span>
+            {% else %}
+                <span class="field-hint">Сначала <a class="text-link" href="{% url 'teacher-worksheets' %}">подготовьте вариант</a>.</span>
+            {% endif %}
+        </label>
+        <label>Ученик или группа
+            <select name="recipient" class="text-input" required>
+                <option value="">Выберите получателя</option>
+                {% if students %}<optgroup label="Ученики">{% for student in students %}{% with id=student.id|stringformat:"s" %}<option value="student:{{ student.id }}"{% if initial_recipient == "student:"|add:id %} selected{% endif %}>{{ student.name }}</option>{% endwith %}{% endfor %}</optgroup>{% endif %}
+                {% if groups %}<optgroup label="Группы">{% for group in groups %}{% with id=group.id|stringformat:"s" %}<option value="group:{{ group.id }}"{% if initial_recipient == "group:"|add:id %} selected{% endif %}>{{ group.name }}</option>{% endwith %}{% endfor %}</optgroup>{% endif %}
+            </select>
+        </label>
+        <label>Срок сдачи, МСК<input name="due_at" type="datetime-local" class="text-input"></label>
+        <label>Когда показать результат
+            <select name="feedback_mode" class="text-input" aria-describedby="feedback-mode-hint">
+                <option value="teacher_review">После проверки преподавателем</option>
+                <option value="immediate">Автопроверка сразу после сдачи</option>
+            </select>
+        </label>
+        <p class="field-hint" id="feedback-mode-hint">При автопроверке ученик сразу увидит оценку кратких ответов. Итог и комментарии публикует преподаватель.</p>
+        {% if not students and not groups %}<p class="field-hint">Сначала добавьте ученика через приглашение.</p>{% endif %}
+    </section>
+    <aside class="learning-panel homework-rules">
+        <h2>Перед назначением</h2>
+        <dl>
+            <div><dt>Кому</dt><dd data-issue-recipient>Выберите получателя</dd></div>
+            <div><dt>Задания</dt><dd data-issue-count>{% if worksheet %}{{ worksheet.items|length }}{% else %}Выберите вариант{% endif %}</dd></div>
+            <div><dt>Режим проверки</dt><dd data-issue-mode>После проверки преподавателем</dd></div>
+        </dl>
+        <button class="button" type="submit"{% if not students and not groups or not variants and not worksheet %} disabled{% endif %}>Назначить работу</button>
+    </aside>
+</form>

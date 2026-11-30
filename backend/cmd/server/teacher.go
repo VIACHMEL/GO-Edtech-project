@@ -102,6 +102,8 @@ func groupWrite(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 		Name      string  `json:"name"`
 		Subject   *string `json:"subject"`
 		StudentID int64   `json:"student_id"`
+		Exam      *string `json:"exam"`
+		MemberIDs []int64 `json:"member_ids"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -128,8 +130,15 @@ func groupWrite(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 	}
 	status := 200
 	if group == nil {
-		group, err = store.CreateGroup(r.Context(), db.NewGroup{TeacherID: user.ID, Name: input.Name, Subject: input.Subject})
+		newGroup := db.NewGroup{TeacherID: user.ID, Name: input.Name, Subject: input.Subject}
+		exam := ""
+		if input.Exam != nil {
+			exam = *input.Exam
+		}
+		group, err = store.CreateGroupWithMembers(r.Context(), newGroup, exam, input.MemberIDs)
 		status = 201
+	} else if input.Exam != nil {
+		group, err = store.UpdateGroupWithExam(r.Context(), group.ID, user.ID, input.Name, input.Subject, *input.Exam)
 	} else {
 		group, err = store.UpdateGroup(r.Context(), group.ID, user.ID, input.Name, input.Subject)
 	}
@@ -187,7 +196,7 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 			sendError(w, db.ErrValidation)
 			return
 		}
-		filter.ExamType, filter.Difficulty = exam, difficulty
+		filter.ExamType, filter.Difficulty, filter.Sort = exam, difficulty, query.Get("sort")
 		var page db.TaskCatalogPage
 		page, err = store.ListTaskCatalog(r.Context(), filter, exactID, beforeID)
 		tasks, nextBeforeID = page.Tasks, page.NextBeforeID

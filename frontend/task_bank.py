@@ -5,26 +5,82 @@ from urllib.parse import urlencode
 
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 import backend_client as backend
-from learning_ui import request_error
+from learning_ui import MOSCOW, request_error
 
 
-FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty")
+FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty", "sort")
 SUBJECTS = {"math": "Математика", "informatics": "Информатика"}
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
 EXAMS = {"ege": "ЕГЭ", "oge": "ОГЭ"}
 DIFFICULTIES = {"base": "Базовый", "advanced": "Средний", "high": "Сложный", "unknown": "Сложность не указана"}
 WORKSHEET_TITLE_LIMIT = 200
+CATALOG_SORTS = {
+    "number": "Номер задания",
+    "difficulty_asc": "Сложность по возрастанию",
+    "difficulty_desc": "Сложность по убыванию",
+    "added": "Дата добавления",
+    "id": "ID задания",
+}
+EXAM_TOPICS = {
+    ("informatics", "ege"): (
+        "Информационные модели", "Таблицы истинности", "Поиск в базах данных",
+        "Кодирование информации", "Анализ алгоритма", "Исполнитель Черепаха",
+        "Объём графической и звуковой информации", "Комбинаторика", "Электронные таблицы",
+        "Поиск в текстовом документе", "Объём символьной информации", "Исполнитель Редактор",
+        "IP-адреса и маски", "Системы счисления", "Логические выражения", "Рекурсия",
+        "Обработка числовой последовательности", "Траектории в таблице", "Теория игр",
+        "Теория игр", "Теория игр", "Параллельные процессы", "Программы для исполнителя",
+        "Обработка строк", "Обработка целых чисел", "Сортировка данных", "Анализ данных",
+    ),
+    ("informatics", "oge"): (
+        "Объём информации", "Декодирование", "Логические выражения", "Кратчайший путь",
+        "Формальный исполнитель", "Анализ программы", "Адреса в Интернете", "Поисковые запросы",
+        "Пути в графе", "Системы счисления", "Поиск файлов по содержимому", "Поиск файлов по маске",
+        "Презентация или документ", "Электронные таблицы", "Исполнитель Робот", "Программирование",
+    ),
+    ("math", "ege"): (
+        "Планиметрия", "Векторы", "Стереометрия", "Вероятность", "Сложная вероятность",
+        "Уравнения", "Преобразование выражений", "Производная", "Прикладные задачи",
+        "Текстовые задачи", "Графики функций", "Наибольшее и наименьшее значения",
+        "Уравнения", "Стереометрия", "Неравенства", "Финансовая математика",
+        "Планиметрия", "Задачи с параметром", "Числа и их свойства",
+    ),
+    ("math", "oge"): (
+        "Практическая задача", "Практическая задача", "Практическая задача", "Практическая задача",
+        "Практическая задача", "Вычисления", "Числовая прямая", "Числа и выражения", "Уравнения",
+        "Вероятность", "Графики функций", "Формулы", "Неравенства", "Прогрессии",
+        "Треугольники", "Окружности", "Четырёхугольники", "Геометрия на клетчатой бумаге",
+        "Геометрические утверждения", "Уравнения и неравенства", "Текстовые задачи",
+        "Графики функций", "Геометрическая задача", "Доказательство", "Геометрическая задача",
+    ),
+}
+
+
+def task_topic(subject, exam, number):
+    topics = EXAM_TOPICS.get((subject, exam), ())
+    return topics[number - 1] if isinstance(number, int) and 1 <= number <= len(topics) else ""
 
 
 def label_tasks(tasks):
     for task in tasks:
-        task["subject_label"] = SUBJECTS.get(task["subject"], task["subject"])
-        task["type_label"] = TASK_TYPES.get(task["task_type"], task["task_type"])
+        subject = task.get("subject", "")
+        task_type = task.get("task_type", "")
+        task["subject_label"] = SUBJECTS.get(subject, subject)
+        task["type_label"] = TASK_TYPES.get(task_type, task_type)
         task["difficulty_label"] = DIFFICULTIES.get(task.get("difficulty"), DIFFICULTIES["unknown"])
         task["exam_label"] = EXAMS.get(task.get("exam_type"), "")
+        task["topic_label"] = task_topic(subject, task.get("exam_type"), task.get("task_number"))
+        linked_range = {
+            ("informatics", "ege"): range(19, 22),
+            ("math", "oge"): range(1, 6),
+        }.get((subject, task.get("exam_type")))
+        if linked_range and task.get("task_number") in linked_range:
+            task["linked_numbers"] = f"{linked_range.start}–{linked_range.stop - 1}"
 
 
 def teacher_profile(token):
@@ -72,6 +128,7 @@ def teacher_bank(request):
 
     filters = {name: request.GET.get(name, "").strip() for name in FILTERS}
     filters["limit"] = filters["limit"] or "20"
+    filters["sort"] = filters["sort"] if filters["sort"] in CATALOG_SORTS else "number"
     active_filters = {name: value for name, value in filters.items() if value}
     before_id = request.GET.get("before_id", "").strip()
     query = {"view": "catalog", **active_filters}
@@ -89,10 +146,13 @@ def teacher_bank(request):
         response = JsonResponse(page)
         response["Cache-Control"] = "no-store"
         return response
+    topic_options = EXAM_TOPICS.get((filters["subject"], filters["exam_type"]), ())
     response = render(request, "teacher_bank.html", {
         "profile": profile, "page_title": "Банк заданий", "active_page": "bank",
         "tasks": page["tasks"], "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
         "exams": EXAMS, "difficulties": DIFFICULTIES,
+        "sorts": CATALOG_SORTS, "topic_options": dict(enumerate(topic_options, 1)),
+        "exam_topics": {f"{s}:{e}": topics for (s, e), topics in EXAM_TOPICS.items()},
         "first_url": "?" + urlencode(active_filters) if before_id else "",
         "next_url": "?" + urlencode({**active_filters, "before_id": page["next_before_id"]})
         if page["next_before_id"] else "",
@@ -115,6 +175,11 @@ def pick_bank_tasks(request):
         )
     except backend.BackendError as error:
         return JsonResponse({"error": error.message}, status=error.status)
+    if request.GET.get("preview") == "1":
+        for group in result["groups"]:
+            label_tasks(group["tasks"])
+            for task in group["tasks"]:
+                task["preview"] = render_to_string("task_condition.html", {"task": task})
     response = JsonResponse(result)
     response["Cache-Control"] = "no-store"
     return response
@@ -130,24 +195,41 @@ def teacher_generate(request):
     subject = request.POST.get("subject", "informatics")
     exam = request.POST.get("exam_type", "ege")
     common = request.POST.get("difficulty", "")
+    mode = request.POST.get("mode", "common")
     columns = tuple(request.POST.getlist(field) for field in ("number", "count", "level"))
     rows = list(zip(*columns)) or [("", "1", "")]
+    level_columns = tuple(request.POST.getlist(field) for field in ("level_number", "base", "advanced", "high"))
+    level_rows = list(zip(*level_columns)) or [("", "0", "0", "0")]
+    requirements = []
     groups, error, status = [], "", 200
     if request.method == "POST":
         try:
-            if len({len(column) for column in columns}) != 1:
+            if mode == "levels":
+                if len({len(column) for column in level_columns}) != 1:
+                    raise ValueError
+                for number, *counts in level_rows:
+                    for level, count in zip(("base", "advanced", "high"), counts):
+                        if int(count) < 0:
+                            raise ValueError
+                        if int(count):
+                            requirements.append({"task_number": int(number), "count": int(count), "difficulty": level})
+            else:
+                if len({len(column) for column in columns}) != 1:
+                    raise ValueError
+                requirements = [
+                    {"task_number": int(number), "count": int(count),
+                     "difficulty": "" if level == "any" else level or common}
+                    for number, count, level in rows
+                ]
+            if not requirements:
                 raise ValueError
-            requirements = [
-                {"task_number": int(number), "count": int(count),
-                 "difficulty": "" if level == "any" else level or common}
-                for number, count, level in rows
-            ]
             result = backend.get_json("/api/v1/teacher/tasks/pick", token, "POST", {
                 "subject": subject, "exam_type": exam, "requirements": requirements,
             })
             groups = result["groups"]
             for group in groups:
                 group["level_label"] = DIFFICULTIES.get(group["difficulty"], "Любая сложность")
+                group["topic_label"] = task_topic(subject, exam, group["task_number"])
                 label_tasks(group["tasks"])
         except ValueError:
             error, status = "Укажите номер и количество в каждой строке.", 400
@@ -157,6 +239,8 @@ def teacher_generate(request):
         "profile": profile, "page_title": "Автоподбор варианта", "active_page": "bank",
         "subjects": SUBJECTS, "exams": EXAMS, "difficulties": DIFFICULTIES,
         "subject": subject, "exam": exam, "common": common, "rows": rows,
+        "mode": mode, "level_rows": level_rows,
+        "exam_topics": {f"{s}:{e}": topics for (s, e), topics in EXAM_TOPICS.items()},
         "groups": groups, "error": error,
         "found": sum(len(group["tasks"]) for group in groups),
         "missing": sum(group["missing"] for group in groups),
@@ -175,19 +259,29 @@ def teacher_worksheets(request):
     if not valid_worksheet_cursor(before):
         return request_error(backend.BackendError(400, "Некорректная страница вариантов."))
     token = request.COOKIES.get("go_session", "")
+    status = request.GET.get("status", "")
+    subject = request.GET.get("subject", "")
+    search = request.GET.get("q", "").strip()
+    options = {key: value for key, value in {"status": status, "subject": subject, "q": search}.items() if value}
     try:
         profile = teacher_profile(token)
-        result = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "before_id": before}), token)
+        result = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "before_id": before, **options}), token)
     except backend.BackendError as error:
         return request_error(error)
     worksheets = result["worksheets"]
     for worksheet in worksheets:
         worksheet["subject_label"] = SUBJECTS.get(worksheet["subject"], worksheet["subject"])
         worksheet["clone_title"] = f"Копия · {worksheet['title']}"[:WORKSHEET_TITLE_LIMIT]
+        if worksheet.get("updated_at"):
+            worksheet["updated_label"] = parse_datetime(worksheet["updated_at"]).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
     response = render(request, "teacher_worksheets.html", {
         "profile": profile, "page_title": "Варианты", "active_page": "worksheets",
         "worksheets": worksheets[:20], "total": result.get("total"),
-        "before": before != "0", "next_before": worksheets[19]["id"] if len(worksheets) > 20 else None,
+        "first_url": "?" + urlencode(options) if before != "0" else "",
+        "next_url": "?" + urlencode({**options, "before_id": worksheets[19]["id"]}) if len(worksheets) > 20 else "",
+        "status": status, "subject": subject, "search": search, "subjects": SUBJECTS,
+        "tabs": (("", "Все варианты"), ("draft", "Черновики"), ("published", "Готовые"), ("archived", "Архив")),
+        "filters_query": urlencode({key: value for key, value in options.items() if key != "status"}),
         "before_id": before, "title_limit": WORKSHEET_TITLE_LIMIT,
     })
     response["Cache-Control"] = "no-store"

@@ -29,6 +29,7 @@ type Worksheet struct {
 	CreatedAt   time.Time
 	PublishedAt *time.Time
 	UpdatedAt   time.Time
+	TaskCount   *int
 }
 
 type WorksheetItem struct {
@@ -104,22 +105,38 @@ func (db *DB) GetWorksheet(ctx context.Context, teacherID, id int64) (*Worksheet
 
 // ListWorksheets returns only the teacher's worksheets, newest first, with keyset pagination.
 func (db *DB) ListWorksheets(ctx context.Context, teacherID, beforeID int64, limit int) ([]*Worksheet, error) {
+	return db.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, "", "", "")
+}
+
+func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID int64, limit int, status, subject, search string) ([]*Worksheet, error) {
 	if teacherID <= 0 || beforeID < 0 {
+		return nil, ErrValidation
+	}
+	switch status {
+	case "", "draft", "published", "archived":
+	default:
+		return nil, ErrValidation
+	}
+	if utf8.RuneCountInString(search) > 200 {
 		return nil, ErrValidation
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE teacher_id=$1 AND ($2::bigint=0 OR id<$2) AND EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND status='active') ORDER BY id DESC LIMIT $3", teacherID, beforeID, limit)
+	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+`, (SELECT count(*) FROM worksheet_items WHERE worksheet_id=w.id)
+		FROM worksheets w WHERE teacher_id=$1 AND ($2::bigint=0 OR id<$2)
+		AND ($4='' OR status=$4) AND ($5='' OR subject=$5) AND ($6='' OR strpos(lower(title), lower($6)) > 0)
+		AND EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND status='active')
+		ORDER BY id DESC LIMIT $3`, teacherID, beforeID, limit, status, subject, search)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	result := make([]*Worksheet, 0)
 	for rows.Next() {
-		w, err := scanWorksheet(rows)
-		if err != nil {
-			return nil, err
+		w := new(Worksheet)
+		if err := rows.Scan(&w.ID, &w.TeacherID, &w.Title, &w.Subject, &w.Status, &w.CreatedAt, &w.PublishedAt, &w.UpdatedAt, &w.MaxAttempts, &w.Revision, &w.TaskCount); err != nil {
+			return nil, worksheetError(err)
 		}
 		result = append(result, w)
 	}

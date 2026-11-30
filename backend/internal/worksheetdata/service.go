@@ -38,7 +38,11 @@ func (s *Service) GetWorksheet(ctx context.Context, teacherID, id int64) (Worksh
 
 // возвращает список вариантов преподавателя (от новых к старым)
 func (s *Service) ListWorksheets(ctx context.Context, teacherID, beforeID int64, limit int) (WorksheetListResponse, error) {
-	wss, err := s.Store.ListWorksheets(ctx, teacherID, beforeID, limit)
+	return s.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, "", "", "")
+}
+
+func (s *Service) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID int64, limit int, status, subject, search string) (WorksheetListResponse, error) {
+	wss, err := s.Store.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, status, subject, search)
 	if err != nil {
 		return WorksheetListResponse{}, err
 	}
@@ -122,6 +126,7 @@ func ToWorksheetDTO(ws *db.Worksheet) WorksheetDTO {
 		CreatedAt:   ws.CreatedAt,
 		UpdatedAt:   ws.UpdatedAt,
 		PublishedAt: ws.PublishedAt,
+		TaskCount:   ws.TaskCount,
 	}
 }
 

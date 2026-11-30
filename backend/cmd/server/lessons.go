@@ -1,0 +1,101 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+	_ "time/tzdata"
+
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
+)
+
+var lessonLocation, lessonLocationErr = time.LoadLocation("Europe/Moscow")
+
+func lessonDateRange(rawFrom, rawTo string) (time.Time, time.Time, error) {
+	if lessonLocationErr != nil {
+		return time.Time{}, time.Time{}, lessonLocationErr
+	}
+	from, fromErr := time.ParseInLocation(time.DateOnly, rawFrom, lessonLocation)
+	to, toErr := time.ParseInLocation(time.DateOnly, rawTo, lessonLocation)
+	if fromErr != nil || toErr != nil || from.Year() < 1 || !from.Before(to) || to.After(from.AddDate(0, 0, 31)) {
+		return time.Time{}, time.Time{}, db.ErrValidation
+	}
+	return from, to, nil
+}
+
+func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+	w.Header().Set("Cache-Control", "no-store")
+	user, err := currentUser(r, store, sessions)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	role := "teacher"
+	if strings.HasPrefix(r.URL.Path, "/api/v1/student/") {
+		role = "student"
+	}
+	if user.Role != role {
+		sendJSON(w, http.StatusForbidden, map[string]string{"error": "Недопустимая роль"})
+		return
+	}
+
+	var id int64
+	if r.PathValue("id") != "" {
+		var ok bool
+		id, ok = pathID(w, r, "id")
+		if !ok {
+			return
+		}
+	}
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		if id != 0 {
+			lesson, err := store.GetTeacherLesson(r.Context(), user.ID, id)
+			if err != nil {
+				sendError(w, err)
+				return
+			}
+			sendJSON(w, http.StatusOK, lesson)
+			return
+		}
+		query := r.URL.Query()
+		from, to, err := lessonDateRange(query.Get("from"), query.Get("to"))
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		list := store.ListTeacherLessons
+		if role == "student" {
+			list = store.ListStudentLessons
+		}
+		entries, err := list(r.Context(), user.ID, from, to)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, http.StatusOK, entries)
+		return
+	}
+
+	var input db.LessonInput
+	if !readJSON(w, r, &input) {
+		return
+	}
+	var saved db.Lesson
+	status := http.StatusCreated
+	if id == 0 {
+		saved, err = store.CreateLesson(r.Context(), user.ID, input)
+	} else {
+		saved, err = store.UpdateLesson(r.Context(), user.ID, id, input)
+		status = http.StatusOK
+	}
+	if errors.Is(err, db.ErrRevisionConflict) {
+		sendJSON(w, http.StatusConflict, map[string]string{"error": "Занятие уже изменено. Откройте актуальную версию."})
+		return
+	}
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	sendJSON(w, status, saved)
+}

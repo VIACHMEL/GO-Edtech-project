@@ -95,6 +95,7 @@ type TaskFilter struct {
 	TaskType   string
 	ExamType   string // Catalog filter.
 	Difficulty string // Catalog filter.
+	Sort       string // Catalog order.
 	
 	Limit      int    // Кол-во возвращаемых задач
 }

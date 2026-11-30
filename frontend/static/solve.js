@@ -16,6 +16,8 @@ const materials = document.getElementById("solve-materials");
 const workspace = document.getElementById("solve-workspace");
 const reader = document.getElementById("solve-reader");
 const boardPanel = document.getElementById("solve-board-panel");
+const answerPanel = document.getElementById("solve-dock");
+const position = document.getElementById("solve-position");
 const modes = document.getElementById("solve-modes");
 const modeButtons = [...modes.querySelectorAll("[data-solve-mode]")];
 const divider = document.getElementById("solve-divider");
@@ -26,7 +28,7 @@ const taskTitle = document.getElementById("solve-task-title");
 const taskKind = document.getElementById("solve-task-kind");
 let currentIndex = 0;
 let busy = false;
-let boardOnly = false;
+let focusedMode = "reader";
 const answers = {};
 const savedAnswers = new Map();
 const revisions = new Map();
@@ -44,28 +46,35 @@ function unsavedAnswers() {
 function updateView() {
     const task = variant.tasks[currentIndex];
     const hasBoard = workspace.dataset.boardReady === "true" && Boolean(task?.board?.ws_path);
-    modes.hidden = !hasBoard;
-    if (!hasBoard) boardOnly = false;
-    const split = hasBoard && !boardOnly && !compactLayout.matches;
-    workspace.dataset.view = split ? "split" : boardOnly ? "board" : "reader";
-    reader.hidden = boardOnly;
+    const compact = compactLayout.matches;
+    modes.hidden = !hasBoard && !compact;
+    if ((!hasBoard && focusedMode === "board") || (!compact && focusedMode === "answer")) focusedMode = "reader";
+    const boardOnly = focusedMode === "board";
+    const answerOnly = compact && focusedMode === "answer";
+    const split = hasBoard && !boardOnly && !compact;
+    workspace.dataset.view = split ? "split" : focusedMode;
+    workspace.hidden = answerOnly;
+    reader.hidden = boardOnly || answerOnly;
     boardPanel.hidden = !hasBoard || (!split && !boardOnly);
+    answerPanel.hidden = compact && !answerOnly;
     divider.hidden = !split;
     for (const button of modeButtons) {
-        button.setAttribute("aria-pressed", String((button.dataset.solveMode === "board") === boardOnly));
+        const mode = button.dataset.solveMode;
+        button.hidden = mode === "board" && !hasBoard;
+        button.setAttribute("aria-pressed", String(mode === focusedMode));
     }
 }
 
 for (const button of modeButtons) {
     button.addEventListener("click", () => {
-        boardOnly = button.dataset.solveMode === "board";
+        focusedMode = button.dataset.solveMode;
         updateView();
     });
 }
 compactLayout.addEventListener("change", updateView);
 boardContainer.addEventListener("solve:focus-board", event => {
     if (compactLayout.matches || event.detail.force) {
-        boardOnly = true;
+        focusedMode = "board";
         updateView();
         boardPanel.focus();
     }
@@ -120,6 +129,7 @@ function showPhotos(task) {
 }
 
 function updateNavigator() {
+    position.textContent = "Задание " + (currentIndex + 1) + " из " + variant.tasks.length;
     for (const button of document.querySelectorAll("[data-task-index]")) {
         const index = Number(button.dataset.taskIndex);
         const task = variant.tasks[index];
@@ -350,6 +360,11 @@ document.getElementById("solve-confirm").addEventListener("click", async functio
     }
 });
 if (variant.tasks.length) {
-    showTask(currentIndex);
+    const board = new URLSearchParams(window.location.search).get("board");
+    const boardIndex = board === null ? -1 : variant.tasks.findIndex(task => String(task.board?.id) === board);
+    if (boardIndex >= 0) focusedMode = "board";
+    showTask(boardIndex >= 0 ? boardIndex : currentIndex);
     updateControls();
+} else {
+    updateView();
 }

@@ -18,13 +18,17 @@ type StudentGroupDTO struct {
 }
 
 type StudentListItemDTO struct {
-	ID       int64             `json:"id"`
-	Name     string            `json:"name"`
-	Email    string            `json:"email"`
-	Grade    *int16            `json:"grade"`
-	State    string            `json:"state"`
-	Initials string            `json:"initials"`
-	Groups   []StudentGroupDTO `json:"groups"`
+	ID          int64             `json:"id"`
+	Name        string            `json:"name"`
+	Email       string            `json:"email"`
+	Username    string            `json:"username"`
+	Phone       string            `json:"phone"`
+	Telegram    string            `json:"telegram"`
+	AvatarColor string            `json:"avatar_color"`
+	Grade       *int16            `json:"grade"`
+	State       string            `json:"state"`
+	Initials    string            `json:"initials"`
+	Groups      []StudentGroupDTO `json:"groups"`
 }
 
 type StudentListResponse struct {
@@ -50,6 +54,7 @@ type GroupMemberDTO struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Initials string `json:"initials"`
+	Grade    *int16 `json:"grade"`
 }
 
 // GroupListItemDTO contains only fields supported by the current DB schema.
@@ -57,6 +62,7 @@ type GroupListItemDTO struct {
 	ID          int64            `json:"id"`
 	Name        string           `json:"name"`
 	Subject     *string          `json:"subject"`
+	Exam        string           `json:"exam"`
 	State       string           `json:"state"`
 	MemberCount int              `json:"member_count"`
 	Members     []GroupMemberDTO `json:"members"`

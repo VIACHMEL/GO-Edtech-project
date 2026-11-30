@@ -13,7 +13,8 @@ class AppearanceTests(SimpleTestCase):
 
     def test_appearance_is_available_in_cabinet_and_on_login(self):
         self.assert_theme_picker(self.client.get("/login/"))
-        with patch("backend_client.get_json", return_value={"id": 4, "role": "teacher", "name": "Лев"}):
+        with patch("backend_client.get_json", side_effect=[{"id": 4, "role": "teacher", "name": "Лев"},
+                                                           {"total": 0}, {"total": 0}, [], {"pending": 0, "activity": []}]):
             self.assert_theme_picker(self.client.get("/teacher/"))
 
     def test_solve_has_one_answer_field_shared_by_both_views(self):
@@ -32,17 +33,22 @@ class AppearanceTests(SimpleTestCase):
     def test_cabinet_overview_offers_actual_actions_for_each_role(self):
         for role, action, href in (
             ("teacher", "Собрать вариант", "/teacher/builder/"),
-            ("student", "Открыть мои задания", "/student/assignments/"),
+            ("student", "Все задания", "/student/assignments/"),
         ):
             with self.subTest(role=role):
                 def api(route, *_args):
                     if route == "/api/v1/me":
                         return {"id": 4, "role": role, "name": "Лев"}
-                    if route == "/api/v1/student/assignments":
+                    if route == "/api/v1/student/assignments" or "/lessons?" in route:
                         return []
+                    if route == "/api/v1/results/summary":
+                        return {"summary": {}}
+                    if route == "/api/v1/teacher/overview":
+                        return {"pending": 0, "activity": []}
                     return {"total": 0}
 
                 with patch("backend_client.get_json", side_effect=api):
                     response = self.client.get(f"/{role}/")
-                self.assertContains(response, f'<a class="button" href="{href}">{action}</a>', html=True)
-                self.assertContains(response, 'aria-current="page"', count=1)
+                self.assertContains(response, f'href="{href}"')
+                self.assertContains(response, action)
+                self.assertContains(response, 'aria-current="page"', count=2)

@@ -1,0 +1,62 @@
+{% extends base_template %}
+{% block content %}
+<div class="page-heading"><div><h1>Настройки</h1><p class="page-subtitle">Личный кабинет и предпочтения</p></div></div>
+<div class="settings-layout">
+    <nav class="bank-card settings-nav" aria-label="Настройки аккаунта">
+        {% for key,label in sections.items %}<a href="?section={{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <section class="bank-card settings-panel" aria-labelledby="settings-title">
+        <h2 id="settings-title">{% for key,label in sections.items %}{% if section == key %}{{ label }}{% endif %}{% endfor %}</h2>
+        {% if saved %}<p class="form-notice" role="status">Изменения сохранены.</p>{% endif %}
+        {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+        {% if section == 'profile' %}
+            <div class="settings-identity"><span class="avatar">{{ profile.name|slice:":1" }}</span><div><strong>{{ profile.name }}</strong><small>{% if profile.role == 'teacher' %}Преподаватель{% else %}Ученик{% endif %}</small></div></div>
+            <form method="post" class="settings-form">
+                {% csrf_token %}<input type="hidden" name="action" value="profile">
+                <label>Имя и фамилия <input class="text-input" name="name" value="{{ profile.name }}" autocomplete="name" required maxlength="100"></label>
+                <div><button class="button" type="submit">Сохранить имя</button></div>
+            </form>
+            {% if account %}
+            <form method="post" class="settings-form">
+                {% csrf_token %}<input type="hidden" name="action" value="username">
+                <label>Логин <input class="text-input" name="username" value="{{ account.username|default:'' }}" autocomplete="username" maxlength="32" spellcheck="false"></label>
+                <div><button class="secondary-button" type="submit">Сохранить логин</button></div>
+            </form>
+            {% endif %}
+            <dl class="settings-facts"><div><dt>Электронная почта</dt><dd>{{ profile.email }}</dd></div><div><dt>Часовой пояс</dt><dd>Москва · UTC+3</dd></div></dl>
+        {% elif section == 'notifications' %}
+            <h3>Напоминания в Telegram</h3>
+            {% if account.telegram_linked %}
+            <form method="post" class="settings-form">
+                {% csrf_token %}<input type="hidden" name="action" value="reminders">
+                <label class="settings-check"><input type="checkbox" name="reminders"{% if account.telegram_reminders %} checked{% endif %}> Принимать напоминания о домашних работах</label>
+                <div><button class="button" type="submit">Сохранить</button></div>
+            </form>
+            {% else %}<p class="page-subtitle">Сначала привяжите Telegram в разделе «Безопасность».</p><a class="secondary-button" href="?section=security">Безопасность</a>{% endif %}
+        {% elif section == 'security' %}
+            <h3>Пароль</h3>
+            <form method="post" class="settings-form">
+                {% csrf_token %}<input type="hidden" name="action" value="password">
+                <label>Текущий пароль <input class="text-input" name="current_password" type="password" autocomplete="current-password" maxlength="128" required></label>
+                <label>Новый пароль <input class="text-input" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+                <div><button class="secondary-button" type="submit">Изменить пароль</button></div>
+            </form>
+            <h3>Telegram</h3>
+            {% if account.telegram_linked %}
+            <p class="page-subtitle">Аккаунт Telegram подключён{% if account.telegram_username %} · @{{ account.telegram_username }}{% endif %}.</p>
+            <form method="post" class="settings-form">{% csrf_token %}<button class="secondary-button" name="action" value="telegram-unlink" type="submit">Отвязать Telegram</button></form>
+            {% elif telegram_config.enabled %}
+            <p class="page-subtitle">Подключите Telegram, чтобы входить через него и получать напоминания.</p>
+            {% include "telegram_widget.html" with link_telegram=True %}
+            {% else %}<p class="page-subtitle">Привязка Telegram пока недоступна.</p>{% endif %}
+        {% else %}
+            <p class="page-subtitle">Тема сохраняется в этом браузере.</p>
+            <div class="settings-themes" aria-label="Темы оформления">
+                <button type="button" data-theme-choice="amber"><span class="theme-swatch amber" aria-hidden="true"></span>Янтарь</button>
+                <button type="button" data-theme-choice="cobalt"><span class="theme-swatch cobalt" aria-hidden="true"></span>Кобальт</button>
+                <button type="button" data-theme-choice="midnight"><span class="theme-swatch midnight" aria-hidden="true"></span>Полночь</button>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

@@ -6,23 +6,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ variant.title }} · GO</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'solve.css' %}">
+    <link rel="stylesheet" href="{% static 'solve.css' %}?v=2">
 </head>
 <body class="solve-page">
     <a class="skip-link" href="#solve-main">Перейти к заданию</a>
     <header class="solve-header">
-        <a class="text-link" href="{% if variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}">← К работам</a>
+        <a class="solve-back" href="{% if variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-wide">‹ К работам</span><span class="solve-back-mobile"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</span></a>
         <div class="solve-heading">
             <h1>{{ variant.title }}</h1>
             {% if variant.duration %}<p>{{ variant.duration }}</p>{% endif %}
         </div>
         <div class="solve-actions">
             {% include "appearance_picker.html" %}
-            <button class="secondary-button" id="solve-finish" type="button" disabled>Завершить работу</button>
+            <button class="button" id="solve-finish" type="button" disabled>К сдаче</button>
         </div>
     </header>
     <main class="solve-main" id="solve-main" tabindex="-1">
         <div class="solve-toolbar">
+            <p class="solve-mobile-position" id="solve-position" aria-live="polite"></p>
             <nav class="task-navigator" aria-label="Задания варианта">
                 {% for task in variant.tasks %}
                     <button class="task-nav-button" type="button" data-task-index="{{ forloop.counter0 }}" disabled>
@@ -42,6 +43,7 @@
                 <button type="button" data-solve-mode="board" aria-controls="solve-reader solve-board-panel" aria-pressed="false">
                     <span class="solve-wide-label">Только доска</span><span class="solve-narrow-label">Доска</span>
                 </button>
+                <button type="button" class="solve-answer-tab" data-solve-mode="answer" aria-controls="solve-dock" aria-pressed="false">Ответ</button>
             </div>
         </div>
         <div class="solve-workspace" id="solve-workspace" data-view="reader" data-board-ready="{{ board_assets_ready|yesno:'true,false' }}">
@@ -67,7 +69,7 @@
                 </div>
             </section>
         </div>
-        <section class="solve-dock" aria-label="Ответ и материалы">
+        <section class="solve-dock" id="solve-dock" aria-label="Ответ и материалы">
             <ul class="task-materials solve-materials" id="solve-materials" aria-label="Материалы задания" hidden></ul>
             <div class="solve-answer-row">
                 <div class="solve-answer-field">
@@ -76,8 +78,8 @@
                 </div>
                 <div class="solve-controls">
                     <button class="secondary-button" id="solve-previous" type="button" disabled>Назад</button>
-                    <button class="secondary-button" id="solve-next" type="button" disabled>Далее</button>
-                    <button class="button" id="solve-save" type="button" disabled>Сохранить черновик</button>
+                    <button class="secondary-button" id="solve-save" type="button" disabled>Сохранить черновик</button>
+                    <button class="button" id="solve-next" type="button" disabled>Следующее задание</button>
                 </div>
             </div>
             <div>
@@ -93,7 +95,7 @@
         </section>
     </main>
     <dialog class="confirm-dialog" id="finish-dialog" aria-labelledby="finish-title">
-        <h2 id="finish-title">Перед завершением</h2>
+        <h2 id="finish-title">Сдать домашнюю работу?</h2>
         <p id="finish-summary"></p>
         <div class="dialog-actions">
             <button class="secondary-button" id="solve-continue" type="button">Продолжить решение</button>
@@ -102,7 +104,7 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}" defer></script>
+    <script src="{% static 'solve.js' %}?v=2" defer></script>
     {% if board_assets_ready %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}"></script>
     {% endif %}

@@ -11,12 +11,16 @@ type StudentGroupView struct {
 }
 
 type TeacherStudentView struct {
-	ID     int64
-	Name   string
-	Email  string
-	Grade  *int16
-	Status string
-	Groups []StudentGroupView
+	ID          int64
+	Name        string
+	Email       string
+	Username    string
+	Phone       string
+	Telegram    string
+	AvatarColor string
+	Grade       *int16
+	Status      string
+	Groups      []StudentGroupView
 }
 
 func (db *DB) ListTeacherStudentViews(
@@ -35,6 +39,10 @@ func (db *DB) ListTeacherStudentViews(
             u.id,
             u.name,
             u.email,
+            COALESCE(u.username, CASE WHEN lower(u.email) LIKE '%@local.test' THEN split_part(lower(u.email), '@', 1) END, ''),
+            ts.phone,
+            ts.telegram,
+            ts.avatar_color,
             u.grade,
             u.status,
             linked.group_id,
@@ -75,13 +83,13 @@ func (db *DB) ListTeacherStudentViews(
 
 	for rows.Next() {
 		var id int64
-		var name, email, status string
+		var name, email, username, phone, telegram, color, status string
 		var grade *int16
 		var groupID *int64
 		var groupName *string
 
 		err := rows.Scan(
-			&id, &name, &email, &grade, &status,
+			&id, &name, &email, &username, &phone, &telegram, &color, &grade, &status,
 			&groupID, &groupName,
 		)
 		if err != nil {
@@ -95,11 +103,8 @@ func (db *DB) ListTeacherStudentViews(
 			positions[id] = index
 
 			result = append(result, TeacherStudentView{
-				ID:     id,
-				Name:   name,
-				Email:  email,
-				Grade:  grade,
-				Status: status,
+				ID: id, Name: name, Email: email, Username: username, Phone: phone,
+				Telegram: telegram, AvatarColor: color, Grade: grade, Status: status,
 				Groups: make([]StudentGroupView, 0),
 			})
 		}
@@ -128,6 +133,7 @@ type TeacherGroupMemberView struct {
 	ID    int64
 	Name  string
 	Email string
+	Grade *int16
 }
 
 // TeacherGroupView contains a real group (active or archived) and its currently
@@ -136,6 +142,7 @@ type TeacherGroupView struct {
 	ID      int64
 	Name    string
 	Subject *string
+	Exam    string
 	Status  string
 	Members []TeacherGroupMemberView
 }
@@ -148,8 +155,8 @@ func (db *DB) ListTeacherGroupViews(ctx context.Context, teacherID int64) ([]Tea
 	}
 
 	const query = `
-        SELECT g.id, g.name, g.subject, g.status,
-               u.id, u.name, u.email
+        SELECT g.id, g.name, g.subject, g.exam, g.status,
+               u.id, u.name, u.email, u.grade
         FROM groups AS g
         JOIN users AS teacher
              ON teacher.id = g.teacher_id
@@ -180,12 +187,13 @@ func (db *DB) ListTeacherGroupViews(ctx context.Context, teacherID int64) ([]Tea
 	positions := make(map[int64]int)
 	for rows.Next() {
 		var groupID int64
-		var name, status string
+		var name, exam, status string
 		var subject *string
 		var studentID *int64
 		var studentName, studentEmail *string
-		if err := rows.Scan(&groupID, &name, &subject, &status,
-			&studentID, &studentName, &studentEmail); err != nil {
+		var studentGrade *int16
+		if err := rows.Scan(&groupID, &name, &subject, &exam, &status,
+			&studentID, &studentName, &studentEmail, &studentGrade); err != nil {
 			return nil, userDBError("scan teacher group view", err)
 		}
 
@@ -194,13 +202,13 @@ func (db *DB) ListTeacherGroupViews(ctx context.Context, teacherID int64) ([]Tea
 			index = len(result)
 			positions[groupID] = index
 			result = append(result, TeacherGroupView{
-				ID: groupID, Name: name, Subject: subject, Status: status,
+				ID: groupID, Name: name, Subject: subject, Exam: exam, Status: status,
 				Members: make([]TeacherGroupMemberView, 0),
 			})
 		}
 		if studentID != nil && studentName != nil && studentEmail != nil {
 			result[index].Members = append(result[index].Members, TeacherGroupMemberView{
-				ID: *studentID, Name: *studentName, Email: *studentEmail,
+				ID: *studentID, Name: *studentName, Email: *studentEmail, Grade: studentGrade,
 			})
 		}
 	}

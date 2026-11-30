@@ -7,10 +7,28 @@
     const clear = document.getElementById("bank-clear-selection");
     const status = document.getElementById("bank-choice-status");
     const query = document.getElementById("bank-query");
+    const filters = document.querySelector(".catalog-filters");
+    const number = document.getElementById("bank-exam-number");
+    const topics = JSON.parse(document.getElementById("bank-topic-data").textContent);
+    function renderNumbers(current) {
+        const names = topics[filters.elements.subject.value + ":" + filters.elements.exam_type.value];
+        number.replaceChildren(new Option("Все номера", ""));
+        for (let index = 1; index <= (names?.length || 27); index += 1) {
+            number.append(new Option("№ " + index + (names ? " · " + names[index - 1] : ""), index));
+        }
+        if (current && ![...number.options].some(option => option.value === current)) {
+            number.append(new Option("№ " + current, current));
+        }
+        number.value = current;
+    }
+    renderNumbers(number.dataset.number);
+    for (const field of [filters.elements.subject, filters.elements.exam_type]) {
+        field.addEventListener("change", () => renderNumbers(""));
+    }
     const entries = [...form.querySelectorAll("[data-bank-task]")].map(card => ({
         card,
         checkbox: card.querySelector('input[name="task"]'),
-        text: card.querySelector(".task-condition").textContent.toLocaleLowerCase("ru"),
+        text: card.textContent.toLocaleLowerCase("ru"),
         id: card.dataset.bankTask,
         label: card.querySelector("[data-bank-label]").textContent.trim(),
     }));
@@ -145,7 +163,7 @@
         }
     });
 
-    if (query) {
+    if (query && entries.length) {
         const summary = document.getElementById("bank-summary");
         const empty = document.getElementById("bank-no-matches");
         const filterPage = () => {
@@ -155,10 +173,9 @@
                 card.hidden = !text.includes(term);
                 if (!card.hidden) visible += 1;
             }
-            summary.textContent = `Показано ${visible} из ${entries.length}`;
+            summary.textContent = term ? `Найдено на странице ${visible} из ${entries.length}` : `На странице ${entries.length} заданий`;
             empty.hidden = visible > 0;
         };
-        query.hidden = false;
         query.addEventListener("input", filterPage);
         filterPage();
     }

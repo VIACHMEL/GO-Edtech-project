@@ -1,5 +1,7 @@
 """Views for teacher grading and the student's published result."""
 
+from decimal import Decimal
+
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -20,13 +22,31 @@ def attempt_context(request, attempt_id, role):
     if role == "student" and attempt["status"] == "draft":
         return {"attempt": attempt}
     assignment = backend.get_json(f"/api/v1/assignments/{attempt['assignment_id']}", token)
-    answers = backend.get_json(path + "/answers", token)
+    answers = backend.get_json(path + "/answers?view=review", token)
     is_teacher = role == "teacher"
     for answer in answers:
         data = answer.get("data" if is_teacher else "answer_data")
         if data:
             answer["photo_urls"] = answer_photo_urls(attempt_id, answer["worksheet_item_id"], data)
-    return {"profile": profile, "attempt": attempt, "assignment": assignment, "answers": answers}
+        answer["content_text"] = answer.get("content", "")
+    selected_item = request.GET.get("item", "")
+    active = next((answer for answer in answers if str(answer.get("worksheet_item_id")) == selected_item), None)
+    return {
+        "profile": profile, "attempt": attempt, "assignment": assignment, "answers": answers,
+        "active_answer": active or (answers[0] if answers else None),
+    }
+
+
+def score_summary(answers, *, teacher=False):
+    scores = [answer.get("score") if teacher else (answer.get("result") or {}).get("score") for answer in answers]
+    graded = [Decimal(score) for score in scores if score is not None]
+    maximum = sum((Decimal(answer.get("max_score") or "0") for answer in answers), Decimal(0))
+    earned = sum(graded, Decimal(0))
+    return {
+        "score": format(earned.normalize(), "f"), "max_score": format(maximum.normalize(), "f"),
+        "percentage": round(100 * earned / maximum) if maximum else None,
+        "graded": len(graded),
+    }
 
 
 def render_private(request, template, context, status=200):
@@ -52,6 +72,7 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None):
         and any(answer.get("is_correct") is False for answer in context["answers"]),
         "page_title": "Проверка работы", "active_page": "reviews",
         "error_message": error.message if error else "",
+        "score_summary": score_summary(context["answers"], teacher=True),
     })
     return render_private(request, "teacher_review.html", context, status=error.status if error else 200)
 
@@ -108,7 +129,7 @@ def review_answer(request, attempt, item):
                          request.COOKIES.get("go_session", ""), "POST", payload)
     except backend.BackendError as error:
         return render_teacher_review(request, attempt, error)
-    return redirect(reverse("teacher-review", args=[attempt]) + f"#answer-{item}")
+    return redirect(reverse("teacher-review", args=[attempt]) + f"?item={item}#answer-{item}")
 
 
 @require_POST
@@ -133,7 +154,19 @@ def student_result(request, attempt):
         "workspace_home": "/student/", "workspace_role": "Ученик", "workspace_label": "Кабинет ученика",
         "immediate_feedback": context["assignment"].get("feedback_mode") == "immediate"
         and context["attempt"]["status"] == "submitted",
+        "score_summary": score_summary(context["answers"]),
     })
+    section = request.GET.get("view", "result")
+    published = bool(context["attempt"].get("result_published_at"))
+    incorrect = [answer for answer in context["answers"] if (answer.get("result") or {}).get("is_correct") is False] if published else []
+    comments = [answer for answer in context["answers"] if (answer.get("result") or {}).get("comment")] if published else []
+    if section == "errors" and incorrect:
+        selected = next((answer for answer in incorrect if answer == context["active_answer"]), incorrect[0])
+    elif section == "comments" and comments:
+        selected = next((answer for answer in comments if answer == context["active_answer"]), comments[0])
+    else:
+        section, selected = "result", None
+    context.update(result_section=section, selected_answer=selected, incorrect_answers=incorrect, commented_answers=comments)
     return render_private(request, "student_result.html", context)
 
 

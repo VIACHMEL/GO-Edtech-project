@@ -39,7 +39,8 @@ func worksheets(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 			sendError(w, err)
 			return
 		}
-		result, err := service.ListWorksheets(r.Context(), user.ID, before, limit)
+		query := r.URL.Query()
+		result, err := service.ListFilteredWorksheets(r.Context(), user.ID, before, limit, query.Get("status"), query.Get("subject"), query.Get("q"))
 		if err != nil {
 			sendError(w, err)
 			return

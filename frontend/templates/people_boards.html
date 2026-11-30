@@ -1,0 +1,15 @@
+{% load tz i18n %}{% language 'ru' %}{% timezone 'Europe/Moscow' %}
+{% if boards %}<div class="people-board-grid">
+    {% for board in boards %}
+        <article class="people-card people-board">
+            <a class="people-board-preview" href="{{ board.url }}" aria-label="Открыть доску «{{ board.title }}»">
+                {% include "people_icon.html" with icon="board" %}
+                {% if board.preview %}<canvas width="380" height="180" data-board-preview hidden aria-hidden="true"></canvas>{{ board.preview|json_script }}{% endif %}
+            </a>
+            <h3>{{ board.title }}</h3>
+            <p>{{ board.updated|date:"j E" }}{% if board.position %} · Задание {{ board.position }}{% endif %}</p>
+            <a class="secondary-button" href="{{ board.url }}">Открыть доску</a>
+        </article>
+    {% endfor %}
+</div>{% else %}<p class="people-card people-empty">Сохранённых досок пока нет</p>{% endif %}
+{% endtimezone %}{% endlanguage %}

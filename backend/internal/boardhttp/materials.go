@@ -67,7 +67,7 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 		tag := ""
 		if n.Type == nethtml.ElementNode {
 			switch n.Data {
-			case "head", "script", "style", "iframe", "object", "template", "svg", "math":
+			case "head", "script", "style", "iframe", "object", "template", "svg", "annotation", "annotation-xml":
 				return
 			case "img":
 				imageNumber++
@@ -89,11 +89,25 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 				return
 			case "p", "div", "strong", "b", "em", "i", "u", "sup", "sub", "s", "ul", "ol", "li",
 				"pre", "code", "blockquote", "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td":
-				tag = n.Data
+				if n.Namespace == "" {
+					tag = n.Data
+				}
+			case "math", "mrow", "mi", "mo", "mn", "mtext", "mfrac", "msqrt", "mroot", "msub", "msup", "msubsup",
+				"munder", "mover", "munderover", "mtable", "mtr", "mtd", "semantics":
+				if n.Namespace == "math" {
+					tag = n.Data
+				}
 			}
 		}
 		if tag != "" {
 			out.WriteString("<" + tag)
+			if tag == "math" {
+				for _, attribute := range n.Attr {
+					if attribute.Key == "display" && attribute.Val == "block" {
+						out.WriteString(` display="block"`)
+					}
+				}
+			}
 			if tag == "td" || tag == "th" {
 				for _, attribute := range n.Attr {
 					if attribute.Key == "colspan" || attribute.Key == "rowspan" {

@@ -1,27 +1,20 @@
 """Страницы сайта: данные и авторизация приходят из Go."""
 
-from datetime import datetime, timezone
-
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.http import Http404
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
-from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 import backend_client as backend
 import learning_ui
+from overview_ui import overview_context
 
 
 @require_GET
 def index(request):
     return render(request, "index.html")
-
-
-@require_GET
-def login_help(request):
-    return render(request, "login_help.html")
 
 
 @require_http_methods(["GET", "POST"])
@@ -70,6 +63,8 @@ def not_connected(request, title, active):
 
 @require_GET
 def teacher_builder(request):
+    from task_bank import label_tasks
+
     token = request.COOKIES.get("go_session", "")
     filters = {name: request.GET.get(name, "").strip()
                for name in ("subject", "year", "task_number", "task_type", "limit")}
@@ -91,6 +86,8 @@ def teacher_builder(request):
     except backend.BackendError as error:
         return backend_error(request, error)
     builder["user_id"] = profile["id"]
+    label_tasks(builder["tasks"])
+    label_tasks(builder["selected_tasks"])
     response = render(request, "teacher_builder.html", {
         "profile": profile, "live": True, "page_title": "Конструктор", "active_page": "builder",
         "builder": builder, "filters": filters,
@@ -179,7 +176,6 @@ def account(request):
         return backend_error(request, error)
     teacher = profile["role"] == "teacher"
     roster = {}
-    student_work = None
     if teacher:
         for key, fetch in (("students", backend.get_teacher_students), ("groups", backend.get_teacher_groups)):
             try:
@@ -188,27 +184,11 @@ def account(request):
             except backend.BackendError:
                 # The cabinet's links are usable even when a summary endpoint is unavailable.
                 roster[key] = {"total": "—", "active_count": None}
-    else:
-        try:
-            assignments = backend.get_json("/api/v1/student/assignments", token)
-            active = [work for work in assignments if work["status"] == "active"]
-            if active:
-                no_deadline = datetime.max.replace(tzinfo=timezone.utc)
-                student_work = min(active, key=lambda work: (
-                    parse_datetime(work["due_at"]) if work.get("due_at") else no_deadline, -work["id"],
-                ))
-                raw_due = student_work.get("due_at")
-                if raw_due:
-                    deadline = parse_datetime(raw_due).astimezone(learning_ui.MOSCOW)
-                    student_work["due_label"] = deadline.strftime("%d.%m.%Y, %H:%M")
-        except backend.BackendError:
-            # Main navigation remains available during a learning API outage.
-            pass
     response = render(request, "teacher.html" if teacher else "student.html", {
         "profile": profile, "live": True, "page_title": "Обзор", "active_page": "overview",
         "workspace_role": "Преподаватель" if teacher else "Ученик",
         "workspace_label": "Кабинет", "workspace_home": "/teacher/" if teacher else "/student/",
-        "roster": roster, "student_work": student_work,
+        "roster": roster, **overview_context(profile["role"], token),
     })
     response["Cache-Control"] = "no-store"
     return response

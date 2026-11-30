@@ -1,4 +1,4 @@
-<div class="task-condition" tabindex="0" aria-label="Условие задания">
+<div class="task-condition{% if task.subject == 'informatics' and task.task_number == 2 %} truth-condition{% endif %}" tabindex="0" aria-label="Условие задания">
     {% comment %}Go PresentCondition builds allowlisted HTML and authenticated local material URLs.{% endcomment %}
     {% if task.condition_html %}
         {{ task.condition_html|safe }}

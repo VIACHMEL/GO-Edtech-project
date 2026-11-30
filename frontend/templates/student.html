@@ -1,27 +1,36 @@
 {% extends "student_base.html" %}
 {% block content %}
-<div class="page-heading overview-heading">
-    <div><h1>{{ profile.name }}</h1><p class="page-subtitle">{{ profile.email }}</p></div>
-    <a class="button" href="/student/assignments/">Открыть мои задания</a>
+<div class="page-heading dashboard-heading"><div><h1>Привет, {{ profile.name }}!</h1><p class="page-subtitle">{{ today_label }} · твой учебный план</p></div></div>
+<div class="teacher-metrics dashboard-metrics student-metrics" aria-label="Учебная сводка">
+    <a href="/student/assignments/"><span>Задания</span><strong>{{ assignment_count }}</strong><small>Активные назначения</small><b aria-hidden="true">▤</b></a>
+    <a href="/student/statistics/"><span>Средний результат</span><strong>{% if results.percent is not None and results.count %}{{ results.percent }}%{% else %}—{% endif %}</strong><small>По проверенным работам</small><b aria-hidden="true">▥</b></a>
+    <a href="/student/calendar/"><span>Ближайший урок</span><strong class="metric-action">{% if next_lesson %}{{ next_lesson.day }}, {{ next_lesson.time }}{% else %}—{% endif %}</strong>{% if next_lesson %}<small>{{ next_lesson.title }} · {{ next_lesson.minutes }} мин</small>{% endif %}<b aria-hidden="true">▦</b></a>
 </div>
-<section class="bank-card student-work-card" aria-labelledby="student-current-heading">
-    <div>
-        <h2 id="student-current-heading">Мои работы</h2>
-        {% if student_work %}
-            <p><strong>{{ student_work.worksheet_title }}</strong></p>
-            {% if student_work.due_label %}<p class="bank-meta">Срок сдачи {{ student_work.due_label }} МСК</p>{% endif %}
-        {% else %}
-            <p class="bank-meta">Откройте список, чтобы посмотреть назначения и опубликованные результаты.</p>
-        {% endif %}
-    </div>
-    {% if student_work %}<a class="secondary-button" href="/student/assignments/?assignment={{ student_work.id }}">Открыть работу</a>{% endif %}
-</section>
-<details class="bank-card">
+<div class="dashboard-grid student-dashboard">
+    <section class="bank-card dashboard-panel" aria-labelledby="student-current-heading">
+        <div class="dashboard-panel-head"><h2 id="student-current-heading">Текущие задания</h2><a href="/student/assignments/" class="secondary-button">Все задания</a></div>
+        <ul class="dashboard-list">
+        {% for work in current_work %}
+            <li><div><strong>{{ work.worksheet_title }}</strong><small>{{ work.due_label }}</small><progress value="{{ work.progress }}" max="100" aria-label="Прогресс">{{ work.progress }}%</progress> <small>{{ work.progress }}%</small></div>
+            {% if work.draft_id %}<a class="button" href="/solve/?attempt={{ work.draft_id }}">Продолжить</a>
+            {% else %}<a class="secondary-button" href="/student/assignments/?assignment={{ work.id }}">Открыть</a>{% endif %}</li>
+        {% empty %}<li class="page-subtitle">Заданий, доступных для решения, пока нет.</li>{% endfor %}
+        </ul>
+    </section>
+    <section class="bank-card dashboard-panel" aria-labelledby="student-progress-heading">
+        <h2 id="student-progress-heading">Мой прогресс</h2>
+        {% if results.count %}
+        <p class="page-subtitle">Доля баллов по опубликованным работам</p>
+        <div class="progress-ring" style="--progress:{{ results.percent|default_if_none:0 }}%"><div><strong>{{ results.percent|default_if_none:"—" }}{% if results.percent is not None %}%{% endif %}</strong><small>от максимума</small></div></div>
+        {% else %}<p class="page-subtitle">Результаты появятся после проверки работ.</p>{% endif %}
+        <a class="secondary-button" href="/student/statistics/">Открыть результаты</a>
+    </section>
+</div>
+<details class="bank-card invite-entry">
     <summary>Принять приглашение</summary>
     <form class="review-form" method="post" action="{% url 'student-accept-invitation' %}">
         {% csrf_token %}
-        <label>Код от преподавателя <input class="text-input" name="token" autocomplete="off"
-            autocapitalize="none" spellcheck="false" required></label>
+        <label>Код от преподавателя <input class="text-input" name="token" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
         <div><button class="button" type="submit">Принять</button></div>
     </form>
 </details>

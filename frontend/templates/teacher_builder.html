@@ -1,123 +1,93 @@
 {% extends "teacher_base.html" %}
 {% load static %}
 {% block content %}
-<div class="page-heading"><div><h1>Конструктор вариантов</h1><p class="page-subtitle">Выберите задания и определите порядок</p></div><button class="button" type="button" id="builder-save" disabled>Сохранить черновик</button></div>
-<div class="review-actions">
-    <a class="text-link" href="{% url 'teacher-worksheets' %}">К вариантам</a>
-    <a class="text-link" href="{% url 'teacher-bank' %}">Открыть банк заданий</a>
-    <button class="secondary-button" type="button" id="builder-import" hidden>Перенести старый черновик из браузера</button>
-</div>
+<a class="text-link" href="{% url 'teacher-worksheets' %}">← Варианты</a>
 {% if worksheet %}
-    <section class="bank-card" aria-labelledby="worksheet-published">
-        <h2 class="section-title" id="worksheet-published">Назначить работу · {{ worksheet.title }}</h2>
-        {% if worksheet.items %}<details><summary>Состав · {{ worksheet.items|length }} заданий</summary>
-            <ol>{% for item in worksheet.items %}<li>Версия {{ item.task_version_id }} · {{ item.max_score }} балла</li>{% endfor %}</ol>
-        </details>{% endif %}
-        <form method="post" action="/teacher/assignments/issue/" class="review-form">
-            {% csrf_token %}
-            <input type="hidden" name="worksheet_id" value="{{ worksheet.id }}">
-            <input type="hidden" name="distribution" value="{{ distribution }}">
-            <label>Ученик или группа
-                <select name="recipient" class="text-input" required>
-                    <option value="">Выберите получателя</option>
-                    {% if students %}
-                        <optgroup label="Ученики">
-                            {% for student in students %}<option value="student:{{ student.id }}">{{ student.name }}</option>{% endfor %}
-                        </optgroup>
-                    {% endif %}
-                    {% if groups %}
-                        <optgroup label="Группы">
-                            {% for group in groups %}<option value="group:{{ group.id }}">{{ group.name }}</option>{% endfor %}
-                        </optgroup>
-                    {% endif %}
-                </select>
-            </label>
-            <label>Срок сдачи, МСК
-                <input name="due_at" type="datetime-local" class="text-input">
-            </label>
-            <label>Когда показать результат
-                <select name="feedback_mode" class="text-input" aria-describedby="feedback-mode-hint">
-                    <option value="teacher_review">После проверки преподавателем</option>
-                    <option value="immediate">Автопроверка сразу после сдачи</option>
-                </select>
-            </label>
-            <p class="field-hint" id="feedback-mode-hint">Сразу после сдачи видны только автоматически проверенные краткие ответы. Итог и комментарии публикует преподаватель.</p>
-            <div class="review-actions">
-                <button class="button" type="submit"{% if not students and not groups %} disabled{% endif %}>Назначить работу</button>
-            </div>
-        </form>
-        {% if not students and not groups %}<p class="field-hint">Сначала добавьте ученика через приглашение.</p>{% endif %}
-    </section>
-{% endif %}
-<div id="builder-replacement" hidden>
-    <p class="form-notice" id="builder-replacement-message" role="status" tabindex="-1"></p>
-    <form id="builder-replacement-search" class="bank-filter-form">
-        <label>ID задачи <input class="text-input" name="id" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required></label>
-        <button class="secondary-button" type="submit">Найти в банке</button>
-        <button class="secondary-button" id="builder-cancel-replacement" type="button">Отменить замену</button>
+<div class="page-heading assignment-heading"><div><h1>{{ worksheet.title }}</h1><p class="page-subtitle">{% include "homework_subject.html" with work=worksheet %}{{ worksheet.items|length }} заданий</p></div>
+    {% if worksheet.status == 'published' %}<a class="button" href="/teacher/assignments/?new=1&amp;worksheet={{ worksheet.id }}">Создать домашнюю работу</a>{% endif %}
+</div>
+<section class="learning-panel learning-table table-scroll" aria-label="Состав варианта">
+    <table class="data-table"><thead><tr><th scope="col">Задание</th><th scope="col">Максимальный балл</th></tr></thead><tbody>
+    {% for item in worksheet.items %}<tr><td>№ {{ item.position }}{% if item.content %}<span class="bank-meta">{{ item.content|truncatechars:110 }}</span>{% endif %}</td><td>{{ item.max_score }}</td></tr>{% empty %}<tr><td colspan="2">Вариант пуст</td></tr>{% endfor %}
+    </tbody></table>
+</section>
+{% else %}
+<div class="page-heading assignment-heading">
+    <div><h1>{{ builder.draft_title|default:"Новый вариант" }}</h1><p class="page-subtitle">Редактор варианта</p></div><button class="button" type="button" id="builder-save" disabled>Сохранить черновик</button>
+</div>
+<div class="builder-settings">
+    <label class="field-label" for="variant-title">Название варианта<input class="text-input" id="variant-title" maxlength="200" value="{{ builder.draft_title }}"></label>
+    <span class="grading-status">Черновик</span>
+    <span class="section-hint" id="builder-summary"></span>
+</div>
+<div class="learning-toolbar">
+    <button class="secondary-button" type="button" data-open-dialog="builder-bank-panel">＋ Добавить из банка</button>
+    <button class="secondary-button" type="button" id="builder-auto-open" data-open-dialog="builder-auto-panel" disabled>Заменить выбранные</button>
+    <button class="secondary-button" type="button" id="builder-import" hidden>Перенести старый черновик</button>
+</div>
+<dialog id="builder-bank-panel" class="learning-dialog builder-bank-panel" aria-labelledby="bank-title">
+    <div class="learning-dialog-head"><h2 id="bank-title">Добавить из банка</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
+    <form method="get" action="/teacher/builder/" class="learning-toolbar">
+        <input type="hidden" name="draft" id="builder-filter-draft" value="{% if builder.worksheet_id %}{{ builder.worksheet_id }}{% endif %}">
+        <label>Предмет<select class="text-input" name="subject"><option value="">Все предметы</option><option value="math"{% if filters.subject == 'math' %} selected{% endif %}>Математика</option><option value="informatics"{% if filters.subject == 'informatics' %} selected{% endif %}>Информатика</option></select></label>
+        <label>Номер <input class="text-input" type="number" min="1" name="task_number" value="{{ filters.task_number }}"></label>
+        <button class="secondary-button">Показать</button>
     </form>
+    <label class="search-field bank-search"><span class="visually-hidden">Поиск в загруженных заданиях</span><input type="search" id="bank-search" placeholder="Поиск среди загруженных заданий"></label>
+    <ul class="builder-bank-items">
+        {% for task in builder.tasks %}
+        <li class="bank-item" data-search="{{ task.subject }} {{ task.id }} {{ task.task_number }} {{ task.topic_label }} {{ task.content_text }}">
+            <div>
+                <h3>№ {{ task.task_number }}{% if task.topic_label %} · {{ task.topic_label }}{% endif %}</h3>
+                <p class="bank-meta">{{ task.subject_label|default:task.subject }} · ID {{ task.id }}{% if task.difficulty %} · {{ task.difficulty_label }}{% endif %}</p>
+                <details><summary>Условие</summary>{% include "task_condition.html" %}</details>
+            </div>
+            <button class="secondary-button" type="button" data-add-task="{{ task.id }}" disabled>Добавить</button>
+        </li>
+        {% empty %}<li class="empty-state">Задания не найдены.</li>{% endfor %}
+    </ul>
+    <p class="empty-state" id="bank-empty" hidden>Задания не найдены.</p>
+</dialog>
+<dialog id="builder-replacement" class="learning-dialog" aria-labelledby="builder-replacement-title">
+    <div class="learning-dialog-head"><h2 id="builder-replacement-title">Ручная замена</h2><button class="secondary-button" id="builder-cancel-replacement" type="button" aria-label="Закрыть">×</button></div>
+    <p class="bank-meta" id="builder-replacement-message" role="status" tabindex="-1"></p>
+    <form id="builder-replacement-search" class="learning-toolbar">
+        <label><span class="visually-hidden">Поиск по ID или теме</span><input class="text-input" name="id" type="search" placeholder="Поиск по ID или теме" maxlength="100" required></label>
+        <button class="secondary-button" type="submit">Найти</button>
+    </form>
+    <ul id="builder-replacement-candidates" class="builder-bank-items"></ul>
     <div id="builder-replacement-preview" class="bank-card" hidden>
         <div class="task-condition" id="builder-replacement-condition"></div>
         <ul class="task-materials" id="builder-replacement-materials" hidden></ul>
-        <button class="button" id="builder-apply-replacement" type="button">Заменить этой задачей</button>
+        <button class="button" id="builder-apply-replacement" type="button">Применить замену</button>
     </div>
+</dialog>
+<dialog id="builder-auto-panel" class="learning-dialog" aria-labelledby="builder-auto-title">
+    <div class="learning-dialog-head"><h2 id="builder-auto-title">Автозамена выбранных</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
+    <p id="builder-auto-summary"></p>
+    <form id="builder-auto-replace" class="review-form">
+        <label>Экзамен <select name="exam_type" class="text-input"><option value="">Как у выбранных заданий</option><option value="ege">ЕГЭ</option><option value="oge">ОГЭ</option></select></label>
+        <label>Сложность <select name="difficulty" class="text-input">
+            <option value="">Как у выбранных заданий</option><option value="any">Любая</option><option value="base">Базовый</option><option value="advanced">Средний</option><option value="high">Сложный</option>
+        </select></label>
+        <p class="field-hint" id="builder-auto-status" role="status"></p>
+        <button class="button" type="submit">Применить замену</button>
+    </form>
+</dialog>
+<section class="learning-panel learning-table" aria-label="Состав варианта">
+    <div class="builder-columns" aria-hidden="true"><span></span><span>Задание</span><span>ID</span><span>Сложность</span><span>Действия</span></div>
+    <ol id="selected-tasks" class="selected-tasks"></ol>
+    <p class="empty-state" id="builder-empty" hidden>Добавьте задания из банка.</p>
+</section>
+<div class="builder-footer">
+    <div class="review-actions"><button class="secondary-button" id="builder-reset" type="button" disabled>Отменить изменения</button><span class="save-status" id="builder-status" role="status">Черновик ещё не сохранён</span></div>
+    <form method="post" action="/teacher/builder/" id="builder-publish" class="review-actions">
+        {% csrf_token %}<label>Лимит попыток <input class="text-input" type="number" name="max_attempts" value="{{ builder.max_attempts }}" min="1" max="2147483647" required></label>
+        <button class="button" type="submit" disabled>Сохранить и опубликовать</button>
+    </form>
 </div>
-<div class="builder-layout">
-    <aside class="task-bank" aria-labelledby="bank-title">
-        <h2 class="section-title" id="bank-title">Банк заданий</h2>
-        <form method="get" action="/teacher/builder/">
-            <input type="hidden" name="draft" id="builder-filter-draft" value="{% if builder.worksheet_id %}{{ builder.worksheet_id }}{% endif %}">
-            <label class="field-label">Предмет <input class="text-input" name="subject" value="{{ filters.subject }}"></label>
-            <label class="field-label">Год <input class="text-input" type="number" min="0" name="year" value="{{ filters.year }}"></label>
-            <label class="field-label">Номер <input class="text-input" type="number" min="0" name="task_number" value="{{ filters.task_number }}"></label>
-            <label class="field-label">Тип <input class="text-input" name="task_type" value="{{ filters.task_type }}"></label>
-            <label class="field-label">Лимит <input class="text-input" type="number" min="1" max="100" name="limit" value="{{ filters.limit|default:'20' }}"></label>
-            <button class="secondary-button">Показать</button>
-        </form>
-        <label class="search-field bank-search"><span class="visually-hidden">Поиск в загруженных заданиях</span><input type="search" id="bank-search" placeholder="Поиск в загруженных заданиях"></label>
-        <ul>
-            {% for task in builder.tasks %}
-            <li class="bank-item" data-search="{{ task.subject }} {{ task.task_number }} {{ task.task_type }} {{ task.content_text }}">
-                <div>
-                    <h3>{{ task.subject }} · № {{ task.task_number }}</h3>
-                    <p>{{ task.year }} · {{ task.task_type }}</p>
-                    <details>
-                        <summary>Условие и источник</summary>
-                        {% include "task_condition.html" %}
-                        <p>{{ task.source_site }} · {{ task.source_url }}</p>
-                    </details>
-                </div>
-                <button class="secondary-button" type="button" data-add-task="{{ task.id }}" disabled>Добавить</button>
-            </li>
-            {% empty %}<li class="empty-state">Задания не найдены.</li>{% endfor %}
-        </ul>
-        <p class="empty-state" id="bank-empty" hidden>Задания не найдены.</p>
-    </aside>
-    <section class="variant-editor" aria-labelledby="editor-title">
-        <h2 class="visually-hidden" id="editor-title">Состав варианта</h2>
-        <label class="field-label" for="variant-title">Название варианта</label>
-        <input class="text-input" id="variant-title" maxlength="200" value="{{ builder.draft_title }}">
-        <div class="section-heading editor-heading"><h2 class="section-title">Задания</h2><span class="section-hint" id="builder-summary"></span></div>
-        <ol id="selected-tasks" class="selected-tasks"></ol>
-        <div id="builder-auto-panel" hidden>
-            <form id="builder-auto-replace" class="bank-filter-form">
-                <label>Экзамен <select name="exam_type" class="text-input"><option value="ege">ЕГЭ</option><option value="oge">ОГЭ</option></select></label>
-                <label>Сложность <select name="difficulty" class="text-input">
-                    <option value="">Любая</option><option value="base">Базовый</option><option value="advanced">Средний</option><option value="high">Сложный</option>
-                </select></label>
-                <button class="secondary-button" type="submit">Заменить отмеченные автоматически</button>
-            </form>
-        </div>
-        <p class="empty-state" id="builder-empty" hidden>Добавьте первое задание из банка слева.</p>
-        <form method="post" action="/teacher/builder/" id="builder-publish" class="registration-form">
-            {% csrf_token %}
-            <label>Лимит попыток <input class="text-input" type="number" name="max_attempts" value="{{ builder.max_attempts }}" min="1" max="2147483647" required></label>
-            <button class="button" type="submit" disabled>Сохранить и опубликовать</button>
-        </form>
-        <div class="editor-footer"><button class="secondary-button" id="builder-reset" type="button" disabled>Отменить изменения</button><span class="save-status" id="builder-status" role="status">Черновик ещё не сохранён</span></div>
-        <noscript><p class="prototype-note">Для добавления и перемещения заданий включите JavaScript.</p></noscript>
-    </section>
-</div>
+<noscript><p class="empty-state">Для редактирования варианта включите JavaScript.</p></noscript>
 {{ builder|json_script:"builder-data" }}
+{% endif %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'builder.js' %}?v=5" defer></script>{% endblock %}
+{% block scripts %}{% if not worksheet %}<script src="{% static 'builder.js' %}?v=6" defer></script><script src="{% static 'learning-dialogs.js' %}" defer></script>{% endif %}{% endblock %}

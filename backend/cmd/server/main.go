@@ -61,6 +61,7 @@ func main() {
 	mux.HandleFunc("POST /api/v1/login", func(w http.ResponseWriter, r *http.Request) {
 		login(w, r, store, sessionStore)
 	})
+	registerFrontendAPIStubs(mux, store, sessionStore)
 	mux.HandleFunc("POST /api/v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		logout(w, r, sessionStore)
 	})
@@ -132,6 +133,17 @@ func main() {
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			assignments(w, r, store, sessionStore)
+		})
+	}
+	for _, pattern := range []string{
+		"GET /api/v1/teacher/lessons",
+		"GET /api/v1/student/lessons",
+		"GET /api/v1/teacher/lessons/{id}",
+		"POST /api/v1/teacher/lessons",
+		"PUT /api/v1/teacher/lessons/{id}",
+	} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			lessons(w, r, store, sessionStore)
 		})
 	}
 	for _, pattern := range []string{

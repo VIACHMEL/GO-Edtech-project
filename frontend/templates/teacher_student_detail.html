@@ -1,26 +1,88 @@
 {% extends "teacher_base.html" %}
+{% load static %}
 {% block content %}
-<div class="page-heading">
-    <div class="student-identity-row">
-        <span class="detail-avatar" aria-hidden="true">{{ student.initials }}</span>
-        <div><a class="text-link" href="/teacher/students/">К списку учеников</a><h1>{{ student.name }}</h1><p class="page-subtitle">{{ student.subject }}</p></div>
+<div class="people-page person-page">
+    <div class="page-heading people-heading">
+        <div><h1>{{ student.name }}</h1><p class="people-breadcrumb"><a href="{% url 'teacher-students' %}">Ученики</a> / Карточка ученика</p></div>
+        <a class="button" href="/teacher/assignments/?new=1&amp;recipient=student:{{ student.id }}"><span aria-hidden="true">＋</span> Назначить работу</a>
     </div>
-    <a class="button" href="/teacher/assignments/?tab=active&amp;student={{ student.id }}">Домашние работы ученика</a>
-    <a class="secondary-button" href="{% url 'teacher-statistics' %}?student={{ student.id }}">Статистика ученика</a>
-</div>
-<div class="teacher-overview-panels">
-    <section class="bank-card" aria-labelledby="student-profile-title">
-        <h2 id="student-profile-title">Профиль</h2>
-        <dl class="detail-list">
-            <div><dt>Электронная почта</dt><dd>{{ student.email }}</dd></div>
-            <div><dt>Класс</dt><dd>{{ student.grade|default_if_none:"—" }}</dd></div>
-            <div><dt>Предмет</dt><dd>{{ student.subject|default_if_none:"—" }}</dd></div>
-        </dl>
-    </section>
-    <section class="bank-card" aria-labelledby="student-groups-title">
-        <h2 id="student-groups-title">Группы</h2>
-        <ul>{% for group in student.groups %}<li><a href="/teacher/groups/?group={{ group.id }}">{{ group.name }}</a></li>
-            {% empty %}<li>Ученик пока без группы.</li>{% endfor %}</ul>
-    </section>
+    {% include "people_tabs.html" with label="Карточка ученика" %}
+    {% if saved %}<p class="form-notice" role="status">Изменения сохранены</p>{% endif %}
+    {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+    {% if tab == 'overview' %}
+        <section class="people-profile-section">
+            <div><h2>Доступ к кабинету</h2><p>Приглашение и статус</p></div>
+            <div><span class="people-connected">Аккаунт подключён</span><p class="people-access-account">{{ student.email|default:student.username }}</p></div>
+        </section>
+        <section class="people-profile-section">
+            <div><h2>Информация об ученике</h2><p>Контакты и учебная программа</p></div>
+            <div>
+                {% if request.GET.edit == '1' or request.POST.action == 'contacts' %}
+                    <form method="post" class="people-fields" action="?tab=overview&amp;edit=1">
+                        {% csrf_token %}<input type="hidden" name="action" value="contacts">
+                        <label>Имя и фамилия<input value="{{ student.name }}" readonly></label>
+                        <label>Телефон<input type="tel" name="phone" maxlength="60" value="{{ settings.phone }}"></label>
+                        <label>Электронная почта<input value="{{ student.email }}" readonly></label>
+                        <label>Telegram<input name="telegram" maxlength="64" value="{{ settings.telegram }}"></label>
+                        <label>Класс / формат<input value="{{ student.grade_label }}{% if student.group_label %} · {{ student.group_label }}{% endif %}" readonly></label>
+                        <label>Предмет и экзамен<input name="program" maxlength="120" value="{{ settings.program }}"></label>
+                        <label>Цвет аватара<select name="avatar_color"><option value="">Автоматически</option>{% for color, label in colors %}<option value="{{ color }}"{% if settings.avatar_color == color %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                        <div class="people-field-actions"><a class="secondary-button" href="?tab=overview">Отмена</a> <button type="submit" class="button">Сохранить</button></div>
+                    </form>
+                {% else %}
+                    <dl class="people-fields">
+                        <div><dt>Имя и фамилия</dt><dd>{{ student.name }}</dd></div>
+                        <div><dt>Телефон</dt><dd>{{ settings.phone|default:"—" }}</dd></div>
+                        <div><dt>Электронная почта</dt><dd>{{ student.email|default:"—" }}</dd></div>
+                        <div><dt>Telegram</dt><dd>{{ settings.telegram|default:"—" }}</dd></div>
+                        <div><dt>Класс / формат</dt><dd>{{ student.grade_label|default:"—" }}{% if student.group_label %} · {{ student.group_label }}{% endif %}</dd></div>
+                        <div><dt>Предмет и экзамен</dt><dd>{{ settings.program|default:"—" }}</dd></div>
+                    </dl>
+                    <p class="people-field-actions"><a class="text-link" href="?tab=overview&amp;edit=1">Изменить контакты и цвет аватара</a></p>
+                {% endif %}
+            </div>
+        </section>
+        <section class="people-profile-section">
+            <div><h2>Заметка</h2><p>Доступна преподавателю</p></div>
+            <div><dl class="people-fields people-fields-single"><div><dt>Заметка</dt><dd>{{ settings.note|default:"—"|linebreaksbr }}</dd></div></dl>
+                <p class="people-field-actions"><a class="text-link" href="?tab=notes">Изменить заметку</a></p></div>
+        </section>
+    {% elif tab == 'homework' %}
+        <section class="people-tab-panel">
+            <div class="people-section-heading"><div><h2>Домашние работы</h2><p>Активные назначения ученика</p></div><a class="secondary-button" href="{{ homework_url }}">Открыть домашние работы</a></div>
+            {% include "people_works.html" with works=works %}
+            {% if next_url %}<div class="people-pagination"><a class="secondary-button" href="{{ next_url }}">Следующие работы</a></div>{% endif %}
+        </section>
+    {% elif tab == 'boards' %}
+        <section class="people-tab-panel">
+            <div class="people-section-heading"><div><h2>Доски с занятий</h2><p>Сохранённые доски ученика</p></div></div>
+            {% include "people_boards.html" with boards=boards %}
+        </section>
+    {% elif tab == 'progress' %}
+        <section class="people-tab-panel">
+            <div class="people-section-heading"><div><h2>Прогресс</h2><p>Опубликованные результаты ученика</p></div><a class="secondary-button" href="{{ history_url }}">Открыть статистику</a></div>
+            <div class="people-metrics">
+                <div class="people-card"><span>Результаты</span><strong>{{ summary.count }}</strong></div>
+                <div class="people-card"><span>Баллы</span><strong>{{ summary.score }} / {{ summary.maximum }}</strong></div>
+                <div class="people-card"><span>Выполнение</span><strong>{{ summary.percent|default_if_none:"—" }}{% if summary.percent != None %}%{% endif %}</strong></div>
+            </div>
+            <div class="people-card people-table-frame">
+                <table class="people-table"><thead><tr><th scope="col">Работа</th><th scope="col">Результат</th></tr></thead><tbody>
+                {% for entry in history %}<tr><td><a class="text-link" href="{% url 'teacher-review' entry.id %}">{{ entry.title }}</a></td><td>{{ entry.score }} / {{ entry.maximum }}</td></tr>
+                {% empty %}<tr><td colspan="2" class="people-empty">Опубликованных результатов пока нет</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+        </section>
+    {% else %}
+        <section class="people-profile-section">
+            <div><h2>Заметка</h2><p>Доступна преподавателю</p></div>
+            <form class="people-fields people-fields-single" method="post">
+                {% csrf_token %}<input type="hidden" name="action" value="note">
+                <label>Заметка<textarea name="note" rows="6" maxlength="3000">{{ settings.note }}</textarea></label>
+                <div class="people-field-actions"><button class="button" type="submit">Сохранить заметку</button></div>
+            </form>
+        </section>
+    {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'people-redesign.js' %}" defer></script>{% endblock %}

@@ -1,29 +1,43 @@
 {% extends "teacher_base.html" %}
 {% block content %}
-<div class="page-heading overview-heading">
-    <div><h1>Добрый день, {{ profile.name }}</h1><p class="page-subtitle">Кабинет преподавателя</p></div>
-    <a class="button" href="/teacher/builder/">Собрать вариант</a>
+<div class="page-heading dashboard-heading">
+    <div><h1>Добрый день, {{ profile.name }}</h1><p class="page-subtitle">{{ today_label }} · занятия сегодня: {{ today_count }}</p></div>
+    <details class="dashboard-actions">
+        <summary class="button">Быстрые действия <span aria-hidden="true">⌄</span></summary>
+        <div class="bank-card">
+            <a href="/teacher/builder/">Собрать вариант</a>
+            <a href="/teacher/assignments/?new=1">Назначить домашнюю работу</a>
+            <a href="/teacher/students/invite/">Пригласить ученика</a>
+            <a href="/teacher/calendar/?new=1">Запланировать занятие</a>
+        </div>
+    </details>
 </div>
-<div class="teacher-metrics" aria-label="Сводка преподавателя">
-    <a href="/teacher/students/">
-        <span>Ученики</span><strong>{{ roster.students.total }}</strong>
-        {% if roster.students.active_count is not None %}<small>Активны: {{ roster.students.active_count }}</small>{% endif %}
-    </a>
-    <a href="/teacher/groups/"><span>Группы</span><strong>{{ roster.groups.total }}</strong></a>
-    <a href="/teacher/assignments/"><span>Домашние работы</span><strong class="metric-action">Назначения</strong></a>
-    <a href="{% url 'teacher-reviews' %}"><span>Проверка</span><strong class="metric-action">Открыть проверку</strong></a>
+<div class="teacher-metrics dashboard-metrics" aria-label="Сводка преподавателя">
+    <a href="/teacher/students/"><span>Ученики</span><strong>{{ roster.students.total }}</strong>{% if roster.students.active_count is not None %}<small>{{ roster.students.active_count }} активных</small>{% endif %}<b aria-hidden="true">♙</b></a>
+    <a href="/teacher/groups/"><span>Группы</span><strong>{{ roster.groups.total }}</strong><small>ОГЭ и ЕГЭ</small><b aria-hidden="true">♣</b></a>
+    <a href="{% url 'teacher-reviews' %}"><span>На проверке</span><strong>{{ pending|default_if_none:"—" }}</strong><small>Сданные работы</small><b aria-hidden="true">☑</b></a>
+    <a href="/teacher/calendar/"><span>Занятия сегодня</span><strong>{{ today_count }}</strong>{% if next_lesson.day == 'Сегодня' %}<small>Следующее в {{ next_lesson.time }}</small>{% endif %}<b aria-hidden="true">▦</b></a>
 </div>
-<div class="teacher-overview-panels">
-    <section class="bank-card" aria-labelledby="overview-prepare">
-        <h2 id="overview-prepare">Подготовить работу</h2>
-        <a class="overview-row" href="{% url 'teacher-bank' %}"><strong>Банк заданий</strong><span>Прочитать условия и выбрать задачи</span></a>
-        <a class="overview-row" href="{% url 'teacher-worksheets' %}"><strong>Варианты</strong><span>Открыть черновики и опубликованные работы</span></a>
-        <a class="overview-row" href="{% url 'teacher-generate' %}"><strong>Автоподбор</strong><span>Указать номера, количество и сложность</span></a>
+<div class="dashboard-grid">
+    <section class="bank-card dashboard-panel" aria-labelledby="lessons-title">
+        <div class="dashboard-panel-head"><h2 id="lessons-title">Ближайшие занятия</h2><a href="/teacher/calendar/" class="secondary-button">Расписание</a></div>
+        <ul class="dashboard-list">
+        {% for lesson in upcoming %}
+            <li><time class="lesson-time">{{ lesson.time }}</time><div><strong>{{ lesson.recipient_name|default:lesson.title }}</strong><small>{{ lesson.title }} · {{ lesson.day }}, {{ lesson.minutes }} мин</small></div><a href="{{ lesson.url }}" class="secondary-button" aria-label="Открыть в календаре: {{ lesson.title }}">Открыть</a></li>
+        {% empty %}<li class="page-subtitle">На ближайшие две недели занятий нет.</li>{% endfor %}
+        </ul>
     </section>
-    <section class="bank-card" aria-labelledby="overview-answers">
-        <h2 id="overview-answers">Работы учеников</h2>
-        <a class="overview-row" href="/teacher/assignments/?tab=active"><strong>Активные работы</strong><span>Проверить сроки и попытки учеников</span></a>
-        <a class="overview-row" href="{% url 'teacher-reviews' %}"><strong>Перейти к проверке</strong><span>Выбрать работу и проверить сданные ответы</span></a>
+    <section class="bank-card dashboard-panel" aria-labelledby="activity-title">
+        <h2 id="activity-title">Активность учеников</h2><p class="page-subtitle">Сдано домашних работ за последние 7 дней</p>
+        {% if activity %}
+        <ol class="activity-chart" aria-label="Сдачи по дням">
+            {% for day in activity %}<li title="{{ day.day }} · {{ day.count }}"><span class="activity-bar" style="--bar-height:{{ day.height }}%" aria-label="{{ day.label }}: {{ day.count }}"></span><span>{{ day.label }}</span><strong>{{ day.count }}</strong></li>{% endfor %}
+        </ol>
+        {% else %}<p class="page-subtitle">Активность пока недоступна.</p>{% endif %}
+        <div class="activity-footer">
+            <strong>{% if pending is not None %}На ручной проверке · {{ pending }}{% else %}Очередь ручной проверки{% endif %}</strong>
+            <a class="secondary-button" href="{% url 'teacher-reviews' %}">К проверке</a>
+        </div>
     </section>
 </div>
 {% endblock %}

@@ -1,0 +1,60 @@
+<a class="text-link" href="{{ list_url }}">← {{ page_title }}</a>
+<div class="page-heading assignment-heading records-heading">
+    <div><h1>{{ selected.worksheet_title }}</h1>{% include "homework_subject.html" with work=selected %}</div>
+    {% if is_teacher and selected.worksheet_id %}<a class="button" href="?new=1&amp;worksheet={{ selected.worksheet_id }}">＋ Назначить ещё</a>{% endif %}
+</div>
+{% if is_teacher %}
+    {% if reminder_sent %}<p class="form-notice" role="status">Напоминание отправлено.</p>{% endif %}
+    <nav class="filter-tabs records-tabs" aria-label="Сведения о работе"><a class="filter-tab active" href="#recipients">Получатели · {{ recipients|length }}</a>{% if selected.worksheet_id %}<a class="filter-tab" href="/teacher/builder/?worksheet={{ selected.worksheet_id }}">Задания</a>{% endif %}<a class="filter-tab" href="#attempts">История</a></nav>
+    <p class="assignment-summary">{% include "assignment_status.html" with work=selected %}<span class="bank-meta">Срок сдачи, МСК · {{ selected.local_deadline|default:"Без срока" }}</span></p>
+    <section class="records-surface table-scroll records-recipients" id="recipients" aria-label="Получатели">
+    <table class="data-table">
+        <thead><tr><th scope="col">Ученик</th><th scope="col">Выполнение</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+        <tbody>{% for work in recipients %}<tr><td>{% include "homework_student.html" %}{% if work.progress.total %}<span class="bank-meta records-person-progress">{{ work.progress.saved }} из {{ work.progress.total }} заданий</span>{% endif %}</td><td data-label="Выполнение">{% include "homework_progress.html" %}</td>
+            <td>{% include "assignment_status.html" %}</td><td><div class="review-actions">
+            {% if work.id != selected.id %}<a class="secondary-button" href="{{ work.open_url }}#attempts">Открыть</a>{% endif %}
+            {% if work.status == 'active' and work.attempt_status != 'submitted' and work.attempt_status != 'reviewed' and not work.deadline_passed %}
+                {% include "homework_reminder.html" %}
+                <button class="secondary-button" type="button" data-open-dialog="withdraw-{{ work.id }}">Отозвать</button>
+                <dialog class="learning-dialog" id="withdraw-{{ work.id }}" aria-labelledby="withdraw-title-{{ work.id }}">
+                    <div class="learning-dialog-head"><h2 id="withdraw-title-{{ work.id }}">Отозвать назначение?</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
+                    <p>{{ work.worksheet_title }} · {{ work.student.name }}</p>
+                    <p class="field-hint">Ученик потеряет возможность продолжить решение. Сданные попытки сохранятся.</p>
+                    <div class="review-actions"><form method="dialog"><button class="secondary-button">Отмена</button></form><form method="post" action="{% url 'teacher-manage-assignment' work.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% csrf_token %}<button class="secondary-button" type="submit" name="action" value="withdraw">Отозвать</button></form></div>
+                </dialog>
+            {% endif %}
+            {% if work.attempt_id and work.attempt_status == 'submitted' or work.attempt_id and work.attempt_status == 'reviewed' %}<a class="secondary-button" href="{% url 'teacher-review' work.attempt_id %}">Открыть решение</a>{% endif %}
+            </div></td>
+        </tr>{% endfor %}</tbody>
+    </table></section>
+    <section class="learning-panel assignment-attempts" id="attempts">
+        <h2>Попытки · {{ selected.student.name|default:"Ученик" }}</h2>
+        {% if progress.total %}<label for="assignment-progress">Сохранено ответов: {{ progress.saved }} из {{ progress.total }}</label><progress id="assignment-progress" value="{{ progress.saved }}" max="{{ progress.total }}"></progress>{% endif %}
+        {% include "homework_attempts.html" %}
+        {% if selected.status == 'active' %}
+        <form class="learning-toolbar" method="post" action="{% url 'teacher-manage-assignment' selected.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">
+            {% csrf_token %}<label>Срок сдачи, МСК<input name="due_at" type="datetime-local" class="text-input" value="{{ selected.deadline_input|default:'' }}"></label>
+            <button class="secondary-button" type="submit" name="action" value="deadline">Сохранить срок</button>
+        </form>{% endif %}
+    </section>
+{% else %}
+    <p class="assignment-summary">{% include "assignment_status.html" with work=selected %}</p>
+    <div class="learning-split">
+        <section class="learning-panel homework-attempt-panel">
+            <h2>Эта попытка</h2>
+            {% if progress.total %}
+                <p class="homework-score">{{ progress.saved }} из {{ progress.total }} заданий</p>
+                <progress value="{{ progress.saved }}" max="{{ progress.total }}" aria-label="Сохранено ответов: {{ progress.saved }} из {{ progress.total }}"></progress>
+                {% if progress.positions %}<ol class="homework-position-list" aria-label="Задания">{% for position in progress_positions %}<li{% if position in progress.positions %} class="is-saved" aria-label="Задание {{ position }}, ответ сохранён"{% else %} aria-label="Задание {{ position }}, без ответа"{% endif %}>{{ position }}</li>{% endfor %}</ol>{% endif %}
+            {% else %}<p class="bank-meta">Решение ещё не начато</p>{% endif %}
+            {% if can_start %}<form method="post" action="/student/assignments/{{ selected.id }}/start/">{% csrf_token %}<button class="button" type="submit">{% if attempts %}Продолжить решение{% else %}Начать решение{% endif %}</button></form>{% endif %}
+        </section>
+        <aside class="learning-panel homework-rules">
+            <h2>Перед сдачей</h2>
+            <dl><div><dt>Срок сдачи, МСК</dt><dd>{{ selected.local_deadline|default:"Без срока" }}</dd></div>
+                <div><dt>Результат</dt><dd>{% if selected.feedback_mode == 'immediate' %}Краткие ответы проверяются после сдачи{% else %}После проверки преподавателем{% endif %}</dd></div>
+                <div><dt>Попытки</dt><dd>{{ attempts|length }} из {{ selected.max_attempts|default:1 }}</dd></div></dl>
+            {% include "homework_attempts.html" %}
+        </aside>
+    </div>
+{% endif %}

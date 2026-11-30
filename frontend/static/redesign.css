@@ -113,8 +113,17 @@
 .calendar-day ul { padding: 0; margin: 0; list-style: none; }
 .calendar-day li { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .calendar-day .bank-meta { margin-bottom: 4px; }
+.calendar-day .text-link { white-space: normal; color: var(--text-primary); text-decoration: underline; text-underline-offset: .16em; }
+.calendar-lesson-card { margin-bottom: 20px; }
+.calendar-lesson-form {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 720px; gap: 12px 16px; margin-top: 12px;
+}
+.calendar-lesson-form label { display: block; margin-bottom: 5px; color: var(--text-secondary); }
+.calendar-lesson-form .review-actions, .calendar-lesson-form .form-notice { grid-column: 1 / -1; }
+.calendar-lesson-form .errorlist { color: var(--danger); margin-top: 5px; font-size: 12px; }
 @media (max-width: 1170px) { .calendar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .calendar-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .calendar-grid, .calendar-lesson-form { grid-template-columns: minmax(0, 1fr); } }
 .stats-strip { display: flex; flex-wrap: wrap; gap: 14px; margin-block: 16px; }
 .stats-strip > div { flex: 1 1 160px; display: grid; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .stats-strip span { color: var(--text-muted); }
@@ -206,6 +215,13 @@
 .teacher-overview-panels { grid-template-columns: 1.15fr 1fr; }
 .teacher-overview-panels h2 { font-size: 19px; font-weight: 650; }
 .overview-row { display: grid; gap: 5px; border-top: 1px solid var(--border-soft); margin-top: 12px; padding: 12px 5px; }
+
+.workspace-materials .data-table, .workspace-grid .data-table { min-width: 0; }
+.workspace-materials td, .workspace-grid td, .workspace-text, .workspace-form { overflow-wrap: anywhere; }
+.workspace-grid tbody th { padding-block: 12px; vertical-align: middle; }
+.workspace-grid .text-input { min-width: clamp(7.5rem, 19vw, 9rem); }
+.workspace-form .review-actions { margin-top: 16px; }
+.workspace-form button:disabled { cursor: default; opacity: .55; }
 
 @media (max-width: 900px) {
     .teacher-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

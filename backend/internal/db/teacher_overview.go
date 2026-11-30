@@ -64,7 +64,9 @@ func (db *DB) ListTeacherStudentsPage(ctx context.Context, teacherID int64, quer
 
 func matchesTeacherStudent(student TeacherStudentView, query string) bool {
 	if query == "" || strings.Contains(strings.ToLower(student.Name), query) ||
-		strings.Contains(strings.ToLower(student.Email), query) {
+		strings.Contains(strings.ToLower(student.Email), query) ||
+		strings.Contains(strings.ToLower(student.Username), query) ||
+		strings.Contains(strings.ToLower(student.Telegram), query) {
 		return true
 	}
 	for _, group := range student.Groups {

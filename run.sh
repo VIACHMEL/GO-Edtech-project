@@ -117,7 +117,27 @@ export UPLOAD_DIR="${UPLOAD_DIR:-$root/data/uploads}" DATA_ROOT="${DATA_ROOT:-$r
 mkdir -p bin "$UPLOAD_DIR" "$DATA_ROOT"
 (cd frontend && "$python" manage.py check)
 (cd backend && go build -o "$binary" ./cmd/server)
-"$binary" &
+(
+    # Read only account keys for Go. Treat .env values as text, never as shell.
+    if [[ -f .env ]]; then
+        while IFS= read -r setting || [[ -n "$setting" ]]; do
+            setting="${setting%$'\r'}"
+            key="${setting%%=*}"
+            case "$key" in
+                TELEGRAM_BOT_TOKEN|TELEGRAM_BOT_USERNAME|SMTP_HOST|SMTP_PORT|SMTP_FROM|SMTP_USERNAME|SMTP_PASSWORD|PASSWORD_RESET_BASE_URL)
+                    if [[ "$setting" == *=* && ! -v "$key" ]]; then
+                        value="${setting#*=}"
+                        case "$value" in
+                            \"*\") value="${value:1:${#value}-2}" ;;
+                            \'*\') value="${value:1:${#value}-2}" ;;
+                        esac
+                        export "$key=$value"
+                    fi ;;
+            esac
+        done < .env
+    fi
+    exec "$binary"
+) &
 go_pid=$!
 (cd frontend && exec "$python" manage.py runserver 127.0.0.1:8000 --noreload --insecure) &
 django_pid=$!

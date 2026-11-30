@@ -1,0 +1,7 @@
+<div class="calendar-event{% if event.end_time %} lesson{% else %} deadline{% endif %}"{% if event.id and not compact %} id="lesson-{{ event.id }}"{% endif %}>
+    <time>{{ event.time }}{% if event.end_time %}–{{ event.end_time }}{% endif %}</time>
+    {% if event.url %}<a href="{{ event.url }}"{% if event.id %} aria-label="Изменить занятие «{{ event.title }}»"{% endif %}>{{ event.title }}</a>
+    {% else %}<strong>{{ event.title }}</strong>{% endif %}
+    {% if not compact %}<small>{% if event.end_time %}Занятие{% else %}Срок сдачи{% endif %}{% if event.person %} · {{ event.person }}{% endif %}</small>
+    {% elif event.person %}<small>{{ event.person }}</small>{% endif %}
+</div>

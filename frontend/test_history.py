@@ -11,35 +11,56 @@ class HistoryTests(SimpleTestCase):
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")
-    def test_student_history_uses_only_their_published_attempts_in_period(self, api):
+    def test_student_history_keeps_period_totals_on_the_next_page(self, api):
         data = {
             "/api/v1/me": {"id": 5, "role": "student"},
-            "/api/v1/student/assignments?limit=11": [
-                {"id": 8, "worksheet_id": 3, "student_id": 5, "worksheet_title": "Уравнения"},
-            ],
-            "/api/v1/assignments/8/attempts": [
-                {"id": 11, "status": "reviewed", "attempt_no": 1, "submitted_at": "2026-11-28T22:00:00Z",
-                 "result_published_at": "2026-11-29T09:00:00Z"},
-                {"id": 12, "status": "reviewed", "attempt_no": 2, "submitted_at": "2026-11-29T10:00:00Z",
-                 "result_published_at": "2026-11-29T11:00:00Z"},
-                {"id": 13, "status": "submitted", "attempt_no": 3, "submitted_at": "2026-11-29T12:00:00Z"},
-                {"id": 10, "status": "reviewed", "attempt_no": 4, "submitted_at": "2026-11-28T10:00:00Z",
-                 "result_published_at": "2026-11-29T13:00:00Z"},
-            ],
-            "/api/v1/attempts/11/answers": [{"max_score": "1.00", "result": {"score": "0.50", "comment": ""}}],
-            "/api/v1/attempts/12/answers": [{"max_score": "2.00", "result": {"score": "1.00", "comment": "Проверь знак"}}],
+            "/api/v1/results/summary?from=2026-11-29&to=2026-11-29&cursor=older": {
+                "summary": {"count": 52, "score": "76.00", "maximum": "100.00", "percent": 76},
+                "history": [{"id": 11, "title": "Работа с давним назначением", "attempt_no": 1,
+                             "submitted_at": "2026-11-28T22:00:00Z", "score": "0.50",
+                             "maximum": "1.00", "percent": 50}],
+                "recent": [{"id": 12, "title": "Свежая работа", "attempt_no": 2,
+                            "submitted_at": "2026-11-29T10:00:00Z", "score": "1.00",
+                            "maximum": "2.00", "percent": 50}],
+                "by_student": [],
+                "by_task_number": [
+                    {"subject": "math", "exam_type": "oge", "task_number": 5, "count": 2,
+                     "score": "1.00", "maximum": "2.00", "percent": 50},
+                    {"subject": "math", "exam_type": "", "task_number": None, "count": 1,
+                     "score": "1.00", "maximum": "1.00", "percent": 100},
+                ],
+                "next_cursor": "even-older",
+            },
         }
         api.side_effect = lambda path, token: data[path]
-        response = self.client.get("/student/statistics/?from=2026-11-29&to=2026-11-29")
-        self.assertEqual(response.context["summary"]["count"], 2)
-        self.assertEqual(response.context["summary"]["percent"], 50)
+        response = self.client.get("/student/statistics/?from=2026-11-29&to=2026-11-29&cursor=older")
+        self.assertEqual(response.context["summary"]["count"], 52)
+        self.assertEqual(response.context["summary"]["percent"], 76)
         self.assertContains(response, "/student/attempts/12/result/")
         self.assertContains(response, "/student/attempts/11/result/")
         self.assertContains(response, "29.11.2026, 01:00")
+        self.assertContains(response, "ОГЭ")
+        self.assertContains(response, "Номер не указан")
+        self.assertContains(response, '?from=2026-11-29&amp;to=2026-11-29&amp;cursor=even-older')
         self.assertContains(response, 'href="/student/" aria-label="GO — главная кабинета"')
         self.assertContains(response, 'href="/student/statistics/">Сбросить</a>')
-        self.assertNotContains(response, "/student/attempts/13/result/")
-        self.assertNotContains(response, "/student/attempts/10/result/")
+        self.assertEqual(api.call_count, 2)
+
+    @patch("backend_client.get_json")
+    def test_teacher_statistics_passes_student_filter_to_go(self, api):
+        data = {
+            "/api/v1/me": {"id": 2, "role": "teacher"},
+            "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Анна"}]},
+            "/api/v1/results/summary?student_id=5": {
+                "summary": {"count": 0, "score": "0.00", "maximum": "0.00", "percent": None},
+                "history": [], "recent": [], "by_student": [], "by_task_number": [], "next_cursor": "",
+            },
+        }
+        api.side_effect = lambda path, token: data[path]
+        response = self.client.get("/teacher/statistics/?student=5")
+        self.assertContains(response, 'value="5" selected>Анна')
+        self.assertContains(response, "За выбранный период нет опубликованных попыток.")
+        self.assertEqual(api.call_count, 3)
 
     @patch("backend_client.get_json")
     def test_correction_copies_only_selected_errors_from_pinned_items_in_source_order(self, api):

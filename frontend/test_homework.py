@@ -9,6 +9,42 @@ class HomeworkTests(SimpleTestCase):
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")
+    def test_review_queue_uses_real_assignments_when_homework_is_placeholder(self, api):
+        api.side_effect = [
+            {"id": 2, "role": "teacher"},
+            {"placeholder": True, "total": 0, "next_before_id": None, "rows": []},
+            [{"id": 12, "student_id": 5, "worksheet_title": "Графики", "status": "active",
+              "attempt_status": "submitted", "attempt_id": 61},
+             {"id": 11, "student_id": 5, "worksheet_title": "Черновая попытка", "status": "active",
+              "attempt_status": "draft", "attempt_id": 60}],
+            {"students": [{"id": 5, "name": "Маша"}]},
+        ]
+        response = self.client.get("/teacher/reviews/")
+        self.assertContains(response, "/teacher/reviews/61/")
+        self.assertNotContains(response, "/teacher/reviews/60/")
+        self.assertContains(response, "Используется базовый список выданных работ")
+        api.assert_any_call("/api/v1/teacher/assignments?limit=21", "session")
+
+    @patch("backend_client.get_teacher_groups", return_value={"groups": []})
+    @patch("backend_client.get_teacher_students", return_value={"students": [{"id": 7, "name": "Анна"}]})
+    @patch("backend_client.get_json")
+    def test_issue_form_renders_with_and_without_preselected_variant(self, api, _students, _groups):
+        worksheet = {"id": 3, "title": "Пробный вариант", "status": "published"}
+        responses = {
+            "/api/v1/me": {"id": 1, "role": "teacher"},
+            "/api/v1/teacher/worksheets/3": worksheet,
+            "/api/v1/teacher/worksheets?status=published&limit=100": {"worksheets": [worksheet]},
+        }
+        api.side_effect = lambda path, *_args: responses[path]
+        for query in ("?new=1", "?new=1&worksheet=3&recipient=student:7"):
+            with self.subTest(query=query):
+                response = self.client.get("/teacher/assignments/" + query)
+                self.assertContains(response, 'id="assignment-issue"')
+                self.assertContains(response, 'href="/teacher/assignments/"')
+                if "worksheet" in query:
+                    self.assertContains(response, 'value="student:7" selected')
+
+    @patch("backend_client.get_json")
     def test_issue_forwards_deadline_in_moscow_time(self, api):
         api.return_value = {"id": 8}
         response = self.client.post("/teacher/assignments/issue/", {
@@ -75,14 +111,14 @@ class HomeworkTests(SimpleTestCase):
     def test_teacher_sees_saved_progress_for_the_selected_attempt(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
-            [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active"}],
+            {"total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active",
+                                  "distribution_id": "delivery", "progress": {"total": 3, "saved": 2}}]},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
             [{"id": 13, "status": "draft", "attempt_no": 1}],
-            [{"live_state": -1}, {"live_state": None}, {"live_state": 1}],
         ]
         response = self.client.get("/teacher/assignments/?assignment=8")
         self.assertContains(response, "Сохранено ответов: 2 из 3")
-        api.assert_called_with("/api/v1/attempts/13/answers", "session")
+        api.assert_called_with("/api/v1/assignments/8/attempts", "session")
 
     @patch("backend_client.get_json")
     def test_manage_preserves_homework_tab_student_and_cursor(self, api):
@@ -102,38 +138,40 @@ class HomeworkTests(SimpleTestCase):
     def test_active_actions_stay_in_view_and_pagination_has_no_false_next_page(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
-            [
+            {"total": 20, "rows": [
                 {"id": i, "student_id": 5, "worksheet_title": f"Вариант {i}", "status": "active"}
                 for i in range(30, 10, -1)
-            ],
+            ]},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
         ]
         response = self.client.get("/teacher/assignments/?tab=active&student=5")
         self.assertContains(response, "Прогресс")
-        self.assertContains(response, 'data-progress-url="/teacher/assignments/30/progress/"')
+        self.assertContains(response, "Ещё не начато")
         self.assertContains(response, "Открыть работу")
         self.assertNotContains(response, "Следующие работы")
-        api.assert_any_call("/api/v1/teacher/assignments?limit=21", "session")
+        api.assert_any_call("/api/v1/teacher/homework?limit=20&tab=active&student_id=5", "session")
 
     @patch("backend_client.get_json")
     def test_delivery_recipient_has_progress_and_lookahead_is_not_shown(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
-            [
+            {"total": 42, "next_before_id": 30, "rows": [
                 {
                     "id": i, "student_id": 5, "worksheet_title": f"Вариант {i}",
                     "distribution_id": "34a09dc1-32de-499a-aef4-33a373890123", "status": "active",
+                    "progress": {"saved": 2, "total": 3},
                 }
                 for i in range(30, 9, -1)
-            ],
+            ]},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
         ]
         response = self.client.get("/teacher/assignments/?before_id=40")
-        self.assertContains(response, "На этой странице: 20")
-        self.assertContains(response, 'data-progress-url="/teacher/assignments/11/progress/"')
-        self.assertContains(response, "before_id=11")
-        self.assertNotContains(response, "/teacher/assignments/10/progress/")
-        api.assert_any_call("/api/v1/teacher/assignments?limit=21&before_id=40", "session")
+        self.assertContains(response, "Всего выдач: 42")
+        self.assertContains(response, "Получателей: 21")
+        self.assertContains(response, "Сохранено ответов: 2 из 3")
+        self.assertContains(response, "/teacher/assignments/?assignment=10")
+        self.assertContains(response, "before_id=30")
+        api.assert_any_call("/api/v1/teacher/homework?limit=20&tab=deliveries&before_id=40", "session")
 
     @patch("backend_client.get_json")
     def test_student_can_open_a_previous_page_of_works(self, api):
@@ -176,6 +214,7 @@ class HomeworkTests(SimpleTestCase):
                 {"id": 10, "student_id": 5, "worksheet_title": "Вне недели", "status": "active",
                  "due_at": "2026-11-29T20:15:00Z"},
             ],
+            [],
         ]
         response = self.client.get("/student/calendar/?week=2026-12-01")
         self.assertContains(response, "Граница недели")
@@ -185,7 +224,7 @@ class HomeworkTests(SimpleTestCase):
         self.assertNotContains(response, "Отозванная работа")
         self.assertNotContains(response, "Вне недели")
         self.assertEqual(response["Cache-Control"], "no-store")
-        api.assert_called_with("/api/v1/student/assignments?limit=100", "session")
+        api.assert_any_call("/api/v1/student/assignments?limit=100", "session")
 
     @patch("backend_client.get_json")
     def test_calendar_rejects_a_different_role_before_loading_deadlines(self, api):

@@ -1,11 +1,71 @@
 {% extends "teacher_base.html" %}
 {% block content %}
-<div class="page-heading"><h1>Приглашение ученика</h1></div>
-<section class="bank-card" aria-label="Код приглашения">
-    <p>Передайте код ученику. Он введёт его в своём кабинете в разделе «Принять приглашение».</p>
-    <label class="field-label" for="invitation-code">Одноразовый код</label>
-    <input class="text-input" id="invitation-code" value="{{ invitation_code }}" readonly>
-    <p class="field-hint">Код действует семь дней.</p>
-    <a class="text-link" href="/teacher/students/">Вернуться к ученикам</a>
-</section>
+<div class="people-page person-page people-invitation">
+    <div class="page-heading people-heading">
+        <div><h1>Новый ученик</h1><p class="people-breadcrumb"><a href="{% url 'teacher-students' %}">Ученики</a> / Приглашение</p></div>
+        {% if not invitation_code and not credentials %}<button class="button" type="submit" form="student-access"><span aria-hidden="true">＋</span> {% if mode == 'credentials' %}Создать доступ{% else %}Создать приглашение{% endif %}</button>{% endif %}
+    </div>
+    {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+    {% if invitation_code %}
+        <section class="people-profile-section">
+            <div><h2>Доступ к кабинету</h2><p>Одноразовый код</p></div>
+            <div class="people-fields people-fields-single">
+                <p>Передайте код ученику. Он введёт его в кабинете в разделе «Принять приглашение».</p>
+                <label>Код приглашения<input value="{{ invitation_code }}" readonly></label>
+                <p>Код действует семь дней.</p><p><a class="secondary-button" href="{% url 'teacher-students' %}">Вернуться к ученикам</a></p>
+            </div>
+        </section>
+    {% elif credentials %}
+        <section class="people-profile-section">
+            <div><h2>Доступ к кабинету</h2><p>Учётная запись создана</p></div>
+            <div class="people-fields">
+                <p class="people-span">Передайте данные ученику. После входа он сможет изменить начальный пароль.</p>
+                <label>Логин<input value="{{ credentials.username }}" readonly></label>
+                <label>Начальный пароль<input value="{{ credentials.password }}" readonly></label>
+                <p class="people-span"><a class="secondary-button" href="{% url 'teacher-student-detail' credentials.id %}">Открыть карточку ученика</a></p>
+            </div>
+        </section>
+    {% else %}
+        <form id="student-access" method="post">
+            {% csrf_token %}
+            {% if mode == 'credentials' %}
+                <input type="hidden" name="action" value="credentials">
+            {% else %}<input type="hidden" name="action" value="invite">{% endif %}
+            <section class="people-profile-section">
+                <div><h2>Доступ к кабинету</h2><p>Приглашение и статус</p></div>
+                <div>
+                    <nav class="people-tabs" aria-label="Способ доступа">
+                        <a href="?mode=invite"{% if mode != 'credentials' %} aria-current="page"{% endif %}>Код приглашения</a>
+                        <a href="{% url 'teacher-invite' %}"{% if mode == 'credentials' %} aria-current="page"{% endif %}>Логин и пароль</a>
+                    </nav>
+                    {% if mode == 'credentials' %}
+                        <p class="people-access-account">Доступ создаётся сразу. Пароль будет показан один раз.</p>
+                    {% else %}<p class="people-access-account">Код можно передать ученику. Указанная почта ограничит использование кода этой учётной записью.</p>{% endif %}
+                </div>
+            </section>
+            {% if mode == 'credentials' %}
+                <section class="people-profile-section">
+                    <div><h2>Информация об ученике</h2><p>Контакты и учебная программа</p></div>
+                    <div class="people-fields">
+                        <label>Имя и фамилия<input name="name" maxlength="160" value="{{ values.name }}" required></label>
+                        <label>Телефон<input name="phone" type="tel" maxlength="60" value="{{ values.phone }}"></label>
+                        <label>Логин<input name="username" maxlength="32" minlength="3" value="{{ values.username }}" autocomplete="off" placeholder="Создать автоматически"></label>
+                        <label>Telegram<input name="telegram" maxlength="64" value="{{ values.telegram }}"></label>
+                        <label>Класс<input name="grade" maxlength="2" type="number" min="1" max="12" value="{{ values.grade }}"></label>
+                        <label>Предмет и экзамен<input name="program" maxlength="120" value="{{ values.program }}"></label>
+                    </div>
+                </section>
+                <section class="people-profile-section">
+                    <div><h2>Заметка</h2><p>Доступна преподавателю</p></div>
+                    <div class="people-fields people-fields-single"><label>Заметка<textarea name="note" maxlength="3000" rows="2">{{ values.note }}</textarea></label></div>
+                </section>
+            {% else %}
+                <section class="people-profile-section">
+                    <div><h2>Информация об ученике</h2><p>Привязка приглашения</p></div>
+                    <div class="people-fields people-fields-single"><label>Электронная почта<input type="email" name="email" maxlength="254" value="{{ values.email }}" placeholder="Необязательно"></label></div>
+                </section>
+            {% endif %}
+        </form>
+    {% endif %}
+</div>
 {% endblock %}

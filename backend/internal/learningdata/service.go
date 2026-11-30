@@ -120,7 +120,11 @@ func (s *Service) GetTeacherLiveState(ctx context.Context, teacherID, attemptID 
 
 // список заданий, выданных конкретному ученику
 func (s *Service) ListStudentAssignments(ctx context.Context, studentID, beforeID int64, limit int) ([]AssignmentDTO, error) {
-	as, err := s.Store.ListStudentAssignments(ctx, studentID, beforeID, limit)
+	return s.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, "")
+}
+
+func (s *Service) ListStudentAssignmentsByTab(ctx context.Context, studentID, beforeID int64, limit int, tab string) ([]AssignmentDTO, error) {
+	as, err := s.Store.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, tab)
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +189,11 @@ func ToAssignmentDTO(a *db.Assignment) AssignmentDTO {
 		AssignedAt:     a.AssignedAt,
 		MaxAttempts:    a.MaxAttempts,
 		FeedbackMode:   a.FeedbackMode,
+		Subject:        a.Subject,
+		StudentName:    a.StudentName,
+		AttemptID:      a.AttemptID,
+		AttemptStatus:  a.AttemptStatus,
+		Progress:       a.Progress,
 	}
 }
 
@@ -207,6 +216,9 @@ func ToAttemptDTO(a *db.Attempt) AttemptDTO {
 func ToTeacherAnswerDTO(a *db.TeacherAnswer) TeacherAnswerDTO {
 	return TeacherAnswerDTO{
 		WorksheetItemID: a.WorksheetItemID,
+		TaskVersionID:   a.TaskVersionID,
+		Content:         a.Content,
+		MaxScore:        a.MaxScore,
 		Position:        a.Position,
 		Text:            a.Text,
 		Data:            a.Data,

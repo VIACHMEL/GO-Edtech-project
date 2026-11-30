@@ -55,12 +55,13 @@ function useExpandedBoard(panel, button) {
     return { fullscreen, expanded, toggle };
 }
 
-function changeZoom(editor, multiplier) {
+function changeZoom(editor, multiplier, anchor) {
     const { zoom, scrollX, scrollY, width, height } = editor.getAppState();
     const value = Math.min(4, Math.max(0.1, zoom.value * multiplier));
-    const offset = (1 / value - 1 / zoom.value) / 2;
+    const offset = 1 / value - 1 / zoom.value;
+    const { x, y } = anchor ?? { x: width / 2, y: height / 2 };
     editor.updateScene({ appState: {
-        zoom: { ...zoom, value }, scrollX: scrollX + width * offset, scrollY: scrollY + height * offset,
+        zoom: { ...zoom, value }, scrollX: scrollX + x * offset, scrollY: scrollY + y * offset,
     }, captureUpdate: CaptureUpdateAction.NEVER });
 }
 
@@ -149,6 +150,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
     const [zoom, setZoom] = useState(100);
     const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === "midnight" ? "dark" : "light");
     const panel = useRef(null);
+    const canvas = useRef(null);
     const fullscreenButton = useRef(null);
     const input = useRef(null);
     const session = useRef(null);
@@ -170,6 +172,24 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
         return () => observer.disconnect();
     }, []);
     useEffect(() => () => captureRequest.current?.abort(), []);
+
+    useEffect(() => {
+        const surface = canvas.current;
+        if (!editor || !surface) return;
+        function zoomWithWheel(event) {
+            const drawing = event.target.closest("canvas");
+            if (!drawing || event.ctrlKey || event.metaKey || !event.deltaY) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const { left, top } = surface.getBoundingClientRect();
+            const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 120 : 1);
+            changeZoom(editor, Math.exp(-Math.max(-120, Math.min(120, pixels)) / 600), {
+                x: event.clientX - left, y: event.clientY - top,
+            });
+        }
+        surface.addEventListener("wheel", zoomWithWheel, { capture: true, passive: false });
+        return () => surface.removeEventListener("wheel", zoomWithWheel, true);
+    }, [editor]);
     useEffect(() => { setPinMessage(""); }, [taskID]);
 
     async function refreshImages(elements, currentAssets) {
@@ -399,11 +419,11 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
         {(addingImage || assetMessage || imagesUnavailable) && <p className="save-status" role="status">
             {addingImage || assetMessage || "Часть изображений недоступна."}
         </p>}
-        <div className="solve-board-canvas"
+        <div className="solve-board-canvas" ref={canvas}
             onPasteCapture={event => insertTransferredImage(event, event.clipboardData.files)}
             onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
             onDropCapture={event => insertTransferredImage(event, event.dataTransfer.files)}>
-            <Excalidraw excalidrawAPI={setEditor} UIOptions={editorOptions} langCode="ru-RU"
+            <Excalidraw excalidrawAPI={setEditor} UIOptions={editorOptions} langCode="ru-RU" gridModeEnabled
                 theme={theme} viewModeEnabled={!status.canEdit} validateEmbeddable={false}
                 onPaste={data => !boardImageIDs(data.elements || []).some(id => !Object.hasOwn(editor?.getFiles() || {}, id))}
                 onChange={(elements, appState) => {

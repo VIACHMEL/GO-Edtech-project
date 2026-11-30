@@ -1,6 +1,10 @@
 package learningdata
 
-import "time"
+import (
+	"time"
+
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
+)
 
 // информация о выданном ученику задании
 type AssignmentDTO struct {
@@ -16,6 +20,11 @@ type AssignmentDTO struct {
 	AssignedAt     time.Time  `json:"assigned_at"`
 	MaxAttempts    int        `json:"max_attempts"`
 	FeedbackMode   string     `json:"feedback_mode"`
+	Subject        string     `json:"subject,omitempty"`
+	StudentName    string     `json:"student_name,omitempty"`
+	AttemptID      *int64     `json:"attempt_id,omitempty"`
+	AttemptStatus  *string    `json:"attempt_status,omitempty"`
+	Progress       *db.HomeworkProgress `json:"progress,omitempty"`
 }
 
 // конкретная попытка решения задания учеником
@@ -34,6 +43,9 @@ type AttemptDTO struct {
 // ответ ученика, каким его видит преподаватель (включая скрытые поля)
 type TeacherAnswerDTO struct {
 	WorksheetItemID int64          `json:"worksheet_item_id"`
+	TaskVersionID   int64          `json:"-"`
+	Content         string         `json:"content,omitempty"`
+	MaxScore        string         `json:"max_score,omitempty"`
 	Position        int            `json:"position"`
 	Text            string         `json:"text"`
 	Data            map[string]any `json:"data"`

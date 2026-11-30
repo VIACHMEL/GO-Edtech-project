@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/boardhttp"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/learningdata"
 )
@@ -58,7 +60,7 @@ func assignments(w http.ResponseWriter, r *http.Request, store *db.DB, sessions 
 	if role == "teacher" {
 		result, err = service.ListTeacherAssignments(r.Context(), user.ID, before, limit)
 	} else {
-		result, err = service.ListStudentAssignments(r.Context(), user.ID, before, limit)
+		result, err = service.ListStudentAssignmentsByTab(r.Context(), user.ID, before, limit, r.URL.Query().Get("tab"))
 	}
 	if err != nil {
 		sendError(w, err)
@@ -175,20 +177,63 @@ func attempts(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *se
 		return
 	}
 	if action == "answers" {
+		present := r.URL.Query().Get("view") == "review"
 		if user.Role == "student" {
 			result, err := service.GetAttemptAnswers(r.Context(), user.ID, id)
 			if err != nil {
 				sendError(w, err)
 				return
 			}
-			sendJSON(w, 200, result)
+			if present {
+				versions := make([]int64, 0, len(result))
+				for _, answer := range result {
+					versions = append(versions, answer.TaskVersionID)
+				}
+				conditions, err := store.TaskConditions(r.Context(), versions)
+				if err != nil {
+					sendError(w, err)
+					return
+				}
+				type presentedAnswer struct {
+					*db.StudentAnswer
+					boardhttp.TaskPresentation
+				}
+				answers := make([]presentedAnswer, 0, len(result))
+				for _, answer := range result {
+					answers = append(answers, presentedAnswer{answer, reviewCondition(conditions, id, answer.WorksheetItemID, answer.TaskVersionID)})
+				}
+				sendJSON(w, 200, answers)
+			} else {
+				sendJSON(w, 200, result)
+			}
 		} else if user.Role == "teacher" {
 			result, err := service.GetTeacherLiveState(r.Context(), user.ID, id)
 			if err != nil {
 				sendError(w, err)
 				return
 			}
-			sendJSON(w, 200, result)
+			if present {
+				versions := make([]int64, 0, len(result))
+				for _, answer := range result {
+					versions = append(versions, answer.TaskVersionID)
+				}
+				conditions, err := store.TaskConditions(r.Context(), versions)
+				if err != nil {
+					sendError(w, err)
+					return
+				}
+				type presentedAnswer struct {
+					learningdata.TeacherAnswerDTO
+					boardhttp.TaskPresentation
+				}
+				answers := make([]presentedAnswer, 0, len(result))
+				for _, answer := range result {
+					answers = append(answers, presentedAnswer{answer, reviewCondition(conditions, id, answer.WorksheetItemID, answer.TaskVersionID)})
+				}
+				sendJSON(w, 200, answers)
+			} else {
+				sendJSON(w, 200, result)
+			}
 		} else {
 			sendJSON(w, 403, map[string]string{"error": "Недопустимая роль"})
 		}
@@ -212,6 +257,10 @@ func attempts(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *se
 		return
 	}
 	sendJSON(w, 403, map[string]string{"error": "Действие недоступно"})
+}
+
+func reviewCondition(conditions map[int64]db.TaskCondition, attempt, item, version int64) boardhttp.TaskPresentation {
+	return boardhttp.PresentCondition(conditions[version], fmt.Sprintf("/api/v1/attempts/%d/items/%d/materials/", attempt, item))
 }
 
 func answerWrite(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {

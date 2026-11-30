@@ -1,47 +1,75 @@
 {% extends base_template %}
-{% load tz %}
+{% load tz static %}
 {% block content %}
 <div class="page-heading">
     <div>
-        <h1>Статистика и история</h1>
-        <p class="page-subtitle">Опубликованные попытки по дате сдачи · МСК</p>
+        <h1>{{ page_title }}</h1>
+        <p class="page-subtitle">Динамика, выполнение домашних работ и результаты по темам</p>
     </div>
 </div>
+<nav class="filter-tabs statistics-tabs" aria-label="Разделы статистики">
+    <a class="filter-tab active" href="#statistics-overview">Обзор</a>
+    {% if student_results %}<a class="filter-tab" href="#history-by-student">По ученикам</a>{% endif %}
+    <a class="filter-tab" href="#history-by-task-number">По темам</a>
+    <a class="filter-tab" href="#history-attempts">История работ</a>
+</nav>
+<section class="learning-panel statistics-period" aria-label="Период статистики">
+<div class="statistics-shortcuts"><a class="secondary-button{% if not start and not end %} selected-mode{% endif %}" href="{{ all_time_url }}">За всё время</a><a class="secondary-button" href="{{ last_30_url }}">Последние 30 дней</a></div>
 <form class="bank-filter-form" method="get">
     {% if teacher %}
-        <label>Ученик
-            <select class="text-input" name="student">
+        <label><span id="statistics-student-label">Ученик</span>
+            <select class="text-input" name="student" aria-labelledby="statistics-student-label">
                 <option value="">Все ученики</option>
                 {% for id, name in students.items %}<option value="{{ id }}" {% if selected == id %}selected{% endif %}>{{ name }}</option>{% endfor %}
             </select>
         </label>
     {% endif %}
-    <label>С <input class="text-input" type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
-    <label>По <input class="text-input" type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label>
+    <label>Дата сдачи с <input class="text-input" type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
+    <label>Дата сдачи по <input class="text-input" type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label>
     <button class="secondary-button" type="submit">Применить</button>
     <a class="text-link" href="{% if teacher %}{% url 'teacher-statistics' %}{% else %}{% url 'student-statistics' %}{% endif %}">Сбросить</a>
 </form>
-{% if limited %}
-    <p class="field-hint">Показатели рассчитаны по работам на этой странице.</p>
-{% endif %}
-{% if truncated %}<p class="field-hint">В истории показано {{ attempt_limit }} последних попыток на этой странице. Чтобы увидеть все попытки конкретной работы, откройте её карточку в разделе домашних работ.</p>{% endif %}
-{% if rows %}
-    <div class="stats-strip" aria-label="Итоги">
-        <div><span>Опубликовано попыток</span><strong>{{ summary.count }}</strong></div>
-        <div><span>Набрано баллов</span><strong>{{ summary.score }} из {{ summary.maximum }}</strong></div>
-        <div><span>Доля набранных баллов</span><strong>{% if summary.percent is not None %}{{ summary.percent }}%{% else %}—{% endif %}</strong></div>
+</section>
+{% if summary.count %}
+    <div class="stats-strip statistics-metrics" id="statistics-overview" aria-label="Итоги за выбранный период">
+        <div><strong>{% if summary.percent is not None %}{{ summary.percent }}%{% else %}—{% endif %}</strong><span>Доля набранных баллов · {{ summary.score }} из {{ summary.maximum }}</span></div>
+        <div><strong>{{ summary.count }}</strong><span>Опубликовано попыток</span></div>
+        <div><strong>{% if on_time_rate is not None %}{{ on_time_rate }}%{% else %}—{% endif %}</strong><span>Работ сдано в срок</span></div>
+        {% if correct is not None %}<div><strong>{{ correct }}</strong><span>Верных ответов</span></div>{% endif %}
     </div>
-    {% if trend %}
+    {% if series %}
+    <div class="statistics-charts">
+        <section class="bank-card statistics-chart" aria-labelledby="statistics-chart-title">
+            <h2 id="statistics-chart-title">Динамика балла</h2><p class="page-subtitle">Средний результат по предметам, % от максимума</p>
+            <canvas id="statistics-chart" role="img" aria-label="Линейный график результатов по датам и предметам"></canvas>
+            <ul class="statistics-legend" id="statistics-legend" aria-label="Предметы"></ul>
+            <details class="chart-values"><summary>Значения по датам</summary><ul>{% for item in series %}<li>{{ item.day }} · {{ item.label }} · {{ item.percent }}%</li>{% endfor %}</ul></details>
+            {{ series|json_script:"statistics-chart-data" }}
+        </section>
+        <section class="bank-card statistics-topics" aria-labelledby="statistics-topic-title">
+            <h2 id="statistics-topic-title">Темы для повторения</h2><p class="page-subtitle">Доля баллов по проверенным номерам</p>
+            <ul>{% for row in weak_topics %}<li><div><strong>{% if row.topic %}{{ row.topic }}{% else %}{{ row.subject_label }} · №{{ row.task_number }}{% endif %}</strong><span>{{ row.percent }}%</span></div><progress max="100" value="{{ row.percent }}" aria-label="Доля баллов">{{ row.percent }}%</progress></li>
+                 {% empty %}<li class="page-subtitle">Данные появятся после проверки заданий с известным номером.</li>{% endfor %}</ul>
+            <a class="secondary-button" href="#history-by-task-number">Открыть результаты по номерам</a>
+        </section>
+    </div>
+    {% elif trend %}
     <section class="bank-card" aria-labelledby="history-trend">
-        <h2 class="section-title" id="history-trend">Динамика последних попыток</h2>
+        <h2 class="section-title" id="history-trend">Баллы за последние попытки</h2>
         <ul class="history-trend">
             {% for row in trend %}
-                <li><a class="text-link" href="{{ row.url }}">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y" }} · {{ row.title }} · №{{ row.number }}</a>
+                <li><a class="text-link" href="{{ row.url }}">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y" }} · {{ row.title }} · №{{ row.attempt_no }}</a>
                     <meter min="0" max="100" value="{{ row.percent }}" aria-label="Доля набранных баллов">{{ row.percent }}%</meter>
                     <strong>{{ row.percent }}%</strong>
                 </li>
             {% endfor %}
         </ul>
+    </section>
+    {% endif %}
+    {% if weekly %}
+    <section class="bank-card statistics-weekly" aria-labelledby="statistics-week-title">
+        <h2 id="statistics-week-title">Выполнение по неделям</h2>
+        <ul>{% for row in weekly %}<li><strong>{{ row.week }}</strong><span>В срок · {{ row.on_time }}</span><span>Позже · {{ row.late }}</span></li>{% endfor %}</ul>
     </section>
     {% endif %}
     {% if student_results %}
@@ -51,13 +79,32 @@
             <thead><tr><th scope="col">Ученик</th><th scope="col">Попытки</th><th scope="col">Баллы</th><th scope="col">Доля</th></tr></thead>
             <tbody>
                 {% for student in student_results %}
-                    <tr><th scope="row">{{ student.name }}</th><td>{{ student.count }}</td>
+                    <tr><th scope="row">{{ student.student_name }}</th><td>{{ student.count }}</td>
                         <td>{{ student.score }} из {{ student.maximum }}</td><td>{% if student.percent is not None %}{{ student.percent }}%{% else %}—{% endif %}</td></tr>
                 {% endfor %}
             </tbody>
         </table></div>
     </section>
     {% endif %}
+    {% if task_number_results %}
+    <section class="collection-main" aria-labelledby="history-by-task-number">
+        <h2 class="section-title" id="history-by-task-number">По номерам заданий</h2>
+        <div class="table-scroll"><table class="data-table">
+            <thead><tr><th scope="col">Предмет</th><th scope="col">Экзамен</th><th scope="col">Номер</th>
+                <th scope="col">Проверено заданий</th><th scope="col">Баллы</th><th scope="col">Доля</th></tr></thead>
+            <tbody>
+                {% for result in task_number_results %}
+                    <tr><td>{{ result.subject_label }}</td><td>{{ result.exam_label }}</td>
+                        <th scope="row">{% if result.task_number is not None %}№{{ result.task_number }}{% else %}Номер не указан{% endif %}</th>
+                        <td>{{ result.count }}</td><td>{{ result.score }} из {{ result.maximum }}</td>
+                        <td>{% if result.percent is not None %}{{ result.percent }}%{% else %}—{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table></div>
+    </section>
+    {% endif %}
+    {% if rows %}
     <section class="collection-main" aria-labelledby="history-attempts">
         <h2 class="section-title" id="history-attempts">Попытки</h2>
         <div class="table-scroll"><table class="data-table">
@@ -66,16 +113,19 @@
             <tbody>
                 {% for row in rows %}
                 <tr><th scope="row"><a class="text-link" href="{{ row.url }}">{{ row.title }}</a></th>
-                    {% if teacher %}<td>{{ row.student|default:"Ученик" }}</td>{% endif %}
-                    <td>{{ row.number }}</td><td>{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }}</td>
+                    {% if teacher %}<td>{{ row.student_name }}</td>{% endif %}
+                    <td>{{ row.attempt_no }}</td><td>{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }}</td>
                     <td>{% if row.percent is not None %}{{ row.score }} из {{ row.maximum }}{% else %}—{% endif %}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table></div>
     </section>
+    {% else %}
+    <p class="empty-state">Более ранних попыток за выбранный период нет.</p>
+    {% endif %}
 {% else %}
-    <p class="empty-state">На этой странице нет опубликованных попыток за выбранный период.</p>
+    <p class="empty-state">За выбранный период нет опубликованных попыток.</p>
 {% endif %}
 {% if first_query or next_query %}
 <nav class="review-actions" aria-label="Страницы истории">
@@ -84,3 +134,4 @@
 </nav>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if series %}<script defer src="{% static 'statistics-chart.js' %}"></script>{% endif %}{% endblock %}

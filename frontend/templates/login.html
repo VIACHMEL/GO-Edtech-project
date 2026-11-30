@@ -18,8 +18,9 @@
         </div>
         <div class="auth-options">
             <label class="auth-remember"><input type="checkbox" name="remember"{% if remember %} checked{% endif %}> Запомнить меня</label>
-            <a class="text-link" href="{% url 'login-help' %}">Проблема со входом?</a>
+            <a class="text-link" href="{% url 'login-help' %}">Сбросить пароль</a>
         </div>
         <button class="button" type="submit">Войти</button>
     </form>
+    <div class="auth-footer"><a class="secondary-button" href="/login/telegram/">Войти через Telegram</a></div>
 {% endblock %}
