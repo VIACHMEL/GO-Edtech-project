@@ -1,7 +1,7 @@
 {
-  "snapshot_date": "2026-11-30",
+  "snapshot_date": "2026-12-01",
   "branch": "frontend/backend-api-handoff",
-  "base_head": "8fb3536a56a86c49771f430be47c3dac51e691d2",
+  "base_head": "00b2df228b3586b6d1dc566b315e5ef1c049f53c",
   "scope": "current working tree; production Go + migration pairs; not live database",
   "files": [
     {
@@ -122,7 +122,7 @@
     },
     {
       "path": "backend/cmd/kompege/convert.go",
-      "sha256": "786711bc2b9b46a302a68dfe809c55d46876913892421e97c338c9f41abaca93",
+      "sha256": "794cffce45c161b5896cee59a6057abc04bb9eb714f1aa3a5f30dcad64281bb4",
       "note": "Backend 10 — Импорт заданий.md",
       "functions": [
         {
@@ -133,12 +133,12 @@
         {
           "name": "prepareExamTask",
           "line": 27,
-          "end": 63
+          "end": 72
         },
         {
           "name": "prepareDBTask",
-          "line": 65,
-          "end": 136
+          "line": 74,
+          "end": 145
         }
       ],
       "types": []
@@ -251,7 +251,7 @@
     },
     {
       "path": "backend/cmd/server/account_api.go",
-      "sha256": "4333ce0325a913e80572e85d0f6b6679a4a51245893d98485fdfd33b49ddde32",
+      "sha256": "c0ac299a7093cdfadf29178b3f808328541c1a5ceadfba07aa922d2d85e3a8ae",
       "note": "Backend 03 — Аккаунт и безопасность.md",
       "functions": [
         {
@@ -282,17 +282,17 @@
         {
           "name": "*accountAPI.requestReset",
           "line": 175,
-          "end": 223
+          "end": 222
         },
         {
           "name": "*accountAPI.confirmReset",
-          "line": 225,
-          "end": 259
+          "line": 224,
+          "end": 258
         },
         {
           "name": "*accountAPI.remind",
-          "line": 261,
-          "end": 344
+          "line": 260,
+          "end": 343
         }
       ],
       "types": [
@@ -408,25 +408,25 @@
     },
     {
       "path": "backend/cmd/server/homework.go",
-      "sha256": "3c45565475167d01852d52915dd854eb32d915c587b7c87e275f7e6ad4f745d4",
+      "sha256": "8e07f9cdbb1d42bd72aedc6a5030d711253090bacb41ca8ae1911ca2291279e1",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
           "name": "teacherHomework",
           "line": 11,
-          "end": 58
+          "end": 61
         },
         {
           "name": "teacherOverview",
-          "line": 60,
-          "end": 80
+          "line": 63,
+          "end": 83
         }
       ],
       "types": []
     },
     {
       "path": "backend/cmd/server/learning.go",
-      "sha256": "7d6006874a772776f219aa5f2fdbf2807aba965f9d91351964a604848f566966",
+      "sha256": "11aef21c13c79c6ba7bd36d357dab2b4b7180e8714d6206b545cda95de18679f",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [
         {
@@ -437,22 +437,22 @@
         {
           "name": "assignmentAction",
           "line": 72,
-          "end": 152
+          "end": 153
         },
         {
           "name": "attempts",
-          "line": 154,
-          "end": 260
+          "line": 155,
+          "end": 261
         },
         {
           "name": "reviewCondition",
-          "line": 262,
-          "end": 264
+          "line": 263,
+          "end": 265
         },
         {
           "name": "answerWrite",
-          "line": 266,
-          "end": 333
+          "line": 267,
+          "end": 334
         }
       ],
       "types": []
@@ -497,7 +497,7 @@
     },
     {
       "path": "backend/cmd/server/main.go",
-      "sha256": "43e48fee2309a48495e2f16c3f826c7501b796f0fc1625f30ce611f10532ab23",
+      "sha256": "be1ef01e321e7e59657f2ba31b0aeecc735c74247ef5d12eed3ce97f08abca96",
       "note": "Backend 01 — Запуск и HTTP.md",
       "functions": [
         {
@@ -564,7 +564,7 @@
     },
     {
       "path": "backend/cmd/server/teacher.go",
-      "sha256": "bda22f9717e05cae59a230c63fc14f733693b2acbba17ac0441428aa9ecb0804",
+      "sha256": "8b86c34d190a91af11fab9ae817dbd7c87bb3aa583a70ef232c500d5fce8cf5d",
       "note": "Backend 05 — Банк и материалы.md",
       "functions": [
         {
@@ -590,17 +590,17 @@
         {
           "name": "publicTasks",
           "line": 225,
-          "end": 249
+          "end": 257
         },
         {
           "name": "pickTeacherTasks",
-          "line": 251,
-          "end": 289
+          "line": 259,
+          "end": 297
         },
         {
           "name": "optionalTaskID",
-          "line": 291,
-          "end": 300
+          "line": 299,
+          "end": 308
         }
       ],
       "types": []
@@ -861,7 +861,7 @@
     },
     {
       "path": "backend/internal/db/account_security.go",
-      "sha256": "94714a07712f724d3b1b770b50a271cb5e8ebdf133b9ff2605c0bd6a3d79318d",
+      "sha256": "27f104dcff895068722a20dd9ed84d68f1dabf26d8e15ff78a740fc93caa5034",
       "note": "Backend 03 — Аккаунт и безопасность.md",
       "functions": [
         {
@@ -905,39 +905,40 @@
           "end": 162
         },
         {
-          "name": "*DB.IssuePasswordReset",
-          "line": 165,
-          "end": 180
+          "name": "*DB.ReservePasswordReset",
+          "line": 172,
+          "end": 187
+        },
+        {
+          "name": "*DB.ActivatePasswordReset",
+          "line": 190,
+          "end": 205
         },
         {
           "name": "*DB.IsPasswordResetValid",
-          "line": 182,
-          "end": 188
-        },
-        {
-          "name": "*DB.DiscardPasswordReset",
-          "line": 190,
-          "end": 194
+          "line": 207,
+          "end": 213
         },
         {
           "name": "*DB.ConsumePasswordReset",
-          "line": 196,
-          "end": 210
+          "line": 215,
+          "end": 229
         },
         {
           "name": "*DB.GetStudentTelegramForTeacher",
-          "line": 212,
-          "end": 224
+          "line": 231,
+          "end": 243
         }
       ],
       "types": [
         "AccountSettings",
-        "TelegramProof"
+        "TelegramProof",
+        "PasswordResetRequest"
       ]
     },
     {
       "path": "backend/internal/db/assignments.go",
-      "sha256": "566f056aa4ee3d2b355bf25e57dd9e557799a6a20a28bbc6173cc63448d22cd1",
+      "sha256": "dfe70a449b10d12e68d7c09741a17255e9db53d716db239bab2c980d2febbcc2",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [
         {
@@ -993,84 +994,84 @@
         {
           "name": "*DB.GetAssignment",
           "line": 234,
-          "end": 247
+          "end": 256
         },
         {
           "name": "*DB.ListStudentAssignments",
-          "line": 249,
-          "end": 251
+          "line": 258,
+          "end": 260
         },
         {
           "name": "*DB.ListStudentAssignmentsByTab",
-          "line": 252,
-          "end": 254
+          "line": 261,
+          "end": 263
         },
         {
           "name": "*DB.ListTeacherAssignments",
-          "line": 255,
-          "end": 257
+          "line": 264,
+          "end": 266
         },
         {
           "name": "*DB.listAssignments",
-          "line": 258,
-          "end": 322
+          "line": 267,
+          "end": 331
         },
         {
           "name": "*DB.SetAssignmentStatus",
-          "line": 324,
-          "end": 339
+          "line": 333,
+          "end": 348
         },
         {
           "name": "*DB.CloseAssignment",
-          "line": 341,
-          "end": 343
+          "line": 350,
+          "end": 352
         },
         {
           "name": "*DB.UpdateAssignmentDeadline",
-          "line": 345,
-          "end": 357
+          "line": 354,
+          "end": 366
         },
         {
           "name": "scanAttempt",
-          "line": 360,
-          "end": 367
+          "line": 369,
+          "end": 376
         },
         {
           "name": "attemptForActor",
-          "line": 369,
-          "end": 380
+          "line": 378,
+          "end": 389
         },
         {
           "name": "createAttempt",
-          "line": 382,
-          "end": 399
+          "line": 391,
+          "end": 408
         },
         {
           "name": "*DB.StartOrResumeAttempt",
-          "line": 401,
-          "end": 432
+          "line": 410,
+          "end": 441
         },
         {
           "name": "*DB.ReopenAttempt",
-          "line": 435,
-          "end": 462
-        },
-        {
-          "name": "*DB.GetAttempt",
-          "line": 464,
+          "line": 444,
           "end": 471
         },
         {
-          "name": "*DB.ListAssignmentAttempts",
+          "name": "*DB.GetAttempt",
           "line": 473,
-          "end": 497
+          "end": 480
+        },
+        {
+          "name": "*DB.ListAssignmentAttempts",
+          "line": 482,
+          "end": 506
         }
       ],
       "types": []
     },
     {
       "path": "backend/internal/db/attempt_answers.go",
-      "sha256": "d592b73326a1ebc393533ba780b613452565cfb3e8f903e9f2420ee70535981b",
+      "sha256": "6d402aa86994473e41d796857fe804030016a31c218d61f6c5709ff9da0bd2e6",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [
         {
@@ -1096,42 +1097,42 @@
         {
           "name": "*DB.SubmitAttempt",
           "line": 92,
-          "end": 122
+          "end": 123
         },
         {
           "name": "teacherAttempt",
-          "line": 124,
-          "end": 133
+          "line": 125,
+          "end": 134
         },
         {
           "name": "*DB.AutoGradeAnswer",
-          "line": 136,
-          "end": 164
+          "line": 137,
+          "end": 165
         },
         {
           "name": "scoreMinor",
-          "line": 166,
-          "end": 184
+          "line": 167,
+          "end": 185
         },
         {
           "name": "*DB.ReviewAnswer",
-          "line": 187,
-          "end": 223
+          "line": 188,
+          "end": 224
         },
         {
           "name": "*DB.PublishAttemptResult",
-          "line": 225,
-          "end": 248
+          "line": 226,
+          "end": 249
         },
         {
           "name": "*DB.GetAttemptAnswers",
-          "line": 251,
-          "end": 296
+          "line": 252,
+          "end": 297
         },
         {
           "name": "*DB.GetTeacherLiveState",
-          "line": 299,
-          "end": 348
+          "line": 300,
+          "end": 349
         }
       ],
       "types": []
@@ -1372,23 +1373,24 @@
     },
     {
       "path": "backend/internal/db/homework.go",
-      "sha256": "26c14dd3e24f8d6c834044bfdee288fca70c9164304fdb0e52b7f1e61654f4b5",
+      "sha256": "0df01ab244b131ac42f8d3da89c2c26ffef3b58aea7cce1f2a3a94844abe8fa6",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
           "name": "*DB.ListTeacherHomework",
-          "line": 37,
-          "end": 43
+          "line": 47,
+          "end": 53
         },
         {
           "name": "*DB.TeacherHomeworkPage",
-          "line": 45,
-          "end": 115
+          "line": 55,
+          "end": 144
         }
       ],
       "types": [
         "HomeworkProgress",
         "HomeworkRow",
+        "HomeworkFilter",
         "HomeworkPage"
       ]
     },
@@ -1437,7 +1439,7 @@
     },
     {
       "path": "backend/internal/db/learning_models.go",
-      "sha256": "335a24196e987c0e1b44cd71127d9b85baea222f6bcd0dfb005742a07199ecce",
+      "sha256": "4d3821b8da8cd086d126608b3d875ed53bc30a30880936971200a272ca4811e4",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [],
       "types": [
@@ -1531,13 +1533,13 @@
     },
     {
       "path": "backend/internal/db/result_summary.go",
-      "sha256": "c4bbc3510a86fc2160e6a2aeacf182027cc61d744cc8272683f5adec014e6172",
+      "sha256": "f3b274cc3976e009206ae14739789f335b8388b074f7f2cec7021d109b472b60",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
           "name": "*DB.GetResultSummary",
-          "line": 83,
-          "end": 204
+          "line": 84,
+          "end": 206
         }
       ],
       "types": [
@@ -1549,6 +1551,28 @@
         "ResultSummary",
         "ResultDay",
         "ResultWeek"
+      ]
+    },
+    {
+      "path": "backend/internal/db/task_blocks.go",
+      "sha256": "55e0325a83aca30bc8255b8093ff0a26f5efacfc73005aac2f3503341be34f9f",
+      "note": "Backend 05 — Банк и материалы.md",
+      "functions": [
+        {
+          "name": "taskBlock",
+          "line": 29,
+          "end": 61
+        },
+        {
+          "name": "*DB.TaskRelatedBlocks",
+          "line": 63,
+          "end": 122
+        }
+      ],
+      "types": [
+        "RelatedTask",
+        "RelatedTaskBlock",
+        "taskBlockKey"
       ]
     },
     {
@@ -1785,7 +1809,7 @@
     },
     {
       "path": "backend/internal/db/teacher_people.go",
-      "sha256": "0b7a2f0b490b8dd884c686e68faa1cb7366faf0186d395e17aa3608e8f0192a4",
+      "sha256": "82ad7bdfeda4d9959c2bea30e624a01555a95cecd9e8795b797472ff56cab61f",
       "note": "Backend 04 — Ученики и группы.md",
       "functions": [
         {
@@ -1830,14 +1854,15 @@
         },
         {
           "name": "*DB.ListGroupWork",
-          "line": 196,
-          "end": 223
+          "line": 205,
+          "end": 239
         }
       ],
       "types": [
         "StudentCardSettings",
         "StudentCardPatch",
         "StudentBoardCard",
+        "GroupWorkRow",
         "GroupWorkPage"
       ]
     },
@@ -2025,103 +2050,103 @@
     },
     {
       "path": "backend/internal/db/worksheets.go",
-      "sha256": "9fed5838b66acbaa2e366edf6067ee76a1f6b9f35f716c14d90264666488b398",
+      "sha256": "2b87880f50f27781a6940ef7a025333ab72f190dce9620c32eb6226ccb8872c7",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
           "name": "scanWorksheet",
-          "line": 48,
-          "end": 52
+          "line": 57,
+          "end": 61
         },
         {
           "name": "worksheetError",
-          "line": 54,
-          "end": 68
-        },
-        {
-          "name": "worksheetText",
-          "line": 70,
+          "line": 63,
           "end": 77
         },
         {
-          "name": "worksheetIDs",
+          "name": "worksheetText",
           "line": 79,
-          "end": 84
+          "end": 86
+        },
+        {
+          "name": "worksheetIDs",
+          "line": 88,
+          "end": 93
         },
         {
           "name": "*DB.CreateWorksheet",
-          "line": 87,
-          "end": 96
+          "line": 96,
+          "end": 105
         },
         {
           "name": "*DB.GetWorksheet",
-          "line": 99,
-          "end": 104
+          "line": 108,
+          "end": 113
         },
         {
           "name": "*DB.ListWorksheets",
-          "line": 107,
-          "end": 109
+          "line": 116,
+          "end": 118
         },
         {
           "name": "*DB.ListFilteredWorksheets",
-          "line": 111,
-          "end": 144
+          "line": 120,
+          "end": 153
         },
         {
           "name": "*DB.mutateWorksheet",
-          "line": 146,
-          "end": 169
+          "line": 155,
+          "end": 178
         },
         {
           "name": "*DB.UpdateWorksheet",
-          "line": 172,
-          "end": 192
+          "line": 181,
+          "end": 201
         },
         {
           "name": "*DB.PublishWorksheet",
-          "line": 195,
-          "end": 205
+          "line": 204,
+          "end": 214
         },
         {
           "name": "*DB.ArchiveWorksheet",
-          "line": 208,
-          "end": 216
+          "line": 217,
+          "end": 225
         },
         {
           "name": "*DB.CloneWorksheet",
-          "line": 219,
-          "end": 237
+          "line": 228,
+          "end": 246
         },
         {
           "name": "*DB.UpdateWorksheetItem",
-          "line": 242,
-          "end": 260
+          "line": 251,
+          "end": 269
         },
         {
           "name": "*DB.AddWorksheetItem",
-          "line": 263,
-          "end": 294
+          "line": 272,
+          "end": 303
         },
         {
           "name": "*DB.ListWorksheetItems",
-          "line": 297,
-          "end": 319
+          "line": 306,
+          "end": 328
         },
         {
           "name": "*DB.RemoveWorksheetItem",
-          "line": 322,
-          "end": 337
+          "line": 331,
+          "end": 346
         },
         {
           "name": "*DB.ReorderWorksheetItems",
-          "line": 340,
-          "end": 365
+          "line": 349,
+          "end": 374
         },
         {
           "name": "publishWorksheet",
-          "line": 367,
-          "end": 385
+          "line": 376,
+          "end": 394
         }
       ],
       "types": [
@@ -2199,7 +2224,7 @@
     },
     {
       "path": "backend/internal/learningdata/dto.go",
-      "sha256": "0144e1cd833f46c3c1a608c090c590bf1d22f3191402220801e98871dee32038",
+      "sha256": "727ec231e348bde157da694cd8c20db3b07267f55df1bcac1f38a9a73202df70",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [],
       "types": [
@@ -2217,7 +2242,7 @@
     },
     {
       "path": "backend/internal/learningdata/service.go",
-      "sha256": "3f2a11ca07145caa4c5ff2b62fec66468c83a2e6dc6c1062d9e2b53a2d97e12f",
+      "sha256": "e094d7ff75244d13a1cc01e88a213d586c50898072b7d18bc56222b933fceeac",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [
         {
@@ -2323,17 +2348,17 @@
         {
           "name": "ToAssignmentDTO",
           "line": 178,
-          "end": 198
+          "end": 199
         },
         {
           "name": "ToAttemptDTO",
-          "line": 201,
-          "end": 213
+          "line": 202,
+          "end": 214
         },
         {
           "name": "ToTeacherAnswerDTO",
-          "line": 216,
-          "end": 235
+          "line": 217,
+          "end": 236
         }
       ],
       "types": [
@@ -2408,7 +2433,7 @@
     },
     {
       "path": "backend/internal/worksheetdata/dto.go",
-      "sha256": "41fb46bc6956927dbd069ca6ab039a5af6513ade3b1ca8f0062c8728e6f981d3",
+      "sha256": "3373ccb346a5485bdc5dbeefbf159d1f7c8bef052cf96005235666f3dcc8f189",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [],
       "types": [
@@ -2426,7 +2451,7 @@
     },
     {
       "path": "backend/internal/worksheetdata/service.go",
-      "sha256": "1072f767b1f3a7055310dd5d7389b5f3e4958c73195c8347cb7737b0d4cb6009",
+      "sha256": "17410099760ad8775207950e9391c43d8e1062953f3fe6f76210d6ce0770b215",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
@@ -2497,17 +2522,17 @@
         {
           "name": "ToWorksheetDTO",
           "line": 118,
-          "end": 131
+          "end": 132
         },
         {
           "name": "ToWorksheetItemDTO",
-          "line": 134,
-          "end": 146
+          "line": 135,
+          "end": 147
         },
         {
           "name": "ToWorksheetDetailDTO",
-          "line": 149,
-          "end": 156
+          "line": 150,
+          "end": 157
         }
       ],
       "types": [
@@ -2693,6 +2718,16 @@
       "path": "backend/internal/db/migrations/000018_teacher_people.up.sql",
       "sha256": "be499e68bc49289a5b4a5334e430ea55235b2d401bda4d58097d67408ea4fa18",
       "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000019_submission_deadline.down.sql",
+      "note": "Backend 02 — Данные и миграции.md",
+      "sha256": "e182ea5a0cb4b387940440108b3a5e64210607c64dc72d580c1442e80b27141d"
+    },
+    {
+      "path": "backend/internal/db/migrations/000019_submission_deadline.up.sql",
+      "note": "Backend 02 — Данные и миграции.md",
+      "sha256": "9c9d7d7fdd987bcc0a7120631bb997813456275108bd70ec20d92883aedb5ba8"
     }
   ]
 }

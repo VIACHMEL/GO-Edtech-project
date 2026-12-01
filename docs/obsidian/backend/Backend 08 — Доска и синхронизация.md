@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Доска и синхронизация

@@ -239,9 +239,18 @@ func (db *DB) GetAssignment(ctx context.Context, actor, id int64) (*Assignment, 
 		if err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT w.title, w.subject, u.name FROM worksheets w
-			JOIN users u ON u.id=$2 WHERE w.id=$1`, result.WorksheetID, result.StudentID).
-			Scan(&result.WorksheetTitle, &result.Subject, &result.StudentName)
+		return tx.QueryRow(ctx, `SELECT w.title, w.subject, u.name, latest.id, latest.status,
+   CASE WHEN latest.id IS NOT NULL THEN jsonb_build_object('saved', progress.saved, 'total', progress.total) END,
+   ($3=a.assigned_by AND u.status='active' AND u.telegram_id IS NOT NULL AND u.telegram_reminders
+    AND a.status='active' AND (a.due_at IS NULL OR a.due_at>=now())
+    AND coalesce(latest.status,'draft')='draft')
+   FROM assignments a JOIN worksheets w ON w.id=a.worksheet_id JOIN users u ON u.id=a.student_id
+   LEFT JOIN LATERAL (SELECT id,status FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) latest ON true
+   LEFT JOIN LATERAL (SELECT count(*) AS total,
+    count(*) FILTER (WHERE coalesce(answer_text,'')<>'' OR (answer_data IS NOT NULL AND answer_data<>'null'::jsonb)) AS saved
+    FROM attempt_answers WHERE attempt_id=latest.id) progress ON latest.id IS NOT NULL
+   WHERE a.id=$1 AND a.student_id=$2`, result.ID, result.StudentID, actor).
+			Scan(&result.WorksheetTitle, &result.Subject, &result.StudentName, &result.AttemptID, &result.AttemptStatus, &result.Progress, &result.CanRemind)
 	})
 	return result, err
 }

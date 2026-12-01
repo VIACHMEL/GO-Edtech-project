@@ -128,3 +128,16 @@ class HistoryTests(SimpleTestCase):
         response = self.client.get("/student/comments/")
         self.assertEqual(response.status_code, 403)
         api.assert_called_once_with("/api/v1/me", "session")
+
+    @patch("backend_client.get_json")
+    def test_unknown_historical_deadlines_are_explained_without_inventing_a_rate(self, api):
+        api.side_effect = [
+            {"id": 5, "role": "student"},
+            {"summary": {"count": 3, "score": "2.00", "maximum": "3.00", "percent": 67},
+             "history": [], "recent": [], "by_student": [], "by_task_number": [], "next_cursor": "",
+             "timed": 0, "on_time": 0, "timing_unknown": 3},
+        ]
+        response = self.client.get("/student/statistics/")
+        self.assertContains(response, "Для 3 старых попыток")
+        self.assertContains(response, "не включены в показатели своевременности")
+        self.assertIsNone(response.context["on_time_rate"])

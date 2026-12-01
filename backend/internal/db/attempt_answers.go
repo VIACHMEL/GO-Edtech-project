@@ -111,6 +111,7 @@ func (db *DB) SubmitAttempt(ctx context.Context, student, attemptID int64) (*Att
 		}
 		result, err = scanAttempt(tx.QueryRow(ctx, `WITH submission_time AS (SELECT clock_timestamp() AS at)
 		UPDATE attempts SET status='submitted',submitted_at=s.at,
+ had_deadline=(SELECT due_at IS NOT NULL FROM assignments WHERE id=attempts.assignment_id),
 		is_late=(SELECT due_at IS NOT NULL AND s.at>due_at FROM assignments WHERE id=attempts.assignment_id)
 		FROM submission_time s WHERE id=$1 RETURNING `+attemptColumns, attemptID))
 		return err

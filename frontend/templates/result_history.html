@@ -30,6 +30,7 @@
     <a class="text-link" href="{% if teacher %}{% url 'teacher-statistics' %}{% else %}{% url 'student-statistics' %}{% endif %}">Сбросить</a>
 </form>
 </section>
+{% if timing_unknown %}<p class="form-notice" role="status">Для {{ timing_unknown }} старых попыток наличие срока при сдаче не зафиксировано. Они не включены в показатели своевременности.</p>{% endif %}
 {% if summary.count %}
     <div class="stats-strip statistics-metrics" id="statistics-overview" aria-label="Итоги за выбранный период">
         <div><strong>{% if summary.percent is not None %}{{ summary.percent }}%{% else %}—{% endif %}</strong><span>Доля набранных баллов · {{ summary.score }} из {{ summary.maximum }}</span></div>

@@ -69,7 +69,7 @@ func assignments(w http.ResponseWriter, r *http.Request, store *db.DB, sessions 
 	sendJSON(w, 200, result)
 }
 
-func assignmentAction(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+func assignmentAction(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions, telegramEnabled bool) {
 	user, err := currentUser(r, store, sessions)
 	if err != nil {
 		sendError(w, err)
@@ -87,6 +87,7 @@ func assignmentAction(w http.ResponseWriter, r *http.Request, store *db.DB, sess
 				sendError(w, err)
 				return
 			}
+			result.CanRemind = telegramEnabled && result.CanRemind
 			sendJSON(w, 200, learningdata.ToAssignmentDTO(result))
 			return
 		}

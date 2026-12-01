@@ -26,6 +26,11 @@ func sourceYear(comment string) int {
 
 func prepareExamTask(source KompegeTask, number int) (*db.Task, error) {
 	suffix := ""
+	blockID, common := "", ""
+	if source.Number == 19 {
+		blockID = fmt.Sprintf("https://kompege.ru/api/v1/task/%d", source.ID)
+		common = htmlToText(cleanHTML(source.Text))
+	}
 	if number != source.Number {
 		if source.Number != 19 || (number != 20 && number != 21) {
 			return nil, fmt.Errorf("номер %d отсутствует у исходного задания", number)
@@ -57,6 +62,10 @@ func prepareExamTask(source KompegeTask, number int) (*db.Task, error) {
 	}
 	if reason := taskQualityProblem(source, task); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
+	}
+	if blockID != "" {
+		task.Metadata["related_block_id"] = blockID
+		task.Metadata["related_block_common_text"] = common
 	}
 	task.SourceURL += suffix
 	return task, nil

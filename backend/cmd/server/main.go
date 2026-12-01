@@ -196,7 +196,7 @@ func main() {
 		"PUT /api/v1/assignments/{id}/{action}",
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			assignmentAction(w, r, store, sessionStore)
+			assignmentAction(w, r, store, sessionStore, account.telegram != nil)
 		})
 	}
 	for _, pattern := range []string{

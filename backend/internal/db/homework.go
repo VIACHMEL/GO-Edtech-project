@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type HomeworkProgress struct {
@@ -17,6 +18,7 @@ type HomeworkRow struct {
 	WorksheetID   int64             `json:"worksheet_id"`
 	StudentID     int64             `json:"student_id"`
 	Title         string            `json:"worksheet_title"`
+	StudentName   string            `json:"student_name"`
 	Subject       string            `json:"subject"`
 	Distribution  string            `json:"distribution_id"`
 	DueAt         *time.Time        `json:"due_at"`
@@ -26,6 +28,14 @@ type HomeworkRow struct {
 	SubmittedAt   *time.Time        `json:"submitted_at,omitempty"`
 	CanRemind     bool              `json:"can_remind"`
 	Progress      *HomeworkProgress `json:"progress"`
+}
+
+type HomeworkFilter struct {
+	StudentID    int64
+	BeforeID     int64
+	Limit        int
+	Tab          string
+	Distribution string
 }
 
 type HomeworkPage struct {
@@ -39,11 +49,23 @@ func (db *DB) ListTeacherHomework(ctx context.Context, teacher, student, before 
 	if activeOnly {
 		tab = "active"
 	}
-	return db.TeacherHomeworkPage(ctx, teacher, student, before, limit, tab)
+	return db.TeacherHomeworkPage(ctx, teacher, HomeworkFilter{StudentID: student, BeforeID: before, Limit: limit, Tab: tab})
 }
 
-func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher, student, before int64, limit int, tab string) (HomeworkPage, error) {
+func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter HomeworkFilter) (HomeworkPage, error) {
 	var page HomeworkPage
+	student, before, limit, tab := filter.StudentID, filter.BeforeID, filter.Limit, filter.Tab
+	switch tab {
+	case "deliveries", "active", "completed", "review", "reviewed", "lesson":
+	default:
+		return page, ErrValidation
+	}
+	if filter.Distribution != "" {
+		var id pgtype.UUID
+		if id.Scan(filter.Distribution) != nil || !id.Valid || tab != "deliveries" || student != 0 || before != 0 {
+			return page, ErrValidation
+		}
+	}
 	if student < 0 || before < 0 || limit < 1 || limit > 100 {
 		return page, ErrValidation
 	}
@@ -62,16 +84,18 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher, student, before 
 		// whose links were removed, so dropping visibility cannot move a delivery.
 		return tx.QueryRow(ctx, `
 			WITH visible AS (
-				SELECT a.id, a.student_id, a.worksheet_id, a.distribution_id, a.due_at, a.status,
+				SELECT a.id, a.student_id, u.name AS student_name, a.worksheet_id, a.distribution_id, a.due_at, a.status,
 					latest.id AS attempt_id, latest.status AS attempt_status, latest.submitted_at,
-					(u.telegram_id IS NOT NULL AND u.telegram_reminders) AS can_remind
+					(u.status='active' AND u.telegram_id IS NOT NULL AND u.telegram_reminders
+						AND a.status='active' AND (a.due_at IS NULL OR a.due_at>=now())
+						AND coalesce(latest.status,'draft')='draft') AS can_remind
 				FROM assignments a JOIN teacher_students ts
 					ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'
 				JOIN users u ON u.id=a.student_id
 				LEFT JOIN LATERAL (
 					SELECT id, status, submitted_at FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1
 				) latest ON true
-				WHERE a.assigned_by=$1
+				WHERE a.assigned_by=$1 AND ($6::text='' OR a.distribution_id=NULLIF($6,'')::uuid)
 			), matching_distributions AS (
 				SELECT DISTINCT distribution_id FROM visible
 				WHERE $5::text='deliveries' AND ($2::bigint=0 OR student_id=$2)
@@ -84,6 +108,8 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher, student, before 
 				WHERE ($2=0 OR student_id=$2) AND CASE $5
 					WHEN 'active' THEN status='active' AND (due_at IS NULL OR due_at>=now())
 						AND coalesce(attempt_status,'draft')='draft'
+					WHEN 'lesson' THEN status='active' AND (due_at IS NULL OR due_at>=now())
+						AND attempt_id IS NOT NULL AND attempt_status='draft'
 					WHEN 'completed' THEN status<>'active' OR due_at<now() OR attempt_status IN ('submitted','reviewed')
 					WHEN 'review' THEN attempt_status='submitted'
 					WHEN 'reviewed' THEN attempt_status='reviewed'
@@ -94,7 +120,7 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher, student, before 
 			), selected AS (
 				SELECT key, distribution_id FROM candidates ORDER BY key DESC LIMIT $4
 			), details AS (
-				SELECT selected.key, a.id, a.student_id, a.worksheet_id, a.distribution_id, a.can_remind,
+				SELECT selected.key, a.id, a.student_id, a.student_name, a.worksheet_id, a.distribution_id, a.can_remind,
 					w.title AS worksheet_title, w.subject, a.status, a.due_at,
 					a.attempt_status, a.attempt_id, a.submitted_at,
 					CASE WHEN a.attempt_id IS NOT NULL THEN jsonb_build_object('saved', progress.saved, 'total', progress.total) END AS progress
@@ -109,7 +135,10 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher, student, before 
 			SELECT (SELECT count(*) FROM buckets),
 				CASE WHEN (SELECT count(*) FROM candidates)>$4 THEN (SELECT min(key) FROM selected) END,
 				coalesce((SELECT jsonb_agg(to_jsonb(details)-'key' ORDER BY key DESC, id DESC) FROM details), '[]'::jsonb)
-		`, teacher, student, before, limit, tab).Scan(&page.Total, &page.NextBeforeID, &page.Rows)
+		`, teacher, student, before, limit, tab, filter.Distribution).Scan(&page.Total, &page.NextBeforeID, &page.Rows)
 	})
+	if err == nil && filter.Distribution != "" && page.Total == 0 {
+		return page, ErrNotFound
+	}
 	return page, err
 }

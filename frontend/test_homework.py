@@ -123,6 +123,8 @@ class HomeworkTests(SimpleTestCase):
             {"total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active",
                                   "distribution_id": "delivery", "progress": {"total": 3, "saved": 2}}]},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+            {"total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active",
+                                  "distribution_id": "delivery", "progress": {"total": 3, "saved": 2}}]},
             [{"id": 13, "status": "draft", "attempt_no": 1}],
         ]
         response = self.client.get("/teacher/assignments/?assignment=8")
@@ -241,3 +243,50 @@ class HomeworkTests(SimpleTestCase):
         response = self.client.get("/teacher/calendar/")
         self.assertEqual(response.status_code, 403)
         api.assert_called_once_with("/api/v1/me", "session")
+
+    @patch("backend_client.get_json")
+    def test_direct_link_loads_all_recipients_outside_the_list_page(self, api):
+        key = "34a09dc1-32de-499a-aef4-33a373890123"
+        recipients = [
+            {"id": 8, "student_id": 5, "worksheet_title": "Групповые графики", "status": "active",
+             "distribution_id": key, "due_at": "2030-12-20T15:00:00Z", "attempt_status": "draft", "attempt_id": 13,
+             "progress": {"saved": 0, "total": 2}, "can_remind": True},
+            {"id": 9, "student_id": 6, "worksheet_title": "Групповые графики", "status": "active",
+             "distribution_id": key, "due_at": "2030-12-21T15:00:00Z", "attempt_status": "submitted", "attempt_id": 14,
+             "progress": {"saved": 1, "total": 2}, "can_remind": False},
+        ]
+        data = {
+            "/api/v1/me": {"id": 2, "role": "teacher"},
+            "/api/v1/teacher/homework?limit=20&tab=deliveries": {"total": 100, "rows": []},
+            "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Маша"}, {"id": 6, "name": "Петя"}]},
+            "/api/v1/assignments/8": recipients[0],
+            "/api/v1/teacher/homework?distribution_id=" + key: {"total": 1, "rows": recipients},
+            "/api/v1/assignments/8/attempts": [{"id": 13, "status": "draft", "attempt_no": 1}],
+        }
+        api.side_effect = lambda path, token: data[path]
+        response = self.client.get("/teacher/assignments/?assignment=8")
+        self.assertContains(response, "Получатели · 2")
+        self.assertContains(response, "Сдано 1 из 2")
+        self.assertContains(response, "Разные сроки")
+        self.assertContains(response, "Маша")
+        self.assertContains(response, "Петя")
+        self.assertContains(response, 'data-open-dialog="remind-8"')
+        self.assertNotContains(response, 'data-open-dialog="remind-9"')
+        self.assertContains(response, "20.12.2030, 18:00")
+        self.assertContains(response, "21.12.2030, 18:00")
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    @patch("backend_client.get_json")
+    def test_lesson_filter_is_sent_to_go_before_pagination(self, api):
+        data = {
+            "/api/v1/me": {"id": 2, "role": "teacher"},
+            "/api/v1/teacher/homework?limit=20&tab=lesson&before_id=30": {
+                "total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_title": "Начатый черновик",
+                                      "status": "active", "attempt_status": "draft", "attempt_id": 13}],
+            },
+            "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Маша"}]},
+        }
+        api.side_effect = lambda path, token: data[path]
+        response = self.client.get("/teacher/reviews/?tab=lesson&before_id=30")
+        self.assertContains(response, "Начатый черновик")
+        api.assert_any_call("/api/v1/teacher/homework?limit=20&tab=lesson&before_id=30", "session")

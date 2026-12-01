@@ -102,6 +102,8 @@ func connectedFixture(t *testing.T) *apiFixture {
 	}
 	f.account.register(f.mux)
 	for pattern, handler := range map[string]func(http.ResponseWriter, *http.Request, *db.DB, *sessions){
+		"GET /api/v1/teacher/tasks":                         teacherTasks,
+		"GET /api/v1/teacher/worksheets":                    worksheets,
 		"GET /api/v1/results/summary":                       resultSummary,
 		"GET /api/v1/teacher/students/{id}/settings":        studentSettings,
 		"PUT /api/v1/teacher/students/{id}/settings":        studentSettings,
@@ -119,6 +121,12 @@ func connectedFixture(t *testing.T) *apiFixture {
 	} {
 		f.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { handler(w, r, store, f.account.sessions) })
 	}
+	f.mux.HandleFunc("GET /api/v1/teacher/homework", func(w http.ResponseWriter, r *http.Request) {
+		teacherHomework(w, r, store, f.account.sessions, f.account.telegram != nil)
+	})
+	f.mux.HandleFunc("GET /api/v1/assignments/{id}", func(w http.ResponseWriter, r *http.Request) {
+		assignmentAction(w, r, store, f.account.sessions, f.account.telegram != nil)
+	})
 	return f
 }
 

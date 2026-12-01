@@ -75,6 +75,9 @@ func TestPrepareExamSubtaskPreservesCommonPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if task.Metadata["related_block_id"] != "https://kompege.ru/api/v1/task/31516" || task.Metadata["related_block_common_text"] != "Правила игры." {
+		t.Fatal("missing block provenance", task.Metadata)
+	}
 	if task.TaskNumber != 20 || task.Answer != "42" ||
 		task.Metadata["exam_part"] != 1 ||
 		task.SourceURL != "https://kompege.ru/api/v1/task/31516#20" ||

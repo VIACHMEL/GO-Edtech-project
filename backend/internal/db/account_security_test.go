@@ -94,10 +94,14 @@ func TestPasswordResetSingleUseAndRevokesAccessSQLIntegration(t *testing.T) {
 	f := newBlock1Fixture(t)
 	user := f.newUser("teacher", "Teacher")
 	hash := fmt.Sprint(f.stamp)
-	if _, err := f.db.IssuePasswordReset(f.ctx, user.Email, hash); err != nil {
+	request, err := f.db.ReservePasswordReset(f.ctx, user.Email)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.IssuePasswordReset(f.ctx, user.Email, hash+"next"); !errors.Is(err, ErrNotFound) {
+	if err := f.db.ActivatePasswordReset(f.ctx, request, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.ReservePasswordReset(f.ctx, user.Email); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("could immediately reissue a reset: %v", err)
 	}
 	if err := f.db.ConsumePasswordReset(f.ctx, hash, "new-password-hash"); err != nil {
@@ -121,5 +125,70 @@ func TestUpdateUserNamePreservesGradeSQLIntegration(t *testing.T) {
 	got, err := f.db.UpdateUserName(f.ctx, user.ID, "Updated")
 	if err != nil || got.Name != "Updated" || got.Grade == nil || *got.Grade != 11 {
 		t.Fatalf("name update did not preserve grade: %+v, %v", got, err)
+	}
+}
+
+func TestResetActivationCannotRestoreConsumedOrSupersededAccess(t *testing.T) {
+	f := newBlock1Fixture(t)
+	user := f.newUser("student", "Reset")
+	reserve := func() *PasswordResetRequest {
+		t.Helper()
+		if _, err := f.pool.Exec(f.ctx, "UPDATE users SET password_reset_requested_at=NOW()-INTERVAL '2 minutes' WHERE id=$1", user.ID); err != nil {
+			t.Fatal(err)
+		}
+		request, err := f.db.ReservePasswordReset(f.ctx, user.Email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return request
+	}
+	check := func(hash string, want bool) {
+		t.Helper()
+		got, err := f.db.IsPasswordResetValid(f.ctx, hash)
+		if err != nil || got != want {
+			t.Fatalf("%s valid=%v, want=%v: %v", hash, got, want, err)
+		}
+	}
+	first := reserve()
+	if err := f.db.ActivatePasswordReset(f.ctx, first, "first"); err != nil {
+		t.Fatal(err)
+	}
+	second := reserve()
+	check("first", true)
+	if err := f.db.ConsumePasswordReset(f.ctx, "first", "changed-hash"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.ActivatePasswordReset(f.ctx, second, "second"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("consumed access restored", err)
+	}
+	check("second", false)
+	third := reserve()
+	if err := f.db.ActivatePasswordReset(f.ctx, third, "third"); err != nil {
+		t.Fatal(err)
+	}
+	fourth := reserve()
+	fifth := reserve()
+	if err := f.db.ActivatePasswordReset(f.ctx, fourth, "fourth"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("superseded reset activated", err)
+	}
+	check("third", true)
+	if err := f.db.ActivatePasswordReset(f.ctx, fifth, "fifth"); err != nil {
+		t.Fatal(err)
+	}
+	check("third", false)
+	check("fifth", true)
+	sixth := reserve()
+	if _, err := f.db.ChangePassword(f.ctx, user.ID, sixth.AuthVersion, "cabinet-password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.ActivatePasswordReset(f.ctx, sixth, "sixth"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("password change did not cancel pending reset", err)
+	}
+	seventh := reserve()
+	if err := f.db.DisableUser(f.ctx, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.ActivatePasswordReset(f.ctx, seventh, "seventh"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("disabled user reset activated", err)
 	}
 }

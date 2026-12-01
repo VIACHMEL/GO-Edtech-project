@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Ограничения и проверки
@@ -16,18 +16,17 @@ snapshot_date: 2026-11-30
 ## Текущий результат проверки
 
 
-30.11.2026 в рамках подготовки этой карты выполнен `go test ./...` из backend с временным GOCACHE, **без EDTECH_TEST_DSN и без запуска служб**. Результат: `cmd/server` не собрался:
+01.12.2026 на текущем рабочем дереве выполнены и прошли:
 
-```text
-cmd/server/integrations_test.go:125:12: undefined: testSMTP
-FAIL .../backend/cmd/server [build failed]
-```
+- `go test -count=1 ./...` с отдельной PostgreSQL и EDTECH_TEST_DSN: интеграционные сценарии не пропущены.
+- `go test -race -count=1 ./cmd/server ./internal/db` и `go vet ./...`.
+- Django: 81 тест, `manage.py check`, `collectstatic --noinput`, `pip check`.
+- Восстановлен локальный testSMTP: проверены реальная TLS/STARTTLS-передача и отказ от plaintext. Telegram тоже имитируется локальным HTTP-сервером; внешней отправки не было.
+- 40 реальных HTTP-запросов к локальному Go с синтетической групповой выдачей за первой страницей, разными сроками, начатым черновиком, difficulty и related_block.
 
-В `TestPasswordRecoveryDeliveryExpiryAndSingleUseHTTP` остался вызов helper, определения в текущих исходниках нет. Отсутствующие тестовые файлы не восстановлены: задача меняет документацию. Это проблема сборки **тестового пакета**, сама по себе не доказывает ошибку сборки production-сервера.
+Firefox: 16 действительных экранов обеих ролей на 1440 и 390 CSS px, включая прямую выдачу, lesson в очереди, группу, банк с раскрытым common_text и варианты. Измерены DOM/ширина, проверена консоль, просмотрены скриншоты: переполнения страницы и ошибок JavaScript нет. Функциональные ресурсы загружаются; существующий /favicon.ico возвращает 404 и учитывался отдельно. Ещё 13 реальных HTTP-запросов прошли формы Django с CSRF: два ответа, сдача, публикация, удаление срока; своевременность не изменилась. Итого 53 целевых HTTP-запроса плюс браузерные загрузки. Исторические проверки 30.11 не считаются доказательством нового кода. Тесты и локальный запуск используют только отдельную временную БД, DATA_ROOT и UPLOAD_DIR; рабочая БД/VPS не затронуты.
 
-Остальные пакеты в этом запуске сообщили ok/cached/no test files. Это **не прогон интеграционных сценариев с PostgreSQL**: они требуют EDTECH_TEST_DSN и без него пропускаются. Предыдущие проверки 69 HTTP/20 экранов и успешные SMTP/TLS-тесты относятся к прошлому состоянию рабочего дерева; их нельзя выдавать за успешную проверку нынешнего набора тестов.
-
-Для самих заметок проверены: полный список производственных файлов/функций/типов через Go AST, зарегистрированные маршруты, обе стороны всех 18 миграций, ссылки на исходники и заголовки заметок, узлы/связи Canvas и соответствие snapshot-хешей. Проверяется также отсутствие переполнения текста в вспомогательной визуализации Canvas. Открытие в установленном Obsidian отдельно не проверено.
+Для заметок сверены все производственные файлы, 375 именованных функций, 131 тип, 19 пар миграций и 82 шаблона маршрутов. SHA-256, строки, поля и JSON-теги обновлены по Go AST. Скрипт check_map проверяет ссылки, структуру и непересечение карточек Canvas; он не доказывает корректность Go. Открытие в установленном Obsidian отдельно не проверено.
 
 ## Ограничения, которые влияют на понимание работающего кода
 
@@ -47,10 +46,12 @@ FAIL .../backend/cmd/server [build failed]
 | Импорт КЕГЭ |Версия и артефакты отдельными записями. |При сбое возможна частичная видимость; критерий атомарности MVP не полностью выполнен. |
 | Версии банка |Повтор текста меняет answer/solution, но не HTML; task метаданные частично перезаписываются. |Не полностью неизменяемая история; снимки варианта важны. |
 | Школково |Нет ввода condition_html и регистрации материалов в Go-команде. |HTML/изображения сборщика сами не подключаются. |
-| Связанные блоки |Нет related_block в publicTasks и совместной автозамены. |Диапазон номера на фронте не гарантирует общую исходную задачу. |
+| Связанные блоки |related_block по доказуемому происхождению; без общих materials/автозамены. |У старого ОГЭ без идентификатора набора поле опускается; номер сам по себе не доказывает связь. |
 | Каталог |Без q полнотекстового поиска. |Не приписывать поисковое поле SQL, которого нет. |
 | Списки учеников/групп |Поиск в памяти, без пагинации. |Счётчики до фильтра, возможная нагрузка с ростом данных. |
-| Групповые работы |Одна строка-представитель distribution. |Не общий статус группы и не прогресс всех учеников. |
+| Групповые работы |Все доступные recipients, личные status/due_at/progress. |Общего статуса нет; сводка «сдано X из Y», состав учитывает действующие права. |
+| Исторические сроки |had_deadline фиксируется при новых сдачах; старая недоказуемая история NULL. |timing_unknown не входит в проценты своевременности; перенос срока больше не меняет историю. |
+| Сложность варианта |По закреплённым версиям читается текущая difficulty задачи. |Изменение metadata банка может изменить сложность старого варианта. |
 | Календарь |Нет проверки пересечений, delete/cancel API. |Возможны совпадающие занятия. |
 | Workspace |Plain text, строки таблицы, без формул/delete/совместной записи. |Не полноценный офисный редактор. |
 | Доска |Поэлементные конфликты, ограниченные квитанции. |Нет CRDT, бесконечной истории и воспроизведения всех версий. |
@@ -67,7 +68,7 @@ FAIL .../backend/cmd/server [build failed]
 
 Проверено по запросам модулей Django и JS, а не по одному поиску слова endpoint в шаблоне. Работа над ошибками, напротив, **вызывает существующие API из Django**, отдельная ручка Go для неё не требуется.
 
-Отдельная `/teacher/crm/` пока показывает not_connected; карточки учеников/групп в других разделах работают. В WorksheetDTO нет difficulty, хотя список вариантов умеет его читать. Общие materials связанного блока не возвращаются и не отображаются отдельным набором. Это реальные неполные контракты/действия, не оставшиеся серверные заглушки из удалённого файла.
+Отдельная `/teacher/crm/` пока показывает not_connected; карточки учеников/групп в других разделах работают. Список WorksheetDTO возвращает difficulty, а каталог — доказуемые related_block. Общие materials связанного блока не возвращаются и не отображаются отдельным набором. Это реальные неполные контракты/действия, не оставшиеся серверные заглушки из удалённого файла.
 
 ## Какие тесты лежат в коде
 
@@ -77,13 +78,11 @@ FAIL .../backend/cmd/server [build failed]
 ## Границы этой задачи
 
 
-Изменены только заметки, Canvas и ссылки документации. Не менялись роли, API, схема, код модулей, существующие пользовательские правки и удалённые тесты. Не было импорта банка, реальной отправки Telegram/SMTP, подключения к предметной БД/VPS или развёртывания. Полная приёмка всего первоначального банка и сценариев MVP остаётся отдельной работой по [mvp.md](../../mvp.md).
+Изменены Go, минимальное подключение Django и документация по согласованному плану: групповые ДЗ/прямые ссылки, lesson до пагинации, данные напоминания, difficulty/related_block, неизменяемая своевременность и восстановление пароля. Добавлен один nullable столбец в миграции 19; миграция применена только к отдельной тестовой БД. Зависимости/фреймворки не добавлялись. Не было массового импорта банка, реальной отправки Telegram/SMTP, подключения к рабочей предметной БД/VPS, коммита или развёртывания. Полная приёмка первоначального банка и всего MVP остаётся отдельной работой по [mvp.md](../../mvp.md).
 
 ## Перечень тестовых файлов текущего дерева
 
-
 ### backend/cmd/kompege/content_test.go
-
 
 [Исходник](../../../backend/cmd/kompege/content_test.go)
 
@@ -101,14 +100,21 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/cmd/server/connected_api_test.go
 
-
 [Исходник](../../../backend/cmd/server/connected_api_test.go)
 
 - `TestCardsWorkspaceAndCredentialsHTTP`
 - `TestPublishedStatisticsGroupWorkAndBoardsHTTP`
 
-### backend/cmd/server/integrations_test.go
+### backend/cmd/server/handoff_test.go
 
+[Исходник](../../../backend/cmd/server/handoff_test.go)
+
+- `TestExactDistributionAndLessonFilterHTTP`
+- `TestDeadlineTimingSurvivesDeadlineChangesHTTP`
+- `TestWorksheetDifficultyUsesSelectedTasksCurrentLevelsHTTP`
+- `TestRelatedBlocksUseProvenanceAndNeverExposeAnswersHTTP`
+
+### backend/cmd/server/integrations_test.go
 
 [Исходник](../../../backend/cmd/server/integrations_test.go)
 
@@ -117,14 +123,18 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/cmd/server/lessons_test.go
 
-
 [Исходник](../../../backend/cmd/server/lessons_test.go)
 
 - `TestLessonDateRangeUsesMoscowMidnight`
 - `TestLessonDateRangeRejectsInvalidDates`
 
-### backend/internal/boardhttp/integration_test.go
+### backend/cmd/server/mail_test.go
 
+[Исходник](../../../backend/cmd/server/mail_test.go)
+
+- `TestResetMailerRequiresEncryptedDelivery`
+
+### backend/internal/boardhttp/integration_test.go
 
 [Исходник](../../../backend/internal/boardhttp/integration_test.go)
 
@@ -132,13 +142,11 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/boardhttp/materials_test.go
 
-
 [Исходник](../../../backend/internal/boardhttp/materials_test.go)
 
 - `TestPresentConditionKeepsTableAndReplacesImageSource`
 
 ### backend/internal/db/account_security_test.go
-
 
 [Исходник](../../../backend/internal/db/account_security_test.go)
 
@@ -147,9 +155,9 @@ FAIL .../backend/cmd/server [build failed]
 - `TestTelegramRemindersRequireStudentConsentSQLIntegration`
 - `TestPasswordResetSingleUseAndRevokesAccessSQLIntegration`
 - `TestUpdateUserNamePreservesGradeSQLIntegration`
+- `TestResetActivationCannotRestoreConsumedOrSupersededAccess`
 
 ### backend/internal/db/block1_integration_test.go
-
 
 [Исходник](../../../backend/internal/db/block1_integration_test.go)
 
@@ -158,7 +166,6 @@ FAIL .../backend/cmd/server [build failed]
 - `TestConcurrentInvitationSQLIntegration`
 
 ### backend/internal/db/boards_test.go
-
 
 [Исходник](../../../backend/internal/db/boards_test.go)
 
@@ -170,13 +177,11 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/db/feedback_mode_test.go
 
-
 [Исходник](../../../backend/internal/db/feedback_mode_test.go)
 
 - `TestAssignmentFeedbackModes`
 
 ### backend/internal/db/group_models_test.go
-
 
 [Исходник](../../../backend/internal/db/group_models_test.go)
 
@@ -185,20 +190,17 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/db/groups_integration_test.go
 
-
 [Исходник](../../../backend/internal/db/groups_integration_test.go)
 
 - `TestGroupInvitationIntegration`
 
 ### backend/internal/db/homework_test.go
 
-
 [Исходник](../../../backend/internal/db/homework_test.go)
 
 - `TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging`
 
 ### backend/internal/db/lessons_test.go
-
 
 [Исходник](../../../backend/internal/db/lessons_test.go)
 
@@ -208,13 +210,17 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/db/result_summary_test.go
 
-
 [Исходник](../../../backend/internal/db/result_summary_test.go)
 
 - `TestPublishedResultSummaryIntegration`
 
-### backend/internal/db/task_catalog_test.go
+### backend/internal/db/submission_deadline_test.go
 
+[Исходник](../../../backend/internal/db/submission_deadline_test.go)
+
+- `TestDeadlineMigrationDoesNotGuessOldOnTimeSubmissions`
+
+### backend/internal/db/task_catalog_test.go
 
 [Исходник](../../../backend/internal/db/task_catalog_test.go)
 
@@ -223,7 +229,6 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/db/teacher_overview_test.go
 
-
 [Исходник](../../../backend/internal/db/teacher_overview_test.go)
 
 - `TestTeacherStudentSearch`
@@ -231,13 +236,11 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/db/teacher_people_test.go
 
-
 [Исходник](../../../backend/internal/db/teacher_people_test.go)
 
 - `TestTeacherCardSettingsAndGroupAtomicity`
 
 ### backend/internal/db/user_models_test.go
-
 
 [Исходник](../../../backend/internal/db/user_models_test.go)
 
@@ -247,13 +250,11 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/db/worksheet_drafts_test.go
 
-
 [Исходник](../../../backend/internal/db/worksheet_drafts_test.go)
 
 - `TestWorksheetDraftPersistence`
 
 ### backend/internal/db/workspace_test.go
-
 
 [Исходник](../../../backend/internal/db/workspace_test.go)
 
@@ -261,7 +262,6 @@ FAIL .../backend/cmd/server [build failed]
 - `TestWorkspacePersistenceOwnershipAndRevision`
 
 ### backend/internal/teacherdata/dto_test.go
-
 
 [Исходник](../../../backend/internal/teacherdata/dto_test.go)
 
@@ -271,13 +271,11 @@ FAIL .../backend/cmd/server [build failed]
 
 ### backend/internal/teacherdata/integration_test.go
 
-
 [Исходник](../../../backend/internal/teacherdata/integration_test.go)
 
 - `TestTeacherDataIntegration`
 
 ### backend/internal/teacherdata/service_test.go
-
 
 [Исходник](../../../backend/internal/teacherdata/service_test.go)
 

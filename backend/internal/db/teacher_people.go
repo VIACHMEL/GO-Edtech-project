@@ -188,33 +188,49 @@ func (db *DB) ListTeacherBoardCards(ctx context.Context, teacher int64, student,
 	return result, worksheetError(rows.Err())
 }
 
+type GroupWorkRow struct {
+	ID           int64         `json:"id"`
+	WorksheetID  int64         `json:"worksheet_id"`
+	Title        string        `json:"worksheet_title"`
+	Subject      string        `json:"subject"`
+	Distribution string        `json:"distribution_id"`
+	Recipients   []HomeworkRow `json:"recipients"`
+}
+
 type GroupWorkPage struct {
-	Total int           `json:"total"`
-	Rows  []HomeworkRow `json:"rows"`
+	Total int            `json:"total"`
+	Rows  []GroupWorkRow `json:"rows"`
 }
 
 func (db *DB) ListGroupWork(ctx context.Context, teacher, group int64) (GroupWorkPage, error) {
-	const query = `WITH work AS (
-		SELECT DISTINCT ON (a.distribution_id) a.id,a.worksheet_id,a.student_id,w.title,w.subject,
-			a.distribution_id::text,a.status,a.due_at,coalesce(p.status,'') AS attempt_status,
-			coalesce(p.id,0) AS attempt_id,p.submitted_at
-		FROM assignments a JOIN worksheets w ON w.id=a.worksheet_id
-		JOIN teacher_students ts ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'
-		JOIN users s ON s.id=a.student_id AND s.status='active'
-		LEFT JOIN LATERAL (SELECT id,status,submitted_at FROM attempts
-			WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) p ON true
-		WHERE a.assigned_by=$1 AND a.group_id=$2 ORDER BY a.distribution_id,a.id DESC)
-		SELECT work.*,count(*) OVER () FROM work ORDER BY id DESC LIMIT 20`
-	page := GroupWorkPage{Rows: make([]HomeworkRow, 0)}
+	const query = `WITH visible AS (
+  SELECT a.id,a.worksheet_id,a.student_id,s.name AS student_name,w.title AS worksheet_title,w.subject,
+   a.distribution_id::text,a.status,a.due_at,p.status AS attempt_status,p.id AS attempt_id,p.submitted_at,
+   false AS can_remind,
+   CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('saved',progress.saved,'total',progress.total) END AS progress
+  FROM assignments a JOIN worksheets w ON w.id=a.worksheet_id
+  JOIN teacher_students ts ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'
+  JOIN users s ON s.id=a.student_id AND s.status='active'
+  LEFT JOIN LATERAL (SELECT id,status,submitted_at FROM attempts
+   WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) p ON true
+  LEFT JOIN LATERAL (SELECT count(*) AS total,
+   count(*) FILTER (WHERE coalesce(answer_text,'')<>'' OR (answer_data IS NOT NULL AND answer_data<>'null'::jsonb)) AS saved
+   FROM attempt_answers WHERE attempt_id=p.id) progress ON p.id IS NOT NULL
+  WHERE a.assigned_by=$1 AND a.group_id=$2
+ ), work AS (
+  SELECT max(id) AS id,worksheet_id,worksheet_title,subject,distribution_id,
+   jsonb_agg(to_jsonb(visible) ORDER BY student_name,student_id) AS recipients
+  FROM visible GROUP BY worksheet_id,worksheet_title,subject,distribution_id
+ ) SELECT work.*,count(*) OVER () FROM work ORDER BY id DESC LIMIT 20`
+	page := GroupWorkPage{Rows: make([]GroupWorkRow, 0)}
 	rows, err := db.Pool.Query(ctx, query, teacher, group)
 	if err != nil {
 		return page, worksheetError(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var item HomeworkRow
-		if err := rows.Scan(&item.ID, &item.WorksheetID, &item.StudentID, &item.Title, &item.Subject,
-			&item.Distribution, &item.Status, &item.DueAt, &item.AttemptStatus, &item.AttemptID, &item.SubmittedAt, &page.Total); err != nil {
+		var item GroupWorkRow
+		if err := rows.Scan(&item.ID, &item.WorksheetID, &item.Title, &item.Subject, &item.Distribution, &item.Recipients, &page.Total); err != nil {
 			return page, worksheetError(err)
 		}
 		page.Rows = append(page.Rows, item)

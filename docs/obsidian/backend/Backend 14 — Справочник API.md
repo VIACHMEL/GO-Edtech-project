@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Справочник API
@@ -48,7 +48,7 @@ snapshot_date: 2026-11-30
 | `PUT /api/v1/teacher/students/{id}/settings` | Teacher/активная связь; частичный StudentCardPatch →200 StudentCardSettings. | `studentSettings` |
 | `GET /api/v1/teacher/students/{id}/boards` | Teacher/активная связь →200 массив StudentBoardCard, до 30. | `teacherResources` |
 | `GET /api/v1/teacher/groups/{id}/boards` | Teacher/своя группа, включая архив →200 массив StudentBoardCard, до 30. | `teacherResources` |
-| `GET /api/v1/teacher/groups/{id}/work` | Teacher/своя группа, включая архив →200 GroupWorkPage, до 20 выдач. | `teacherResources` |
+| `GET /api/v1/teacher/groups/{id}/work` | Teacher/своя группа, включая архив →200 GroupWorkPage, до 20 выдач с recipients; личные статусы/сроки, общего статуса нет. | `teacherResources` |
 | `GET /api/v1/teacher/students` | Teacher; q?,status? →200 StudentListResponse. | `teacherList` |
 | `GET /api/v1/teacher/groups` | Teacher; q?,status? →200 GroupListResponse. | `teacherList` |
 | `POST /api/v1/teacher/groups` | Teacher; name,subject?,exam?,member_ids? →201 id,name,subject. | `groupWrite` |
@@ -104,7 +104,7 @@ snapshot_date: 2026-11-30
 | `GET /api/v1/student/assignments` | Student; before_id?,limit?,tab? →200 AssignmentDTO[]. | `assignments` |
 | `POST /api/v1/teacher/assignments` | Teacher; AssignWorksheetRequest →201 AssignmentDTO. | `assignments` |
 | `POST /api/v1/teacher/assignments/group` | Teacher; AssignWorksheetToGroupRequest →201 AssignmentDTO[] снимка группы. | `assignments` |
-| `GET /api/v1/assignments/{id}` | Участник →200 AssignmentDTO с title,subject,student_name. | `assignmentAction` |
+| `GET /api/v1/assignments/{id}` | Участник →200 AssignmentDTO с title,subject,student_name, последней attempt_id/attempt_status, progress, can_remind (у ученика false). | `assignmentAction` |
 | `GET /api/v1/assignments/{id}/attempts` | Участник →200 AttemptDTO[] по attempt_no↑. | `assignmentAction` |
 | `POST /api/v1/assignments/{id}/{action}` | start:Student; reopen:Teacher; без тела →200 AttemptDTO. | `assignmentAction` |
 | `PUT /api/v1/assignments/{id}/{action}` | Teacher; status с status, deadline с due_at →200 ok. | `assignmentAction` |
@@ -145,7 +145,7 @@ snapshot_date: 2026-11-30
 | `GET /api/v1/teacher/lessons/{id}` | Teacher/владелец →200 Lesson. | `lessons` |
 | `POST /api/v1/teacher/lessons` | Teacher; LessonInput без revision →201 Lesson. | `lessons` |
 | `PUT /api/v1/teacher/lessons/{id}` | Teacher/владелец; LessonInput с expected_revision →200 Lesson. | `lessons` |
-| `GET /api/v1/teacher/homework` | Teacher; tab,student_id?,before_id?,limit? →200 HomeworkPage. | `teacherHomework` |
+| `GET /api/v1/teacher/homework` | Teacher; tab (включая lesson),student_id?,before_id?,limit? либо exact distribution_id →200 HomeworkPage; exact не сочетается с фильтрами/пагинацией. | `teacherHomework` |
 | `GET /api/v1/teacher/overview` | Teacher →200 pending + activity[7]. | `teacherOverview` |
 | `GET /api/v1/results/summary` | Teacher/student; from?,to?,student_id?,limit?,cursor? →200 ResultSummary. | `resultSummary` |
 | `POST /api/v1/teacher/workspace/items/upload` | Teacher; multipart title,file →201 WorkspaceItem. | `workspaceUpload` |

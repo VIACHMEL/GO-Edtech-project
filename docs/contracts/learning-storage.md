@@ -161,3 +161,7 @@ ErrWorkClosed, ErrRevisionConflict, ErrAttemptLimit, ErrIncompleteGrading.
 WorksheetItem сохраняет отдельную ErrWorksheetConflict для занятой позиции.
 
 Для подключения к веб-приложению нужны серверные сеансы и HTTP-обработчики.
+
+## Историческая своевременность (миграция 000019)
+
+`attempts.had_deadline` — nullable boolean: true/false фиксируются в SubmitAttempt одновременно с submitted_at/is_late под блокировкой назначения, NULL означает неизвестную старую историю. Перенос assignments.due_at не меняет прошлые флаги. Статистика timed/on_time/weekly использует только сохранённые флаги; timing_unknown считает опубликованные NULL. Backfill восстанавливает true лишь для сданных is_late=true; остальным не приписывает нынешний дедлайн. Это не хранение точного исторического due_at и не журнал его изменений.

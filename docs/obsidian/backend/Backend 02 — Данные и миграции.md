@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Данные и миграции
@@ -43,7 +43,7 @@ erDiagram
 | `board.id` | Сцену; доступ определяется связью с попыткой. | Не пользовательскую «свободную» доску. |
 | `artifact.id` | Материал конкретной версии задачи. | Не имя локального файла и не ID изображения Excalidraw. |
 
-## Полная предметная схема после 18 up-миграций
+## Полная предметная схема после 19 up-миграций
 
 
 Все таблицы расположены в PostgreSQL; полный DDL — [migrations](../../../backend/internal/db/migrations/). Здесь перечислены поля и дополнительные правила, которые нужны для чтения кода. `created_at/updated_at` — время создания/изменения там, где они есть.
@@ -61,7 +61,7 @@ erDiagram
 | `worksheets` | `id,teacher_id,title,subject,status,created_at,published_at,updated_at,max_attempts,revision` | `draft/published/archived`, лимит попыток >0; публикация требует timestamp. Ревизию увеличивает BEFORE UPDATE-триггер. |
 | `worksheet_items` | `id,worksheet_id,task_version_id,position,max_score,settings,content_snapshot,answer_snapshot,solution_snapshot,task_type_snapshot,exam_part_snapshot` | Позиция >0; уникальны `(worksheet_id,position)` с отложенной проверкой и `(id,worksheet_id)`; баллы NUMERIC(6, 2) ≥0, settings — JSON-объект. |
 | `assignments` | `id,worksheet_id,student_id,assigned_by,group_id,distribution_id,due_at,status,assigned_at,max_attempts,feedback_mode` | `active/closed/cancelled`; уникальны `(distribution_id,student_id)` и `(id,worksheet_id)`. Обратная связь `teacher_review/immediate`. |
-| `attempts` | `id,assignment_id,worksheet_id,attempt_no,status,started_at,submitted_at,result_published_at,is_late` | Составной FK гарантирует вариант назначения; уникальный номер попытки, не больше одного draft на назначение; статусы и timestamps согласованы CHECK. |
+| `attempts` | `id,assignment_id,worksheet_id,attempt_no,status,started_at,submitted_at,result_published_at,is_late,had_deadline` | Составной FK гарантирует вариант назначения; уникальный номер попытки, не больше одного draft на назначение; статусы и timestamps согласованы CHECK. |
 | `attempt_answers` | `id,attempt_id,worksheet_id,worksheet_item_id,part_key,answer_text,answer_data,is_correct,score,grade_status,answer_revision,graded_revision,graded_by,teacher_comment,updated_at` | `part_key` всегда `""` — один ответ на позицию. Составные FK удерживают попытку и позицию в одном варианте. Pending без оценки; auto/manual требуют оценку и `graded_revision=answer_revision`. |
 | `boards` | `id,owner_id,snapshot,snapshot_seq,created_at,updated_at,element_versions,history_floor` | snapshot — массив; seq ≥0; floor от 0 до seq; element_versions — объект. Владелец — ученик; доступ через board_links. |
 | `board_links` | `board_id,attempt_id,worksheet_id,worksheet_item_id` | Один board на пару attempt/item, NULL считается равным NULL. NULL item означает общую доску первой части. |
@@ -102,6 +102,7 @@ erDiagram
 | 16 | Workspace. | Все пользовательские материалы workspace. |
 | 17 | Логин, Telegram, auth_version и восстановление. | Эти настройки, подписи и reset-состояние. |
 | 18 | Контакты/заметки связи и exam группы. | Эти поля. |
+| 19 | attempts.had_deadline; доказуемый backfill только сданных is_late=true. | Удаление нового столбца. |
 
 Это описание файлов, **не поручение применять или откатывать миграции**. Go сам их не запускает. Схема реальной БД и состояние VPS в этой задаче не исследовались.
 
@@ -113,3 +114,9 @@ FK не проверяет роль пользователя, активност
 `learningTx()` проверяет активного участника и запускает действие в одной транзакции. `assignmentForActor()` блокирует назначение и проверяет участника/владельца; `attemptForActor()` затем блокирует попытку. Благодаря этому сохранение ответа, сдача, проверка и изменение доски не фиксируют несовместимые переходы одной попытки одновременно. Обычный уровень транзакции — настройка PostgreSQL по умолчанию; подбор задач отдельно использует read-only Repeatable Read.
 
 Основные индексы обслуживают владельца + убывающий ID, участников, версии и статусы. JSON GIN есть на `tasks.metadata`, но наличие индекса не доказывает производительность конкретного выражения; планы запросов здесь не измерялись.
+
+## Миграция 000019: историческая своевременность
+
+[up](../../../backend/internal/db/migrations/000019_submission_deadline.up.sql) добавляет nullable `attempts.had_deadline BOOLEAN`. `NULL` — нет достоверной истории, `false` — на момент новой сдачи срока не было, `true` — был. Backfill заполняет true только сданным is_late=true; текущие assignments.due_at не используются для догадок. [down](../../../backend/internal/db/migrations/000019_submission_deadline.down.sql) удаляет только новый столбец.
+
+Сначала применить отсутствующую миграцию, затем запускать новый сервер: SubmitAttempt/GetResultSummary требуют столбец. Старый сервер совместим с добавленным nullable столбцом, но новые сдачи в нём останутся с NULL. После down новый сервер несовместим. В этой задаче миграция проверена и применена **только к отдельной временной тестовой БД**, не к рабочей/VPS.

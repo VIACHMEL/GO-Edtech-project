@@ -29,6 +29,7 @@ type Worksheet struct {
 	CreatedAt   time.Time
 	PublishedAt *time.Time
 	UpdatedAt   time.Time
+	Difficulty  *string
 	TaskCount   *int
 }
 
@@ -43,6 +44,14 @@ type WorksheetItem struct {
 }
 
 const worksheetColumns = "id,teacher_id,title,subject,status,created_at,published_at,updated_at,max_attempts,revision"
+
+// Each selected position counts once; unknown levels do not enter the average.
+const worksheetDifficultySQL = `(SELECT CASE round(avg(CASE t.metadata->>'difficulty'
+ WHEN 'base' THEN 1 WHEN 'advanced' THEN 2 WHEN 'high' THEN 3 END))::int
+ WHEN 1 THEN 'base' WHEN 2 THEN 'advanced' WHEN 3 THEN 'high' END
+ FROM worksheet_items i JOIN task_versions v ON v.id=i.task_version_id
+ JOIN tasks t ON t.id=v.task_id WHERE i.worksheet_id=w.id)`
+
 const worksheetItemColumns = "id,worksheet_id,task_version_id,position,max_score::text,settings"
 
 func scanWorksheet(row pgx.Row) (*Worksheet, error) {
@@ -123,7 +132,7 @@ func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID in
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+`, (SELECT count(*) FROM worksheet_items WHERE worksheet_id=w.id)
+	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+`, (SELECT count(*) FROM worksheet_items WHERE worksheet_id=w.id),`+worksheetDifficultySQL+`
 		FROM worksheets w WHERE teacher_id=$1 AND ($2::bigint=0 OR id<$2)
 		AND ($4='' OR status=$4) AND ($5='' OR subject=$5) AND ($6='' OR strpos(lower(title), lower($6)) > 0)
 		AND EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND status='active')
@@ -135,7 +144,7 @@ func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID in
 	result := make([]*Worksheet, 0)
 	for rows.Next() {
 		w := new(Worksheet)
-		if err := rows.Scan(&w.ID, &w.TeacherID, &w.Title, &w.Subject, &w.Status, &w.CreatedAt, &w.PublishedAt, &w.UpdatedAt, &w.MaxAttempts, &w.Revision, &w.TaskCount); err != nil {
+		if err := rows.Scan(&w.ID, &w.TeacherID, &w.Title, &w.Subject, &w.Status, &w.CreatedAt, &w.PublishedAt, &w.UpdatedAt, &w.MaxAttempts, &w.Revision, &w.TaskCount, &w.Difficulty); err != nil {
 			return nil, worksheetError(err)
 		}
 		result = append(result, w)

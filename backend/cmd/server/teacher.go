@@ -231,19 +231,27 @@ func publicTasks(r *http.Request, store *db.DB, tasks []*db.Task) ([]map[string]
 	if err != nil {
 		return nil, err
 	}
+	blocks, err := store.TaskRelatedBlocks(r.Context(), tasks)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]map[string]any, 0, len(tasks))
 	for _, task := range tasks {
 		// Only public task fields: no answer, solution or parser metadata.
 		presentation := boardhttp.PresentCondition(conditions[task.CurrentVersionID],
 			fmt.Sprintf("/api/v1/teacher/task-versions/%d/materials/", task.CurrentVersionID))
-		result = append(result, map[string]any{
+		card := map[string]any{
 			"id": task.ID, "current_version_id": task.CurrentVersionID,
 			"subject": task.Subject, "task_number": task.TaskNumber, "year": task.Year,
 			"exam_type": task.ExamType, "difficulty": db.TaskDifficulty(task),
 			"task_type": task.TaskType, "content_text": task.ContentText,
 			"source_site": task.SourceSite, "source_url": task.SourceURL,
 			"condition_html": presentation.HTML, "materials": presentation.Materials,
-		})
+		}
+		if block, ok := blocks[task.ID]; ok {
+			card["related_block"] = block
+		}
+		result = append(result, card)
 	}
 	return result, nil
 }

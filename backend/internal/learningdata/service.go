@@ -177,6 +177,7 @@ func (s *Service) SubmitAttempt(ctx context.Context, studentID, attemptID int64)
 // преобразует назначение из БД в DTO
 func ToAssignmentDTO(a *db.Assignment) AssignmentDTO {
 	return AssignmentDTO{
+		CanRemind:      a.CanRemind,
 		ID:             a.ID,
 		WorksheetID:    a.WorksheetID,
 		WorksheetTitle: a.WorksheetTitle,

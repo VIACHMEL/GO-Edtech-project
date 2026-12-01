@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Варианты и конструктор
@@ -29,7 +29,7 @@ snapshot_date: 2026-11-30
 
 
 - POST `/teacher/worksheets {title,subject,max_attempts}` создаёт draft, даже пустой. Название 1…200 символов, предмет 1…64, max_attempts1…2147483647.
-- GET списка фильтрует статус, точный subject и вхождение q в title без учёта регистра, before_id, limit. Возвращает `{worksheets,total}`; **total = число записей этой страницы**, не глобальный COUNT. task_count вычисляется SQL. difficulty отсутствует в DTO.
+- GET списка фильтрует статус, точный subject и вхождение q в title без учёта регистра, before_id, limit. Возвращает `{worksheets,total}`; **total = число записей этой страницы**, не глобальный COUNT. task_count и difficulty вычисляются SQL. difficulty — средний известный уровень: base=1, advanced=2, high=3; неизвестные исключаются, половина округляется вверх, пустое множество → null. Связь идёт worksheet_items.task_version_id → task_versions.task_id → tasks.metadata.difficulty. Версия условия закреплена, уровень берётся текущий: обновление metadata может изменить сложность старого варианта, это согласованное поведение.
 - GET `/{id}` возвращает метаданные и items, без текста задач/эталонов; подробности конструктора читаются draft API.
 - PUT метаданных только draft. Предмет нельзя сменить на несовместимый с выбранными задачами.
 - POST `/{id}/items` принимает `{task_version_id,position,max_score,settings}`. Версия должна существовать и совпасть по предмету. Повтор той же версии в разных позициях не запрещён.

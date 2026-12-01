@@ -53,17 +53,18 @@ type ResultHistoryEntry struct {
 }
 
 type ResultSummary struct {
-	Summary      ResultMetrics             `json:"summary"`
-	ByStudent    []StudentResultMetrics    `json:"by_student"`
-	ByTaskNumber []TaskNumberResultMetrics `json:"by_task_number"`
-	History      []ResultHistoryEntry      `json:"history"`
-	Recent       []ResultHistoryEntry      `json:"recent"`
-	NextCursor   string                    `json:"next_cursor"`
-	Daily        []ResultDay               `json:"daily"`
-	Weekly       []ResultWeek              `json:"weekly"`
-	Correct      int                       `json:"correct"`
-	Timed        int                       `json:"timed"`
-	OnTime       int                       `json:"on_time"`
+	Summary       ResultMetrics             `json:"summary"`
+	ByStudent     []StudentResultMetrics    `json:"by_student"`
+	ByTaskNumber  []TaskNumberResultMetrics `json:"by_task_number"`
+	History       []ResultHistoryEntry      `json:"history"`
+	Recent        []ResultHistoryEntry      `json:"recent"`
+	NextCursor    string                    `json:"next_cursor"`
+	Daily         []ResultDay               `json:"daily"`
+	Weekly        []ResultWeek              `json:"weekly"`
+	Correct       int                       `json:"correct"`
+	Timed         int                       `json:"timed"`
+	OnTime        int                       `json:"on_time"`
+	TimingUnknown int                       `json:"timing_unknown"`
 }
 
 type ResultDay struct {
@@ -99,16 +100,16 @@ WITH actor AS (
 	JOIN users u ON u.id = ts.student_id AND u.role = 'student' AND u.status = 'active'
 	WHERE actor.role = 'teacher' AND ($3::bigint IS NULL OR u.id = $3)
 ), scoped_assignments AS (
-	SELECT a.id, a.student_id, actor.name AS student_name, a.due_at
+	SELECT a.id, a.student_id, actor.name AS student_name
 	FROM actor
 	JOIN assignments a ON a.student_id = actor.id
 	WHERE actor.role = 'student'
 	UNION ALL
-	SELECT a.id, a.student_id, linked.name, a.due_at
+	SELECT a.id, a.student_id, linked.name
 	FROM linked
 	JOIN assignments a ON a.student_id = linked.id AND a.assigned_by = $1
 ), eligible AS (
-	SELECT at.id, sa.student_id, sa.student_name, w.title, w.subject, at.attempt_no, at.submitted_at, at.is_late, sa.due_at
+	SELECT at.id, sa.student_id, sa.student_name, w.title, w.subject, at.attempt_no, at.submitted_at, at.is_late, at.had_deadline
 	FROM scoped_assignments sa
 	JOIN attempts at ON at.assignment_id = sa.id
 	JOIN worksheets w ON w.id = at.worksheet_id
@@ -180,7 +181,7 @@ WITH actor AS (
 ), weekly AS (
 	SELECT date_trunc('week', submitted_at AT TIME ZONE 'Europe/Moscow')::date AS week,
 		COUNT(*) FILTER (WHERE NOT is_late) AS on_time, COUNT(*) FILTER (WHERE is_late) AS late
-	FROM eligible WHERE due_at IS NOT NULL OR is_late GROUP BY 1 ORDER BY week DESC LIMIT 8
+	FROM eligible WHERE had_deadline IS TRUE GROUP BY 1 ORDER BY week DESC LIMIT 8
 )
 SELECT jsonb_build_object(
 	'summary', (SELECT to_jsonb(overall) FROM overall),
@@ -191,8 +192,9 @@ SELECT jsonb_build_object(
 	'daily', COALESCE((SELECT jsonb_agg(daily ORDER BY day, subject) FROM daily), '[]'),
 	'weekly', COALESCE((SELECT jsonb_agg(weekly ORDER BY week) FROM weekly), '[]'),
 	'correct', (SELECT COUNT(*) FROM positions WHERE is_correct),
-	'timed', (SELECT COUNT(*) FROM eligible WHERE due_at IS NOT NULL OR is_late),
-	'on_time', (SELECT COUNT(*) FROM eligible WHERE due_at IS NOT NULL AND NOT is_late)
+	'timed', (SELECT COUNT(*) FROM eligible WHERE had_deadline IS TRUE),
+	'on_time', (SELECT COUNT(*) FROM eligible WHERE had_deadline IS TRUE AND NOT is_late),
+ 'timing_unknown', (SELECT COUNT(*) FROM eligible WHERE had_deadline IS NULL)
 )
 FROM actor
 WHERE $3 IS NULL OR EXISTS (SELECT 1 FROM linked)`

@@ -38,3 +38,18 @@ class TeacherPeopleTests(SimpleTestCase):
         api.assert_called_with("/api/v1/teacher/groups", "session", "POST", {
             "name": "ЕГЭ · Математика", "subject": "Математика", "exam": "ege", "member_ids": [4, 7],
         })
+
+    @patch("backend_client.get_json")
+    def test_group_work_uses_all_recipients_instead_of_one_students_status(self, api):
+        api.side_effect = [self.profile, {"groups": [self.group]}, {"total": 1, "rows": [{
+            "id": 8, "worksheet_title": "Групповые графики", "distribution_id": "delivery",
+            "recipients": [
+                {"id": 8, "student_id": 4, "attempt_status": "reviewed", "due_at": "2030-12-20T15:00:00Z"},
+                {"id": 9, "student_id": 5, "attempt_status": "draft", "due_at": None},
+            ],
+        }]}]
+        response = self.client.get("/teacher/groups/3/?tab=assignments")
+        self.assertContains(response, "Сдано 1 из 2")
+        self.assertContains(response, "Разные сроки")
+        self.assertContains(response, "/teacher/assignments/?tab=deliveries&amp;assignment=8")
+        self.assertNotContains(response, "Опубликована")

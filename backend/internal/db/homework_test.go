@@ -107,7 +107,7 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 		t.Helper()
 		dashboard, err := f.db.TeacherDashboard(f.ctx, teacher.ID, time.Now())
 		must(err)
-		queue, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, 0, 0, 1, "review")
+		queue, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Limit: 1, Tab: "review"})
 		must(err)
 		if dashboard.Pending != want || dashboard.Pending != queue.Total {
 			t.Fatalf("pending=%d, review total=%d, want=%d", dashboard.Pending, queue.Total, want)

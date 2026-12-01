@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Ученики и группы
@@ -83,7 +83,7 @@ Email новой записи — `<username>@local.test`, пароль хран
 
 `ListTeacherBoardCards()` выбирает до **30** сохранённых (`snapshot_seq>0`) досок по updated_at/id убыванию, с фильтром ученика или группы. Preview — до 36 фигур разрешённых простых типов, текст до 64 символов, у линий до 24 точек. Изображения и полная сцена в preview не входят. Пустая ещё не сохранённая доска не появится. Ответ `{id,attempt_id,title,position,updated_at,preview}`; position NULL у общей доски части 1.
 
-`ListGroupWork()` возвращает `{total,rows}`: до **20 выдач**, одна строка с наибольшим ID назначения в каждой distribution. Это представитель выдачи, **не сводный статус всех участников**. Поле total — число доступных выдач до LIMIT. Progress этой SQL-проекцией не вычисляется и остаётся null, can_remind — false. Ссылка на distribution открывает участников в общем списке ДЗ.
+`ListGroupWork()` возвращает `{total,rows}`: до **20 выдач**, каждая `{id,worksheet_id,worksheet_title,subject,distribution_id,recipients}`. `id` — наибольший видимый ID назначения, только для перехода; общего `status/due_at` больше нет. `recipients` содержит всех доступных получателей с их status, due_at, последней попыткой и progress. Состав берётся из assignments, а не текущих group_members: выход ученика из группы не стирает полученную работу. Действующая teacher_students остаётся обязательной. Поле total — число доступных выдач до LIMIT. `can_remind` в этой сводке false; доступность кнопки читается из homework/assignment detail. Django показывает «сдано X из Y» и «разные сроки», а ссылка открывает все строки через точный distribution_id независимо от первой страницы.
 
 Открытие доски: карточка → `/solve/?attempt=...&board=...`; загрузчик редактора отдаёт board из ссылки приоритет перед запомненным индексом. Право на саму сцену заново проверяется Go. API карточки сам не предоставляет обхода авторизации.
 

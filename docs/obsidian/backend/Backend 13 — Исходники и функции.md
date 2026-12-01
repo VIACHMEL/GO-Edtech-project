@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Исходники и функции
@@ -9,7 +9,7 @@ snapshot_date: 2026-11-30
 [[Backend 00 — Начало|К началу]] · [[Backend 13 — Исходники и функции|Файлы и функции]] · [[Backend 14 — Справочник API|Все маршруты]]
 
 Индекс сформирован по Go AST текущего рабочего дерева. Каждый именованный метод/функция перечислен один раз с назначением и строкой начала. Это **не оценка тестового покрытия**. Номера строк соответствуют snapshot-хешам в `source-manifest.json`; после изменения кода индекс требуется сверить заново.
-Параметры и JSON-поля всех 125 типов: [[Backend 15 — Структуры данных]]. Глубокое объяснение алгоритма указано у каждого файла. Одинаковые `Service`-обёртки намеренно объяснены короче: они передают аргументы и преобразуют ответ, не дублируют правила SQL.
+Параметры и JSON-поля всех 131 типа: [[Backend 15 — Структуры данных]]. Глубокое объяснение алгоритма указано у каждого файла. Одинаковые `Service`-обёртки намеренно объяснены короче: они передают аргументы и преобразуют ответ, не дублируют правила SQL.
 
 ## cmd/import-shkolkovo/main.go
 
@@ -54,13 +54,13 @@ snapshot_date: 2026-11-30
 
 ## cmd/kompege/convert.go
 
-[Открыть исходник](../../../backend/cmd/kompege/convert.go) · Разбор: [[Backend 10 — Импорт заданий]]. SHA-256 `786711bc2b9b46a302a68dfe809c55d46876913892421e97c338c9f41abaca93`.
+[Открыть исходник](../../../backend/cmd/kompege/convert.go) · Разбор: [[Backend 10 — Импорт заданий]]. SHA-256 `794cffce45c161b5896cee59a6057abc04bb9eb714f1aa3a5f30dcad64281bb4`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
 | `sourceYear` · строка 15 | Извлекает год только из фразы «демоверсия 20xx». |
 | `prepareExamTask` · строка 27 | Выделяет 20/21 с общим контекстом 19 и отдельным URL; проверяет качество. |
-| `prepareDBTask` · строка 65 | Преобразует источник КЕГЭ в Task/plain-text/metadata, short_answer и exam_part. |
+| `prepareDBTask` · строка 74 | Преобразует источник КЕГЭ в Task/plain-text/metadata, short_answer и exam_part. |
 
 ## cmd/kompege/import.go
 
@@ -96,7 +96,7 @@ snapshot_date: 2026-11-30
 
 ## cmd/server/account_api.go
 
-[Открыть исходник](../../../backend/cmd/server/account_api.go) · Разбор: [[Backend 03 — Аккаунт и безопасность]]. SHA-256 `4333ce0325a913e80572e85d0f6b6679a4a51245893d98485fdfd33b49ddde32`.
+[Открыть исходник](../../../backend/cmd/server/account_api.go) · Разбор: [[Backend 03 — Аккаунт и безопасность]]. SHA-256 `c0ac299a7093cdfadf29178b3f808328541c1a5ceadfba07aa922d2d85e3a8ae`.
 Типы: `accountAPI`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
@@ -106,9 +106,9 @@ snapshot_date: 2026-11-30
 | `*accountAPI.password` · строка 73 | Проверяет прежний пароль, меняет хеш и вращает сессию. |
 | `*accountAPI.telegramConfig` · строка 108 | Возвращает только enabled и публичное имя бота. |
 | `*accountAPI.telegramAccount` · строка 116 | Проверяет proof и выполняет вход/привязку; отвязка отзывает сессии. |
-| `*accountAPI.requestReset` · строка 175 | Принимает запрос одинаково для адресов; запускает ограниченную фоновую отправку. |
-| `*accountAPI.confirmReset` · строка 225 | Проверяет формат/действительность токена, атомарно меняет пароль и отзывает доступ. |
-| `*accountAPI.remind` · строка 261 | Проверяет назначение/согласие, минутный лимит, вызывает sendMessage. |
+| `*accountAPI.requestReset` · строка 175 | 202 и до 4 фоновых писем: резервирует запрос, отправляет SMTP и только после успеха активирует ссылку. Сбой сохраняет прежнюю. |
+| `*accountAPI.confirmReset` · строка 224 | Проверяет формат/действительность токена, атомарно меняет пароль и отзывает доступ. |
+| `*accountAPI.remind` · строка 260 | Проверяет назначение/согласие, минутный лимит, вызывает sendMessage. |
 
 ## cmd/server/accounts.go
 
@@ -150,24 +150,24 @@ snapshot_date: 2026-11-30
 
 ## cmd/server/homework.go
 
-[Открыть исходник](../../../backend/cmd/server/homework.go) · Разбор: [[Backend 09 — Статистика календарь workspace]]. SHA-256 `3c45565475167d01852d52915dd854eb32d915c587b7c87e275f7e6ad4f745d4`.
+[Открыть исходник](../../../backend/cmd/server/homework.go) · Разбор: [[Backend 09 — Статистика календарь workspace]]. SHA-256 `8e07f9cdbb1d42bd72aedc6a5030d711253090bacb41ca8ae1911ca2291279e1`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
 | `teacherHomework` · строка 11 | Проверяет фильтры страницы ДЗ; уточняет доступность напоминаний. |
-| `teacherOverview` · строка 60 | Читает SQL-сводку за 7 московских дней. |
+| `teacherOverview` · строка 63 | Читает SQL-сводку за 7 московских дней. |
 
 ## cmd/server/learning.go
 
-[Открыть исходник](../../../backend/cmd/server/learning.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `7d6006874a772776f219aa5f2fdbf2807aba965f9d91351964a604848f566966`.
+[Открыть исходник](../../../backend/cmd/server/learning.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `11aef21c13c79c6ba7bd36d357dab2b4b7180e8714d6206b545cda95de18679f`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
 | `assignments` · строка 13 | HTTP-выдача ученику/группе и ролевые списки назначений. |
 | `assignmentAction` · строка 72 | Читает назначение/попытки; start/reopen/status/deadline с проверкой метода и роли. |
-| `attempts` · строка 154 | Метаданные/ответы попытки, review-представление, сдача и публикация. |
-| `reviewCondition` · строка 262 | Строит представление условия с защищённым URL данной позиции попытки. |
-| `answerWrite` · строка 266 | Сохранение/очистка ученика или ручная/автопроверка учителя. |
+| `attempts` · строка 155 | Метаданные/ответы попытки, review-представление, сдача и публикация. |
+| `reviewCondition` · строка 263 | Строит представление условия с защищённым URL данной позиции попытки. |
+| `answerWrite` · строка 267 | Сохранение/очистка ученика или ручная/автопроверка учителя. |
 
 ## cmd/server/lessons.go
 
@@ -190,7 +190,7 @@ snapshot_date: 2026-11-30
 
 ## cmd/server/main.go
 
-[Открыть исходник](../../../backend/cmd/server/main.go) · Разбор: [[Backend 01 — Запуск и HTTP]]. SHA-256 `43e48fee2309a48495e2f16c3f826c7501b796f0fc1625f30ce611f10532ab23`.
+[Открыть исходник](../../../backend/cmd/server/main.go) · Разбор: [[Backend 01 — Запуск и HTTP]]. SHA-256 `be1ef01e321e7e59657f2ba31b0aeecc735c74247ef5d12eed3ce97f08abca96`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
@@ -225,7 +225,7 @@ snapshot_date: 2026-11-30
 
 ## cmd/server/teacher.go
 
-[Открыть исходник](../../../backend/cmd/server/teacher.go) · Разбор: [[Backend 05 — Банк и материалы]]. SHA-256 `bda22f9717e05cae59a230c63fc14f733693b2acbba17ac0441428aa9ecb0804`.
+[Открыть исходник](../../../backend/cmd/server/teacher.go) · Разбор: [[Backend 05 — Банк и материалы]]. SHA-256 `8b86c34d190a91af11fab9ae817dbd7c87bb3aa583a70ef232c500d5fce8cf5d`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
@@ -233,9 +233,9 @@ snapshot_date: 2026-11-30
 | `teacherList` · строка 24 | Направляет запрос списка учеников/групп в teacherdata. |
 | `groupWrite` · строка 53 | Проверяет владельца active-группы; создаёт/редактирует/архивирует/меняет состав. |
 | `teacherTasks` · строка 152 | Выбирает каталог либо случайный список, валидирует параметры. |
-| `publicTasks` · строка 225 | Удаляет эталоны из ответа, добавляет очищенные HTML/материалы. |
-| `pickTeacherTasks` · строка 251 | HTTP-вход подбора, преобразует группы задач в публичный ответ. |
-| `optionalTaskID` · строка 291 | Пустое значение→0; иначе положительный int64. |
+| `publicTasks` · строка 225 | Собирает безопасные карточки с материалами и доказуемыми related_block; не выдаёт answer/solution/внутренние metadata. |
+| `pickTeacherTasks` · строка 259 | HTTP-вход подбора, преобразует группы задач в публичный ответ. |
+| `optionalTaskID` · строка 299 | Пустое значение→0; иначе положительный int64. |
 
 ## cmd/server/telegram.go
 
@@ -328,8 +328,8 @@ snapshot_date: 2026-11-30
 
 ## internal/db/account_security.go
 
-[Открыть исходник](../../../backend/internal/db/account_security.go) · Разбор: [[Backend 03 — Аккаунт и безопасность]]. SHA-256 `94714a07712f724d3b1b770b50a271cb5e8ebdf133b9ff2605c0bd6a3d79318d`.
-Типы: `AccountSettings`, `TelegramProof`. Поля — [[Backend 15 — Структуры данных]].
+[Открыть исходник](../../../backend/internal/db/account_security.go) · Разбор: [[Backend 03 — Аккаунт и безопасность]]. SHA-256 `27f104dcff895068722a20dd9ed84d68f1dabf26d8e15ff78a740fc93caa5034`.
+Типы: `AccountSettings`, `TelegramProof`, `PasswordResetRequest`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
@@ -341,15 +341,15 @@ snapshot_date: 2026-11-30
 | `*DB.LoginTelegram` · строка 119 | Потребляет proof и читает активный связанный аккаунт, обновляя username Telegram. |
 | `*DB.UnlinkTelegram` · строка 141 | Очищает Telegram/согласие, повышает auth_version. |
 | `*DB.ChangePassword` · строка 151 | Меняет хеш при совпадении auth_version, отменяет reset и повышает версию доступа. |
-| `*DB.IssuePasswordReset` · строка 165 | Проверяет email, атомарно выдаёт hash/expiry с минутным cooldown. |
-| `*DB.IsPasswordResetValid` · строка 182 | Проверяет существование активной неистёкшей ссылки по hash. |
-| `*DB.DiscardPasswordReset` · строка 190 | Отменяет только ссылку с этим hash после сбоя доставки. |
-| `*DB.ConsumePasswordReset` · строка 196 | Одноразовый UPDATE пароля с повторной проверкой срока и отзывом Telegram/сессий. |
-| `*DB.GetStudentTelegramForTeacher` · строка 212 | Возвращает numeric ID только активного связанного согласившегося ученика. |
+| `*DB.ReservePasswordReset` · строка 172 | Резервирует минутный cooldown, возвращает user/email/auth_version/requested_at; не меняет действующую ссылку. |
+| `*DB.ActivatePasswordReset` · строка 190 | Только после SMTP сохраняет новый hash/срок, если запрос ещё последний и auth_version не изменён. |
+| `*DB.IsPasswordResetValid` · строка 207 | Проверяет существование активной неистёкшей ссылки по hash. |
+| `*DB.ConsumePasswordReset` · строка 215 | Одноразовый UPDATE пароля с повторной проверкой срока и отзывом Telegram/сессий. |
+| `*DB.GetStudentTelegramForTeacher` · строка 231 | Возвращает numeric ID только активного связанного согласившегося ученика. |
 
 ## internal/db/assignments.go
 
-[Открыть исходник](../../../backend/internal/db/assignments.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `566f056aa4ee3d2b355bf25e57dd9e557799a6a20a28bbc6173cc63448d22cd1`.
+[Открыть исходник](../../../backend/internal/db/assignments.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `dfe70a449b10d12e68d7c09741a17255e9db53d716db239bab2c980d2febbcc2`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
@@ -363,25 +363,25 @@ snapshot_date: 2026-11-30
 | `*DB.AssignWorksheet` · строка 109 | Индивидуальная оболочка distributeWorksheet с положительным student ID. |
 | `*DB.AssignWorksheetToGroup` · строка 121 | Групповая оболочка distributeWorksheet с положительным group ID. |
 | `*DB.distributeWorksheet` · строка 128 | Блокирует UUID выдачи, повторяет прежний результат либо атомарно создаёт снимок назначений. |
-| `*DB.GetAssignment` · строка 234 | Читает доступное назначение и дополняет названием/предметом/именем ученика. |
-| `*DB.ListStudentAssignments` · строка 249 | Совместимая оболочка списка ученика без tab. |
-| `*DB.ListStudentAssignmentsByTab` · строка 252 | Направляет запрос в ролевой listAssignments с tab. |
-| `*DB.ListTeacherAssignments` · строка 255 | Направляет запрос в listAssignments от преподавателя. |
-| `*DB.listAssignments` · строка 258 | SQL фильтров/ключевой пагинации с последней попыткой и progress. |
-| `*DB.SetAssignmentStatus` · строка 324 | Проверяет enum/учителя/владение и меняет статус. |
-| `*DB.CloseAssignment` · строка 341 | Внутренняя оболочка SetAssignmentStatus(closed). |
-| `*DB.UpdateAssignmentDeadline` · строка 345 | Меняет nullable due_at собственного назначения; прошлый is_late не пересчитывает. |
-| `scanAttempt` · строка 360 | Читает только метаданные попытки, без ответов/эталонов. |
-| `attemptForActor` · строка 369 | Находит и блокирует сначала доступное назначение, затем попытку. |
-| `createAttempt` · строка 382 | Проверяет лимит, создаёт следующий номер и пустые ответы всех позиций. |
-| `*DB.StartOrResumeAttempt` · строка 401 | Возвращает последний draft либо создаёт новую попытку в лимите. |
-| `*DB.ReopenAttempt` · строка 435 | Для учителя возвращает существующий draft или создаёт новый без обхода лимита. |
-| `*DB.GetAttempt` · строка 464 | Возвращает доступные метаданные попытки через learningTx. |
-| `*DB.ListAssignmentAttempts` · строка 473 | Возвращает историю доступного назначения по attempt_no↑. |
+| `*DB.GetAssignment` · строка 234 | Проверяет доступ; загружает назначение, последнюю попытку, progress и допустимость напоминания. Обработчик дополнительно учитывает настройку бота. |
+| `*DB.ListStudentAssignments` · строка 258 | Совместимая оболочка списка ученика без tab. |
+| `*DB.ListStudentAssignmentsByTab` · строка 261 | Направляет запрос в ролевой listAssignments с tab. |
+| `*DB.ListTeacherAssignments` · строка 264 | Направляет запрос в listAssignments от преподавателя. |
+| `*DB.listAssignments` · строка 267 | SQL фильтров/ключевой пагинации с последней попыткой и progress. |
+| `*DB.SetAssignmentStatus` · строка 333 | Проверяет enum/учителя/владение и меняет статус. |
+| `*DB.CloseAssignment` · строка 350 | Внутренняя оболочка SetAssignmentStatus(closed). |
+| `*DB.UpdateAssignmentDeadline` · строка 354 | Меняет nullable due_at собственного назначения; прошлый is_late не пересчитывает. |
+| `scanAttempt` · строка 369 | Читает только метаданные попытки, без ответов/эталонов. |
+| `attemptForActor` · строка 378 | Находит и блокирует сначала доступное назначение, затем попытку. |
+| `createAttempt` · строка 391 | Проверяет лимит, создаёт следующий номер и пустые ответы всех позиций. |
+| `*DB.StartOrResumeAttempt` · строка 410 | Возвращает последний draft либо создаёт новую попытку в лимите. |
+| `*DB.ReopenAttempt` · строка 444 | Для учителя возвращает существующий draft или создаёт новый без обхода лимита. |
+| `*DB.GetAttempt` · строка 473 | Возвращает доступные метаданные попытки через learningTx. |
+| `*DB.ListAssignmentAttempts` · строка 482 | Возвращает историю доступного назначения по attempt_no↑. |
 
 ## internal/db/attempt_answers.go
 
-[Открыть исходник](../../../backend/internal/db/attempt_answers.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `d592b73326a1ebc393533ba780b613452565cfb3e8f903e9f2420ee70535981b`.
+[Открыть исходник](../../../backend/internal/db/attempt_answers.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `6d402aa86994473e41d796857fe804030016a31c218d61f6c5709ff9da0bd2e6`.
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
@@ -390,13 +390,13 @@ snapshot_date: 2026-11-30
 | `*DB.ClearAnswer` · строка 76 | Вызывает SaveAnswer с пустыми text/data и ожидаемой ревизией. |
 | `autoGradeSubmitted` · строка 80 | SQL-сравнение short answers и автоматический 0 полностью пустых; manual сохраняется. |
 | `*DB.SubmitAttempt` · строка 92 | Атомарно автопроверяет сохранённый draft, фиксирует сдачу/опоздание; повтор возвращает прежнее. |
-| `teacherAttempt` · строка 124 | Проверяет, что доступная попытка принадлежит выдаче этого учителя. |
-| `*DB.AutoGradeAnswer` · строка 136 | Проверяет текущую ревизию/тип, выставляет auto, не перетирает manual/reviewed. |
-| `scoreMinor` · строка 166 | Переводит десятичные баллы в целые сотые для сравнения. |
-| `*DB.ReviewAnswer` · строка 187 | Для submitted выставляет ручные балл/комментарий по актуальной ревизии. |
-| `*DB.PublishAttemptResult` · строка 225 | Требует полной актуальной проверки, ставит reviewed и время публикации. |
-| `*DB.GetAttemptAnswers` · строка 251 | Ученическая проекция с разрешённым моментом раскрытия result, без эталона. |
-| `*DB.GetTeacherLiveState` · строка 299 | Учительская проекция сохранённых ответов и предварительного состояния/эталонов. |
+| `teacherAttempt` · строка 125 | Проверяет, что доступная попытка принадлежит выдаче этого учителя. |
+| `*DB.AutoGradeAnswer` · строка 137 | Проверяет текущую ревизию/тип, выставляет auto, не перетирает manual/reviewed. |
+| `scoreMinor` · строка 167 | Переводит десятичные баллы в целые сотые для сравнения. |
+| `*DB.ReviewAnswer` · строка 188 | Для submitted выставляет ручные балл/комментарий по актуальной ревизии. |
+| `*DB.PublishAttemptResult` · строка 226 | Требует полной актуальной проверки, ставит reviewed и время публикации. |
+| `*DB.GetAttemptAnswers` · строка 252 | Ученическая проекция с разрешённым моментом раскрытия result, без эталона. |
+| `*DB.GetTeacherLiveState` · строка 300 | Учительская проекция сохранённых ответов и предварительного состояния/эталонов. |
 
 ## internal/db/board_files.go
 
@@ -462,7 +462,8 @@ snapshot_date: 2026-11-30
 
 [Открыть исходник](../../../backend/internal/db/group_models.go) · Разбор: [[Backend 04 — Ученики и группы]]. SHA-256 `b633f2bdf6ec126918fd2d26e206f2ef404283dadc12a028461e4e4083b7fc11`.
 Типы: `Group`, `NewGroup`, `NewInvitation`, `Invitation`. Поля — [[Backend 15 — Структуры данных]].
-Именованных функций нет: файл объявляет структуры данных и/или ошибки; их семантика раскрыта в указанном модуле.
+
+Только объявления данных; исполняемых именованных функций нет.
 
 ## internal/db/groups.go
 
@@ -483,13 +484,13 @@ snapshot_date: 2026-11-30
 
 ## internal/db/homework.go
 
-[Открыть исходник](../../../backend/internal/db/homework.go) · Разбор: [[Backend 09 — Статистика календарь workspace]]. SHA-256 `26c14dd3e24f8d6c834044bfdee288fca70c9164304fdb0e52b7f1e61654f4b5`.
-Типы: `HomeworkProgress`, `HomeworkRow`, `HomeworkPage`. Поля — [[Backend 15 — Структуры данных]].
+[Открыть исходник](../../../backend/internal/db/homework.go) · Разбор: [[Backend 09 — Статистика календарь workspace]]. SHA-256 `0df01ab244b131ac42f8d3da89c2c26ffef3b58aea7cce1f2a3a94844abe8fa6`.
+Типы: `HomeworkProgress`, `HomeworkRow`, `HomeworkFilter`, `HomeworkPage`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
-| `*DB.ListTeacherHomework` · строка 37 | Совместимая оболочка выбора tab deliveries/active. |
-| `*DB.TeacherHomeworkPage` · строка 45 | Один SQL: видимость→фильтры→выдачи/назначения→пагинация→details/count. |
+| `*DB.ListTeacherHomework` · строка 47 | Совместимая оболочка выбора tab deliveries/active. |
+| `*DB.TeacherHomeworkPage` · строка 55 | Фильтрует вкладку, включая начатые draft, до курсора; deliveries разворачивает целиком. Exact distribution выбирает выдачу независимо от первой страницы. |
 
 ## internal/db/invitations.go
 
@@ -507,9 +508,10 @@ snapshot_date: 2026-11-30
 
 ## internal/db/learning_models.go
 
-[Открыть исходник](../../../backend/internal/db/learning_models.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `335a24196e987c0e1b44cd71127d9b85baea222f6bcd0dfb005742a07199ecce`.
+[Открыть исходник](../../../backend/internal/db/learning_models.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `4d3821b8da8cd086d126608b3d875ed53bc30a30880936971200a272ca4811e4`.
 Типы: `Assignment`, `Attempt`, `AnswerInput`, `SavedAnswer`, `AnswerGrade`, `StudentAnswer`, `TeacherAnswer`. Поля — [[Backend 15 — Структуры данных]].
-Именованных функций нет: файл объявляет структуры данных и/или ошибки; их семантика раскрыта в указанном модуле.
+
+Только объявления данных; исполняемых именованных функций нет.
 
 ## internal/db/lessons.go
 
@@ -540,12 +542,22 @@ snapshot_date: 2026-11-30
 
 ## internal/db/result_summary.go
 
-[Открыть исходник](../../../backend/internal/db/result_summary.go) · Разбор: [[Backend 09 — Статистика календарь workspace]]. SHA-256 `c4bbc3510a86fc2160e6a2aeacf182027cc61d744cc8272683f5adec014e6172`.
+[Открыть исходник](../../../backend/internal/db/result_summary.go) · Разбор: [[Backend 09 — Статистика календарь workspace]]. SHA-256 `f3b274cc3976e009206ae14739789f335b8388b074f7f2cec7021d109b472b60`.
 Типы: `ResultSummaryOptions`, `ResultMetrics`, `StudentResultMetrics`, `TaskNumberResultMetrics`, `ResultHistoryEntry`, `ResultSummary`, `ResultDay`, `ResultWeek`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
-| `*DB.GetResultSummary` · строка 83 | Один согласованный SQL: доступ, опубликованные попытки, суммы, группировки и история. |
+| `*DB.GetResultSummary` · строка 84 | Один согласованный SQL: доступ, опубликованные попытки, суммы, группировки и история. |
+
+## internal/db/task_blocks.go
+
+[Открыть исходник](../../../backend/internal/db/task_blocks.go) · Разбор: [[Backend 05 — Банк и материалы]]. SHA-256 `55e0325a83aca30bc8255b8093ff0a26f5efacfc73005aac2f3503341be34f9f`.
+Типы: `RelatedTask`, `RelatedTaskBlock`, `taskBlockKey`. Поля — [[Backend 15 — Структуры данных]].
+
+| Функция / начало | Что конкретно делает |
+| --- | --- |
+| `taskBlock` · строка 29 | Проверяет диапазон номера и происхождение: явные metadata набора либо строгий канонический URL КЕГЭ с #20/#21. |
+| `*DB.TaskRelatedBlocks` · строка 63 | Одним запросом догружает задачи конкретных наборов вне текущей страницы; исключает неоднозначные блоки, сортирует номера и отдаёт только текст/ID/номер. |
 
 ## internal/db/task_catalog.go
 
@@ -624,8 +636,8 @@ snapshot_date: 2026-11-30
 
 ## internal/db/teacher_people.go
 
-[Открыть исходник](../../../backend/internal/db/teacher_people.go) · Разбор: [[Backend 04 — Ученики и группы]]. SHA-256 `0b7a2f0b490b8dd884c686e68faa1cb7366faf0186d395e17aa3608e8f0192a4`.
-Типы: `StudentCardSettings`, `StudentCardPatch`, `StudentBoardCard`, `GroupWorkPage`. Поля — [[Backend 15 — Структуры данных]].
+[Открыть исходник](../../../backend/internal/db/teacher_people.go) · Разбор: [[Backend 04 — Ученики и группы]]. SHA-256 `82ad7bdfeda4d9959c2bea30e624a01555a95cecd9e8795b797472ff56cab61f`.
+Типы: `StudentCardSettings`, `StudentCardPatch`, `StudentBoardCard`, `GroupWorkRow`, `GroupWorkPage`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
@@ -637,7 +649,7 @@ snapshot_date: 2026-11-30
 | `*DB.CreateGroupWithMembers` · строка 89 | Создаёт группу и всех уникальных допустимых участников атомарно. |
 | `*DB.UpdateGroupWithExam` · строка 134 | Меняет имя/предмет/exam своей active группы. |
 | `*DB.ListTeacherBoardCards` · строка 160 | До 30 сохранённых досок; ограниченное preview, фильтр ученика/группы. |
-| `*DB.ListGroupWork` · строка 196 | До 20 distribution с одной строкой-представителем и общим count. |
+| `*DB.ListGroupWork` · строка 205 | До 20 выдач; SQL собирает всех доступных получателей с личными статусами, сроками, последней попыткой и прогрессом. Общего статуса не выдумывает. |
 
 ## internal/db/teacher_students.go
 
@@ -664,7 +676,8 @@ snapshot_date: 2026-11-30
 
 [Открыть исходник](../../../backend/internal/db/user_models.go) · Разбор: [[Backend 03 — Аккаунт и безопасность]]. SHA-256 `caea18d0471cabc606af192f70b7e862538fe0ae2942293a40064aeeb1e43837`.
 Типы: `User`, `NewUser`, `UserCredentials`. Поля — [[Backend 15 — Структуры данных]].
-Именованных функций нет: файл объявляет структуры данных и/или ошибки; их семантика раскрыта в указанном модуле.
+
+Только объявления данных; исполняемых именованных функций нет.
 
 ## internal/db/users.go
 
@@ -703,30 +716,30 @@ snapshot_date: 2026-11-30
 
 ## internal/db/worksheets.go
 
-[Открыть исходник](../../../backend/internal/db/worksheets.go) · Разбор: [[Backend 06 — Варианты и конструктор]]. SHA-256 `9fed5838b66acbaa2e366edf6067ee76a1f6b9f35f716c14d90264666488b398`.
+[Открыть исходник](../../../backend/internal/db/worksheets.go) · Разбор: [[Backend 06 — Варианты и конструктор]]. SHA-256 `2b87880f50f27781a6940ef7a025333ab72f190dce9620c32eb6226ccb8872c7`.
 Типы: `Worksheet`, `WorksheetItem`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
 | --- | --- |
-| `scanWorksheet` · строка 48 | Собирает метаданные варианта и ревизию. |
-| `worksheetError` · строка 54 | Переводит no rows/unique/check/FK/numeric ошибки в предметные. |
-| `worksheetText` · строка 70 | Trim и диапазоны длины названия/предмета. |
-| `worksheetIDs` · строка 79 | Требует положительные ID владельца/варианта. |
-| `*DB.CreateWorksheet` · строка 87 | Создаёт пустой draft активного teacher с допустимыми метаданными. |
-| `*DB.GetWorksheet` · строка 99 | Читает вариант только владельцу и активному teacher. |
-| `*DB.ListWorksheets` · строка 107 | Совместимая оболочка списка без дополнительных фильтров. |
-| `*DB.ListFilteredWorksheets` · строка 111 | SQL статус/предмет/q/курсор, число задач в каждой карточке. |
-| `*DB.mutateWorksheet` · строка 146 | Транзакция, проверка учителя/владельца, lock, при необходимости draftOnly. |
-| `*DB.UpdateWorksheet` · строка 172 | Меняет метаданные draft, не допускает несовместимый предмет. |
-| `*DB.PublishWorksheet` · строка 195 | Безопасный повтор published; draft публикует через publishWorksheet. |
-| `*DB.ArchiveWorksheet` · строка 208 | Мягко архивирует вариант, повтор безопасен; назначения не закрывает. |
-| `*DB.CloneWorksheet` · строка 219 | Копирует версии/позиции/настройки в новый draft, не историю выполнения. |
-| `*DB.UpdateWorksheetItem` · строка 242 | Меняет баллы/settings позиции своего draft. |
-| `*DB.AddWorksheetItem` · строка 263 | Проверяет закреплённую версию/предмет и добавляет позицию draft. |
-| `*DB.ListWorksheetItems` · строка 297 | Читает позиции владельца по position под блокировкой варианта. |
-| `*DB.RemoveWorksheetItem` · строка 322 | Удаляет позицию своего draft, не уплотняет порядок. |
-| `*DB.ReorderWorksheetItems` · строка 340 | Проверяет полный набор ID, откладывает unique и назначает 1…N. |
-| `publishWorksheet` · строка 367 | Требует непустой вариант, копирует эталоны/условия/часть, ставит published. |
+| `scanWorksheet` · строка 57 | Собирает метаданные варианта и ревизию. |
+| `worksheetError` · строка 63 | Переводит no rows/unique/check/FK/numeric ошибки в предметные. |
+| `worksheetText` · строка 79 | Trim и диапазоны длины названия/предмета. |
+| `worksheetIDs` · строка 88 | Требует положительные ID владельца/варианта. |
+| `*DB.CreateWorksheet` · строка 96 | Создаёт пустой draft активного teacher с допустимыми метаданными. |
+| `*DB.GetWorksheet` · строка 108 | Читает вариант только владельцу и активному teacher. |
+| `*DB.ListWorksheets` · строка 116 | Совместимая оболочка списка без дополнительных фильтров. |
+| `*DB.ListFilteredWorksheets` · строка 120 | Фильтрует список; SQL вычисляет task_count и среднюю известную текущую сложность задач через закреплённые версии. |
+| `*DB.mutateWorksheet` · строка 155 | Транзакция, проверка учителя/владельца, lock, при необходимости draftOnly. |
+| `*DB.UpdateWorksheet` · строка 181 | Меняет метаданные draft, не допускает несовместимый предмет. |
+| `*DB.PublishWorksheet` · строка 204 | Безопасный повтор published; draft публикует через publishWorksheet. |
+| `*DB.ArchiveWorksheet` · строка 217 | Мягко архивирует вариант, повтор безопасен; назначения не закрывает. |
+| `*DB.CloneWorksheet` · строка 228 | Копирует версии/позиции/настройки в новый draft, не историю выполнения. |
+| `*DB.UpdateWorksheetItem` · строка 251 | Меняет баллы/settings позиции своего draft. |
+| `*DB.AddWorksheetItem` · строка 272 | Проверяет закреплённую версию/предмет и добавляет позицию draft. |
+| `*DB.ListWorksheetItems` · строка 306 | Читает позиции владельца по position под блокировкой варианта. |
+| `*DB.RemoveWorksheetItem` · строка 331 | Удаляет позицию своего draft, не уплотняет порядок. |
+| `*DB.ReorderWorksheetItems` · строка 349 | Проверяет полный набор ID, откладывает unique и назначает 1…N. |
+| `publishWorksheet` · строка 376 | Требует непустой вариант, копирует эталоны/условия/часть, ставит published. |
 
 ## internal/db/workspace.go
 
@@ -749,13 +762,14 @@ snapshot_date: 2026-11-30
 
 ## internal/learningdata/dto.go
 
-[Открыть исходник](../../../backend/internal/learningdata/dto.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `0144e1cd833f46c3c1a608c090c590bf1d22f3191402220801e98871dee32038`.
+[Открыть исходник](../../../backend/internal/learningdata/dto.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `727ec231e348bde157da694cd8c20db3b07267f55df1bcac1f38a9a73202df70`.
 Типы: `AssignmentDTO`, `AttemptDTO`, `TeacherAnswerDTO`, `AssignWorksheetRequest`, `AssignWorksheetToGroupRequest`, `UpdateStatusRequest`, `UpdateDeadlineRequest`, `SaveAnswerRequest`, `ReviewAnswerRequest`, `AutoGradeRequest`. Поля — [[Backend 15 — Структуры данных]].
-Именованных функций нет: файл объявляет структуры данных и/или ошибки; их семантика раскрыта в указанном модуле.
+
+Только объявления данных; исполняемых именованных функций нет.
 
 ## internal/learningdata/service.go
 
-[Открыть исходник](../../../backend/internal/learningdata/service.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `3f2a11ca07145caa4c5ff2b62fec66468c83a2e6dc6c1062d9e2b53a2d97e12f`.
+[Открыть исходник](../../../backend/internal/learningdata/service.go) · Разбор: [[Backend 07 — Домашняя работа и проверка]]. SHA-256 `e094d7ff75244d13a1cc01e88a213d586c50898072b7d18bc56222b933fceeac`.
 Типы: `Service`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
@@ -781,8 +795,8 @@ snapshot_date: 2026-11-30
 | `*Service.ClearAnswer` · строка 164 | Передаёт проверенный actor/параметры в db.ClearAnswer; сохраняет контракт/ошибку вызванного метода. |
 | `*Service.SubmitAttempt` · строка 169 | Передаёт проверенный actor/параметры в db.SubmitAttempt; преобразует ответ в DTO. |
 | `ToAssignmentDTO` · строка 178 | Явно переносит разрешённые поля модели в AssignmentDTO. JSON-имена определяет DTO, бизнес-правила здесь не вычисляются. |
-| `ToAttemptDTO` · строка 201 | Явно переносит разрешённые поля модели в AttemptDTO. JSON-имена определяет DTO, бизнес-правила здесь не вычисляются. |
-| `ToTeacherAnswerDTO` · строка 216 | Явно переносит разрешённые поля модели в TeacherAnswerDTO. Эталоны и внутренние оценки только для учительского ответа. |
+| `ToAttemptDTO` · строка 202 | Явно переносит разрешённые поля модели в AttemptDTO. JSON-имена определяет DTO, бизнес-правила здесь не вычисляются. |
+| `ToTeacherAnswerDTO` · строка 217 | Явно переносит разрешённые поля модели в TeacherAnswerDTO. Эталоны и внутренние оценки только для учительского ответа. |
 
 ## internal/teacherdata/dto.go
 
@@ -810,13 +824,14 @@ snapshot_date: 2026-11-30
 
 ## internal/worksheetdata/dto.go
 
-[Открыть исходник](../../../backend/internal/worksheetdata/dto.go) · Разбор: [[Backend 06 — Варианты и конструктор]]. SHA-256 `41fb46bc6956927dbd069ca6ab039a5af6513ade3b1ca8f0062c8728e6f981d3`.
+[Открыть исходник](../../../backend/internal/worksheetdata/dto.go) · Разбор: [[Backend 06 — Варианты и конструктор]]. SHA-256 `3373ccb346a5485bdc5dbeefbf159d1f7c8bef052cf96005235666f3dcc8f189`.
 Типы: `WorksheetDTO`, `WorksheetItemDTO`, `WorksheetDetailDTO`, `WorksheetListResponse`, `CreateWorksheetRequest`, `UpdateWorksheetRequest`, `AddWorksheetItemRequest`, `UpdateWorksheetItemRequest`, `ReorderWorksheetItemsRequest`, `CloneWorksheetRequest`. Поля — [[Backend 15 — Структуры данных]].
-Именованных функций нет: файл объявляет структуры данных и/или ошибки; их семантика раскрыта в указанном модуле.
+
+Только объявления данных; исполняемых именованных функций нет.
 
 ## internal/worksheetdata/service.go
 
-[Открыть исходник](../../../backend/internal/worksheetdata/service.go) · Разбор: [[Backend 06 — Варианты и конструктор]]. SHA-256 `1072f767b1f3a7055310dd5d7389b5f3e4958c73195c8347cb7737b0d4cb6009`.
+[Открыть исходник](../../../backend/internal/worksheetdata/service.go) · Разбор: [[Backend 06 — Варианты и конструктор]]. SHA-256 `17410099760ad8775207950e9391c43d8e1062953f3fe6f76210d6ce0770b215`.
 Типы: `Service`. Поля — [[Backend 15 — Структуры данных]].
 
 | Функция / начало | Что конкретно делает |
@@ -835,5 +850,5 @@ snapshot_date: 2026-11-30
 | `*Service.RemoveWorksheetItem` · строка 108 | Передаёт проверенный actor/параметры в db.RemoveWorksheetItem; сохраняет контракт/ошибку вызванного метода. |
 | `*Service.ReorderWorksheetItems` · строка 113 | Передаёт проверенный actor/параметры в db.ReorderWorksheetItems; сохраняет контракт/ошибку вызванного метода. |
 | `ToWorksheetDTO` · строка 118 | Явно переносит разрешённые поля модели в WorksheetDTO. JSON-имена определяет DTO, бизнес-правила здесь не вычисляются. |
-| `ToWorksheetItemDTO` · строка 134 | Явно переносит разрешённые поля модели в WorksheetItemDTO. nil settings заменяется на {}. |
-| `ToWorksheetDetailDTO` · строка 149 | Явно переносит разрешённые поля модели в WorksheetDetailDTO. Вкладывает метаданные и позиции, [] вместо nil. |
+| `ToWorksheetItemDTO` · строка 135 | Явно переносит разрешённые поля модели в WorksheetItemDTO. nil settings заменяется на {}. |
+| `ToWorksheetDetailDTO` · строка 150 | Явно переносит разрешённые поля модели в WorksheetDetailDTO. Вкладывает метаданные и позиции, [] вместо nil. |

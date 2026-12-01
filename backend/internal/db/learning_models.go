@@ -19,6 +19,7 @@ const (
 )
 
 type Assignment struct {
+	CanRemind      bool
 	MaxAttempts    int
 	ID             int64
 	WorksheetID    int64

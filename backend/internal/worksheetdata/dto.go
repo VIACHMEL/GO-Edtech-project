@@ -4,6 +4,7 @@ import "time"
 
 // краткая информация о варианте (без списка задач)
 type WorksheetDTO struct {
+	Difficulty  *string    `json:"difficulty"`
 	Revision    int64      `json:"revision"`
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`

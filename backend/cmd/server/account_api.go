@@ -201,7 +201,7 @@ func (a *accountAPI) requestReset(w http.ResponseWriter, r *http.Request) {
 		}
 		hash := sha256.Sum256([]byte(token))
 		tokenHash := hex.EncodeToString(hash[:])
-		email, err := a.store.IssuePasswordReset(ctx, input.Email, tokenHash)
+		request, err := a.store.ReservePasswordReset(ctx, input.Email)
 		if errors.Is(err, db.ErrNotFound) || errors.Is(err, db.ErrValidation) {
 			return
 		}
@@ -209,14 +209,13 @@ func (a *accountAPI) requestReset(w http.ResponseWriter, r *http.Request) {
 			log.Print("Не удалось сохранить запрос восстановления пароля")
 			return
 		}
-		if err := a.mail.send(ctx, email, token); err != nil {
-			// Не печатаем адрес, SMTP-ошибку и ссылку с токеном.
+		if err := a.mail.send(ctx, request.Email, token); err != nil {
+			// The previous link was never changed. Do not log addresses or tokens.
 			log.Print("Не удалось отправить письмо восстановления пароля")
-			cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			defer cancel()
-			if err := a.store.DiscardPasswordReset(cleanup, tokenHash); err != nil {
-				log.Print("Не удалось отменить недоставленную ссылку восстановления")
-			}
+			return
+		}
+		if err := a.store.ActivatePasswordReset(ctx, request, tokenHash); err != nil {
+			log.Print("Не удалось активировать отправленную ссылку восстановления")
 		}
 	}()
 	sendJSON(w, http.StatusAccepted, map[string]bool{"ok": true})

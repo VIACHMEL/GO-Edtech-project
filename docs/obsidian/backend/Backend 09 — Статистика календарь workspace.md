@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Статистика календарь workspace
@@ -27,12 +27,13 @@ GET `/teacher/homework?tab=...&student_id=...&before_id=...&limit=...`. По у�
 | completed |Назначение не active **или** просрочено **или** последняя попытка submitted/reviewed. |
 | review |Последняя попытка submitted. |
 | reviewed |Последняя попытка reviewed. |
+| lesson |Назначение active, срок не истёк, **реально существует** последняя попытка draft; пустой начатый draft тоже подходит. Фильтрация в SQL до пагинации. |
 
 `total` вычисляется до before_id и limit: число выдач в deliveries, назначений в остальных. Для выдачи ключ — максимальный ID назначения **с учётом уже невидимых участников**, чтобы удаление связи не сдвигало выдачу между страницами. SQL сначала выбирает buckets, берёт limit+1, потом разворачивает details. Поэтому одна страница 20 выдач может содержать больше 20 rows.
 
-Row: id назначения, worksheet_id, student_id, worksheet_title, subject, distribution_id, due_at, status, optional attempt_status/attempt_id/submitted_at, can_remind, progress. Progress saved — непустой text либо непустое значение JSON data, total — количество строк ответов последней попытки. Нет попытки →progress=null. Это «сохранено», не «правильно» и не признак содержательного решения.
+Row: id назначения, worksheet_id, student_id, student_name, worksheet_title, subject, distribution_id, due_at, status, optional attempt_status/attempt_id/submitted_at, can_remind, progress. Progress saved — непустой text либо непустое значение JSON data, total — количество строк ответов последней попытки. Нет попытки →progress=null. Это «сохранено», не «правильно» и не признак содержательного решения.
 
-SQL can_remind проверяет Telegram ID и согласие. Go дополнительно требует настроенного бота, active, неистёкшего срока и последнего draft. Endpoint remind всё проверяет повторно; значение кнопки не выдаёт разрешение.
+SQL can_remind проверяет numeric Telegram ID, согласие, активного ученика, active назначения, неистёкший срок и отсутствие попытки либо последний draft. Go дополнительно требует настроенного бота. Endpoint remind всё проверяет повторно; значение кнопки не выдаёт разрешение.
 
 ## Статистика: одно множество для всех показателей
 
@@ -49,8 +50,9 @@ Django `statistics_ui/people_ui/overview_ui` → GET `/results/summary` → `Get
 | by_student |Те же метрики по ученикам, только teacher; count — попытки. |
 | by_task_number |Предмет/экзамен/номер, count — **число оценённых позиций**, не попыток. Текущие метаданные задачи через закреплённую версию; неизвестный номер null. |
 | correct |Число позиций is_correct=true; частичный ручной балл сюда не входит. |
-| timed |Попытки с текущим due_at либо сохранённым is_late=true. |
-| on_time |Попытки с текущим due_at и is_late=false. |
+| timed |Опубликованные попытки с had_deadline=true. |
+| on_time |had_deadline=true и is_late=false. |
+| timing_unknown |had_deadline IS NULL; старые результаты с неизвестной историей срока. |
 | history |Попытки по submitted_at↓, id↓; только эта часть ограничена cursor/limit. |
 | recent |До 10 попыток с maximum>0 для student или teacher с student_id; порядок в ответе хронологический. У общего teacher без фильтра пусто. |
 | daily |До 30 **дат с данными**, не обязательно последние 30 календарных дней; группировка дата/предмет, отношение сумм. Пустые даты не добавляются. |
@@ -58,7 +60,7 @@ Django `statistics_ui/people_ui/overview_ui` → GET `/results/summary` → `Get
 
 Пример: попытки 1/1 и 1/9 дают общие 2/10=20%, а не `(100%+11%)/2`. Курсор Base64URL строки `submitted_at UTC RFC3339Nano|attemptID`; SQL получает limit+1, Go убирает лишнюю и выставляет next_cursor, без продолжения `""`. Курсор не подписан и не даёт прав: доступ и фильтры заново применяются сервером. Показатели не сокращаются до страницы истории.
 
-После изменения due_at старые submitted_at/is_late не пересчитываются. Поэтому timed/on_time сочетают текущий срок и исторический флаг; они не являются полной историей переноса сроков. Операции записи deadline отдельный аудит не ведут.
+После изменения due_at submitted_at/had_deadline/is_late не пересчитываются; текущий срок больше не участвует в timed/on_time/weekly. Миграция 19 помечает старые сданные is_late=true как had_deadline=true: это доказуемо. Остальные старые попытки остаются NULL и не попадают в статистику своевременности; timing_unknown и предупреждение Django объясняют неполные данные. Новая сдача без срока получает false и тоже не входит в timed, но не считается неизвестной. Это фиксация факта и своевременности, не полный аудит прежнего значения due_at.
 
 ## Календарь
 
@@ -91,3 +93,9 @@ Upload: multipart title/file, тело≤5 МиБ+64 КиБ на обрамле�
 Download проверяет владельца, возвращает исходные bytes, no-store/nosniff и Content-Disposition attachment с безопасным именем. DATA_ROOT/UPLOAD_DIR не используются: это третья независимая схема хранения файлов.
 
 Источники: [homework.go SQL](../../../backend/internal/db/homework.go), [dashboard.go](../../../backend/internal/db/dashboard.go), [result_summary.go](../../../backend/internal/db/result_summary.go), [lessons.go](../../../backend/internal/db/lessons.go), [workspace.go SQL](../../../backend/internal/db/workspace.go).
+
+## Прямая ссылка на выдачу и напоминание
+
+`GET /teacher/homework?distribution_id=<UUID>` возвращает все доступные назначения одной выдачи. Разрешён только tab=deliveries (или отсутствие tab), нельзя student_id/before_id/limit. Некорректный UUID/комбинация →400, отсутствующая/чужая выдача →404. `total=1`, `next_before_id=null`; номер страницы общего списка не участвует.
+
+Django сначала получает выбранное assignment, затем exact distribution и проверяет, что выбранный ID есть среди получателей. Статусы/дедлайны/прогресс рисуются по каждой строке. `GET /assignments/{id}` теперь тоже содержит последнюю `attempt_id/attempt_status`, progress и can_remind; учитель получает допустимость действия даже без открытия списка, ученику всегда false. Нет попытки → ID/статус опущены, progress отсутствует/null.

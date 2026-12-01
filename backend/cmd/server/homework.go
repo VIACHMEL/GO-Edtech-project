@@ -29,7 +29,7 @@ func teacherHomework(w http.ResponseWriter, r *http.Request, store *db.DB, sessi
 		tab = "deliveries"
 	}
 	switch tab {
-	case "deliveries", "active", "completed", "review", "reviewed":
+	case "deliveries", "active", "completed", "review", "reviewed", "lesson":
 	default:
 		sendError(w, db.ErrValidation)
 		return
@@ -42,18 +42,21 @@ func teacherHomework(w http.ResponseWriter, r *http.Request, store *db.DB, sessi
 			return
 		}
 	}
-	page, err := store.TeacherHomeworkPage(r.Context(), user.ID, student, before, limit, tab)
+	distribution := query.Get("distribution_id")
+	if query.Has("distribution_id") && (distribution == "" || query.Has("student_id") || query.Has("before_id") || query.Has("limit") || tab != "deliveries") {
+		sendError(w, db.ErrValidation)
+		return
+	}
+	page, err := store.TeacherHomeworkPage(r.Context(), user.ID, db.HomeworkFilter{StudentID: student, BeforeID: before, Limit: limit, Tab: tab, Distribution: distribution})
 	if err != nil {
 		sendError(w, err)
 		return
 	}
-	// Согласие ученика из БД дополняем доступностью бота и состоянием работы.
-	now := time.Now()
+	// БД уже проверила согласие, состояние работы и последнюю попытку.
 	for i := range page.Rows {
-		row := &page.Rows[i]
-		row.CanRemind = telegramEnabled && row.CanRemind && row.Status == "active" &&
-			(row.DueAt == nil || !row.DueAt.Before(now)) && (row.AttemptStatus == "" || row.AttemptStatus == "draft")
+		page.Rows[i].CanRemind = telegramEnabled && page.Rows[i].CanRemind
 	}
+
 	sendJSON(w, http.StatusOK, page)
 }
 

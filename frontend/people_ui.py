@@ -10,7 +10,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods
 
 import backend_client as backend
-from learning_ui import MOSCOW, request_error, teacher_homework_page
+from learning_ui import MOSCOW, request_error, teacher_homework_page, delivery_summary
 from reviews_ui import render_private
 from task_bank import EXAMS, SUBJECTS
 from workspace_ui import private, teacher_profile
@@ -310,8 +310,9 @@ def teacher_group_detail(request, group_id):
         if tab in ("members", "assignments"):
             data = backend.get_json(f"{GROUPS_API}/{group_id}/work", token)
             extra["work_count"] = data["total"]
-            extra["group_work"] = [{**work, "url": query_url("/teacher/assignments/", tab="deliveries", assignment=work["id"], student=work["student_id"]),
-                                    "local_deadline": parse_datetime(work["due_at"]) if work.get("due_at") else None} for work in data["rows"]]
+            extra["group_work"] = [{**work, **delivery_summary(work["recipients"]),
+                                    "url": query_url("/teacher/assignments/", tab="deliveries", assignment=work["id"])}
+                                   for work in data["rows"]]
         if tab == "boards":
             extra["boards"] = [{**board, "url": query_url("/solve/", attempt=board["attempt_id"], board=board["id"]),
                                 "updated": parse_datetime(board["updated_at"])}

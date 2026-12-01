@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-11-30
+snapshot_date: 2026-12-01
 ---
 
 # Структуры данных
@@ -17,7 +17,6 @@ snapshot_date: 2026-11-30
 [Исходник](../../../backend/cmd/import-shkolkovo/main.go) · Разбор: [[Backend 10 — Импорт заданий]].
 
 ### record
-
 
 ```go
 type record struct {
@@ -40,7 +39,6 @@ type record struct {
 
 ### taskMaterial
 
-
 ```go
 type taskMaterial struct {
 	key, kind, source, name, filePath, mime, checksum string
@@ -54,7 +52,6 @@ type taskMaterial struct {
 
 ### TableCell
 
-
 ```go
 type TableCell struct {
 	Text    string `json:"text"`
@@ -65,7 +62,6 @@ type TableCell struct {
 ```
 
 ### TableData
-
 
 ```go
 type TableData struct {
@@ -78,7 +74,6 @@ type TableData struct {
 [Исходник](../../../backend/cmd/kompege/main.go) · Разбор: [[Backend 10 — Импорт заданий]].
 
 ### KompegeTask
-
 
 ```go
 type KompegeTask struct {
@@ -99,7 +94,6 @@ type KompegeTask struct {
 
 ### SubTask
 
-
 ```go
 type SubTask struct {
 	Number     int             `json:"number"`
@@ -112,13 +106,11 @@ type SubTask struct {
 
 ### taskHTTPError
 
-
 ```go
 type taskHTTPError struct{ Code int }
 ```
 
 ### taskDecodeError
-
 
 ```go
 type taskDecodeError struct{ Err error }
@@ -129,7 +121,6 @@ type taskDecodeError struct{ Err error }
 [Исходник](../../../backend/cmd/server/account_api.go) · Разбор: [[Backend 03 — Аккаунт и безопасность]].
 
 ### accountAPI
-
 
 ```go
 type accountAPI struct {
@@ -149,7 +140,6 @@ type accountAPI struct {
 
 ### session
 
-
 ```go
 type session struct {
 	userID      int64
@@ -159,7 +149,6 @@ type session struct {
 ```
 
 ### sessions
-
 
 ```go
 type sessions struct {
@@ -173,7 +162,6 @@ type sessions struct {
 [Исходник](../../../backend/cmd/server/mail.go) · Разбор: [[Backend 11 — Telegram и почта]].
 
 ### resetMailer
-
 
 ```go
 type resetMailer struct {
@@ -191,7 +179,6 @@ type resetMailer struct {
 
 ### telegramClient
 
-
 ```go
 type telegramClient struct {
 	token, username, baseURL string
@@ -200,7 +187,6 @@ type telegramClient struct {
 ```
 
 ### telegramLogin
-
 
 ```go
 type telegramLogin struct {
@@ -220,13 +206,11 @@ type telegramLogin struct {
 
 ### Actor
 
-
 ```go
 type Actor func(*http.Request) (int64, bool)
 ```
 
 ### Handler
-
 
 ```go
 type Handler struct {
@@ -240,7 +224,6 @@ type Handler struct {
 
 ### boardRef
 
-
 ```go
 type boardRef struct {
 	ID   int64  `json:"id"`
@@ -249,7 +232,6 @@ type boardRef struct {
 ```
 
 ### solveTask
-
 
 ```go
 type solveTask struct {
@@ -265,7 +247,6 @@ type solveTask struct {
 ```
 
 ### solvePage
-
 
 ```go
 type solvePage struct {
@@ -284,7 +265,6 @@ type solvePage struct {
 
 ### materialLink
 
-
 ```go
 type materialLink struct {
 	Name   string `json:"name"`
@@ -294,7 +274,6 @@ type materialLink struct {
 ```
 
 ### TaskPresentation
-
 
 ```go
 type TaskPresentation struct {
@@ -309,7 +288,6 @@ type TaskPresentation struct {
 
 ### boardChange
 
-
 ```go
 type boardChange struct {
 	seq      int64
@@ -318,7 +296,6 @@ type boardChange struct {
 ```
 
 ### rooms
-
 
 ```go
 type rooms struct {
@@ -329,7 +306,6 @@ type rooms struct {
 ```
 
 ### frame
-
 
 ```go
 type frame struct {
@@ -343,7 +319,6 @@ type frame struct {
 ```
 
 ### boardConnection
-
 
 ```go
 type boardConnection struct {
@@ -359,7 +334,6 @@ type boardConnection struct {
 
 ### wireOperation
 
-
 ```go
 type wireOperation struct {
 	db.BoardOperation
@@ -373,7 +347,6 @@ type wireOperation struct {
 
 ### AccountSettings
 
-
 ```go
 type AccountSettings struct {
 	Username          string `json:"username"`
@@ -385,7 +358,6 @@ type AccountSettings struct {
 
 ### TelegramProof
 
-
 ```go
 type TelegramProof struct {
 	ID        int64
@@ -395,12 +367,22 @@ type TelegramProof struct {
 }
 ```
 
+### PasswordResetRequest
+
+```go
+type PasswordResetRequest struct {
+	UserID      int64
+	Email       string
+	AuthVersion int64
+	RequestedAt time.Time
+}
+```
+
 ## internal/db/boards.go
 
 [Исходник](../../../backend/internal/db/boards.go) · Разбор: [[Backend 08 — Доска и синхронизация]].
 
 ### BoardMeta
-
 
 ```go
 type BoardMeta struct {
@@ -410,7 +392,6 @@ type BoardMeta struct {
 ```
 
 ### BoardSnapshot
-
 
 ```go
 type BoardSnapshot struct {
@@ -422,7 +403,6 @@ type BoardSnapshot struct {
 
 ### BoardOperation
 
-
 ```go
 type BoardOperation struct {
 	ID      string       `json:"op_id"`
@@ -432,7 +412,6 @@ type BoardOperation struct {
 ```
 
 ### BoardOperationResult
-
 
 ```go
 type BoardOperationResult struct {
@@ -445,7 +424,6 @@ type BoardOperationResult struct {
 
 ### BoardPayload
 
-
 ```go
 type BoardPayload struct {
 	Elements []json.RawMessage `json:"elements"`
@@ -453,7 +431,6 @@ type BoardPayload struct {
 ```
 
 ### SolveAttempt
-
 
 ```go
 type SolveAttempt struct {
@@ -468,7 +445,6 @@ type SolveAttempt struct {
 
 ### SolveTask
 
-
 ```go
 type SolveTask struct {
 	ItemID, BoardID int64
@@ -481,7 +457,6 @@ type SolveTask struct {
 ```
 
 ### boardElement
-
 
 ```go
 type boardElement struct {
@@ -500,7 +475,6 @@ type boardElement struct {
 
 ### DashboardDay
 
-
 ```go
 type DashboardDay struct {
 	Day   string `json:"day"`
@@ -509,7 +483,6 @@ type DashboardDay struct {
 ```
 
 ### TeacherDashboard
-
 
 ```go
 type TeacherDashboard struct {
@@ -524,7 +497,6 @@ type TeacherDashboard struct {
 
 ### DB
 
-
 ```go
 type DB struct {
 	Pool *pgxpool.Pool
@@ -536,7 +508,6 @@ type DB struct {
 [Исходник](../../../backend/internal/db/group_models.go) · Разбор: [[Backend 04 — Ученики и группы]].
 
 ### Group
-
 
 ```go
 type Group struct {
@@ -551,7 +522,6 @@ type Group struct {
 
 ### NewGroup
 
-
 ```go
 type NewGroup struct {
 	TeacherID int64
@@ -561,7 +531,6 @@ type NewGroup struct {
 ```
 
 ### NewInvitation
-
 
 ```go
 type NewInvitation struct {
@@ -574,7 +543,6 @@ type NewInvitation struct {
 ```
 
 ### Invitation
-
 
 ```go
 type Invitation struct {
@@ -596,7 +564,6 @@ type Invitation struct {
 
 ### HomeworkProgress
 
-
 ```go
 type HomeworkProgress struct {
 	Saved int `json:"saved"`
@@ -606,13 +573,13 @@ type HomeworkProgress struct {
 
 ### HomeworkRow
 
-
 ```go
 type HomeworkRow struct {
 	ID            int64             `json:"id"`
 	WorksheetID   int64             `json:"worksheet_id"`
 	StudentID     int64             `json:"student_id"`
 	Title         string            `json:"worksheet_title"`
+	StudentName   string            `json:"student_name"`
 	Subject       string            `json:"subject"`
 	Distribution  string            `json:"distribution_id"`
 	DueAt         *time.Time        `json:"due_at"`
@@ -625,8 +592,19 @@ type HomeworkRow struct {
 }
 ```
 
-### HomeworkPage
+### HomeworkFilter
 
+```go
+type HomeworkFilter struct {
+	StudentID    int64
+	BeforeID     int64
+	Limit        int
+	Tab          string
+	Distribution string
+}
+```
+
+### HomeworkPage
 
 ```go
 type HomeworkPage struct {
@@ -642,9 +620,9 @@ type HomeworkPage struct {
 
 ### Assignment
 
-
 ```go
 type Assignment struct {
+	CanRemind      bool
 	MaxAttempts    int
 	ID             int64
 	WorksheetID    int64
@@ -667,7 +645,6 @@ type Assignment struct {
 
 ### Attempt
 
-
 ```go
 type Attempt struct {
 	IsLate            bool
@@ -684,7 +661,6 @@ type Attempt struct {
 
 ### AnswerInput
 
-
 ```go
 type AnswerInput struct {
 	WorksheetItemID  int64
@@ -696,7 +672,6 @@ type AnswerInput struct {
 
 ### SavedAnswer
 
-
 ```go
 type SavedAnswer struct {
 	WorksheetItemID int64 `json:"worksheet_item_id"`
@@ -705,7 +680,6 @@ type SavedAnswer struct {
 ```
 
 ### AnswerGrade
-
 
 ```go
 type AnswerGrade struct {
@@ -716,7 +690,6 @@ type AnswerGrade struct {
 ```
 
 ### StudentAnswer
-
 
 ```go
 type StudentAnswer struct {
@@ -733,7 +706,6 @@ type StudentAnswer struct {
 ```
 
 ### TeacherAnswer
-
 
 ```go
 type TeacherAnswer struct {
@@ -752,7 +724,7 @@ type TeacherAnswer struct {
 	Comment         string
 	ExpectedAnswer  string
 	CanAutoGrade    bool
-	// -1: no answer, 0: incorrect, 1: correct, nil: pending.
+
 	LiveState *int
 }
 ```
@@ -762,7 +734,6 @@ type TeacherAnswer struct {
 [Исходник](../../../backend/internal/db/lessons.go) · Разбор: [[Backend 09 — Статистика календарь workspace]].
 
 ### Lesson
-
 
 ```go
 type Lesson struct {
@@ -779,7 +750,6 @@ type Lesson struct {
 ```
 
 ### LessonInput
-
 
 ```go
 type LessonInput struct {
@@ -798,10 +768,8 @@ type LessonInput struct {
 
 ### Task
 
-
 ```go
 type Task struct {
-	// ЗАПОЛНЯЕТ ПАРСЕР
 	SourceURL   string
 	SourceSite  string
 	Subject     string
@@ -816,7 +784,6 @@ type Task struct {
 
 	Metadata map[string]any
 
-	// ЗАПОЛНЯЕТ БАЗА
 	ID               int64
 	ContentHash      string
 	CurrentVersionID int64
@@ -828,20 +795,19 @@ type Task struct {
 
 ### TaskArtifact
 
-
 ```go
 type TaskArtifact struct {
 	ID               int64
 	TaskVersionID    int64
 	Type             string
 	ArtifactKey      string
-	FilePath         string // "" если storage_type == "external"
-	ExternalURL      string // "" если файл наш
+	FilePath         string
+	ExternalURL      string
 	OriginalFilename string
 	MimeType         string
 	FileSize         int64
-	Checksum         string // "sha256:..."
-	StorageType      string // "local" | "s3" | "external"
+	Checksum         string
+	StorageType      string
 	Status           string
 	ErrorMessage     string
 	CreatedAt        time.Time
@@ -850,7 +816,6 @@ type TaskArtifact struct {
 ```
 
 ### AddTaskResult
-
 
 ```go
 type AddTaskResult struct {
@@ -863,18 +828,17 @@ type AddTaskResult struct {
 
 ### TaskFilter
 
-
 ```go
 type TaskFilter struct {
 	Subject    string
 	Year       int
 	TaskNumber int
 	TaskType   string
-	ExamType   string // Catalog filter.
-	Difficulty string // Catalog filter.
-	Sort       string // Catalog order.
+	ExamType   string
+	Difficulty string
+	Sort       string
 
-	Limit int // Кол-во возвращаемых задач
+	Limit int
 }
 ```
 
@@ -884,10 +848,8 @@ type TaskFilter struct {
 
 ### ResultSummaryOptions
 
-
 ```go
 type ResultSummaryOptions struct {
-	// From and To are inclusive calendar dates in Europe/Moscow.
 	From      *time.Time
 	To        *time.Time
 	StudentID *int64
@@ -898,7 +860,6 @@ type ResultSummaryOptions struct {
 ```
 
 ### ResultMetrics
-
 
 ```go
 type ResultMetrics struct {
@@ -911,7 +872,6 @@ type ResultMetrics struct {
 
 ### StudentResultMetrics
 
-
 ```go
 type StudentResultMetrics struct {
 	StudentID   int64  `json:"student_id"`
@@ -921,7 +881,6 @@ type StudentResultMetrics struct {
 ```
 
 ### TaskNumberResultMetrics
-
 
 ```go
 type TaskNumberResultMetrics struct {
@@ -933,7 +892,6 @@ type TaskNumberResultMetrics struct {
 ```
 
 ### ResultHistoryEntry
-
 
 ```go
 type ResultHistoryEntry struct {
@@ -951,25 +909,24 @@ type ResultHistoryEntry struct {
 
 ### ResultSummary
 
-
 ```go
 type ResultSummary struct {
-	Summary      ResultMetrics             `json:"summary"`
-	ByStudent    []StudentResultMetrics    `json:"by_student"`
-	ByTaskNumber []TaskNumberResultMetrics `json:"by_task_number"`
-	History      []ResultHistoryEntry      `json:"history"`
-	Recent       []ResultHistoryEntry      `json:"recent"`
-	NextCursor   string                    `json:"next_cursor"`
-	Daily        []ResultDay               `json:"daily"`
-	Weekly       []ResultWeek              `json:"weekly"`
-	Correct      int                       `json:"correct"`
-	Timed        int                       `json:"timed"`
-	OnTime       int                       `json:"on_time"`
+	Summary       ResultMetrics             `json:"summary"`
+	ByStudent     []StudentResultMetrics    `json:"by_student"`
+	ByTaskNumber  []TaskNumberResultMetrics `json:"by_task_number"`
+	History       []ResultHistoryEntry      `json:"history"`
+	Recent        []ResultHistoryEntry      `json:"recent"`
+	NextCursor    string                    `json:"next_cursor"`
+	Daily         []ResultDay               `json:"daily"`
+	Weekly        []ResultWeek              `json:"weekly"`
+	Correct       int                       `json:"correct"`
+	Timed         int                       `json:"timed"`
+	OnTime        int                       `json:"on_time"`
+	TimingUnknown int                       `json:"timing_unknown"`
 }
 ```
 
 ### ResultDay
-
 
 ```go
 type ResultDay struct {
@@ -981,7 +938,6 @@ type ResultDay struct {
 
 ### ResultWeek
 
-
 ```go
 type ResultWeek struct {
 	Week   string `json:"week"`
@@ -990,12 +946,41 @@ type ResultWeek struct {
 }
 ```
 
+## internal/db/task_blocks.go
+
+[Исходник](../../../backend/internal/db/task_blocks.go) · Разбор: [[Backend 05 — Банк и материалы]].
+
+### RelatedTask
+
+```go
+type RelatedTask struct {
+	ID         int64 `json:"id"`
+	TaskNumber int   `json:"task_number"`
+}
+```
+
+### RelatedTaskBlock
+
+```go
+type RelatedTaskBlock struct {
+	CommonText string        `json:"common_text"`
+	Tasks      []RelatedTask `json:"tasks"`
+}
+```
+
+### taskBlockKey
+
+```go
+type taskBlockKey struct {
+	site, subject, exam, id string
+}
+```
+
 ## internal/db/task_catalog.go
 
 [Исходник](../../../backend/internal/db/task_catalog.go) · Разбор: [[Backend 05 — Банк и материалы]].
 
 ### TaskCatalogPage
-
 
 ```go
 type TaskCatalogPage struct {
@@ -1010,7 +995,6 @@ type TaskCatalogPage struct {
 
 ### ConditionArtifact
 
-
 ```go
 type ConditionArtifact struct {
 	ID                          int64
@@ -1019,7 +1003,6 @@ type ConditionArtifact struct {
 ```
 
 ### TaskCondition
-
 
 ```go
 type TaskCondition struct {
@@ -1034,7 +1017,6 @@ type TaskCondition struct {
 
 ### TaskRequirement
 
-
 ```go
 type TaskRequirement struct {
 	TaskNumber int    `json:"task_number"`
@@ -1044,7 +1026,6 @@ type TaskRequirement struct {
 ```
 
 ### TaskPickRequest
-
 
 ```go
 type TaskPickRequest struct {
@@ -1056,7 +1037,6 @@ type TaskPickRequest struct {
 ```
 
 ### TaskPickGroup
-
 
 ```go
 type TaskPickGroup struct {
@@ -1072,7 +1052,6 @@ type TaskPickGroup struct {
 
 ### TeacherStudentsPage
 
-
 ```go
 type TeacherStudentsPage struct {
 	Students []TeacherStudentView
@@ -1081,7 +1060,6 @@ type TeacherStudentsPage struct {
 ```
 
 ### TeacherGroupsPage
-
 
 ```go
 type TeacherGroupsPage struct {
@@ -1098,7 +1076,6 @@ type TeacherGroupsPage struct {
 
 ### StudentCardSettings
 
-
 ```go
 type StudentCardSettings struct {
 	Phone       string `json:"phone"`
@@ -1110,7 +1087,6 @@ type StudentCardSettings struct {
 ```
 
 ### StudentCardPatch
-
 
 ```go
 type StudentCardPatch struct {
@@ -1124,7 +1100,6 @@ type StudentCardPatch struct {
 
 ### StudentBoardCard
 
-
 ```go
 type StudentBoardCard struct {
 	ID        int64           `json:"id"`
@@ -1136,13 +1111,25 @@ type StudentBoardCard struct {
 }
 ```
 
-### GroupWorkPage
+### GroupWorkRow
 
+```go
+type GroupWorkRow struct {
+	ID           int64         `json:"id"`
+	WorksheetID  int64         `json:"worksheet_id"`
+	Title        string        `json:"worksheet_title"`
+	Subject      string        `json:"subject"`
+	Distribution string        `json:"distribution_id"`
+	Recipients   []HomeworkRow `json:"recipients"`
+}
+```
+
+### GroupWorkPage
 
 ```go
 type GroupWorkPage struct {
-	Total int           `json:"total"`
-	Rows  []HomeworkRow `json:"rows"`
+	Total int            `json:"total"`
+	Rows  []GroupWorkRow `json:"rows"`
 }
 ```
 
@@ -1152,7 +1139,6 @@ type GroupWorkPage struct {
 
 ### StudentGroupView
 
-
 ```go
 type StudentGroupView struct {
 	ID   int64
@@ -1161,7 +1147,6 @@ type StudentGroupView struct {
 ```
 
 ### TeacherStudentView
-
 
 ```go
 type TeacherStudentView struct {
@@ -1180,7 +1165,6 @@ type TeacherStudentView struct {
 
 ### TeacherGroupMemberView
 
-
 ```go
 type TeacherGroupMemberView struct {
 	ID    int64
@@ -1191,7 +1175,6 @@ type TeacherGroupMemberView struct {
 ```
 
 ### TeacherGroupView
-
 
 ```go
 type TeacherGroupView struct {
@@ -1210,14 +1193,13 @@ type TeacherGroupView struct {
 
 ### User
 
-
 ```go
 type User struct {
 	ID          int64
 	Email       string
 	Name        string
 	Role        string
-	Grade       *int16 // nil means NULL in PostgreSQL
+	Grade       *int16
 	Status      string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
@@ -1226,7 +1208,6 @@ type User struct {
 ```
 
 ### NewUser
-
 
 ```go
 type NewUser struct {
@@ -1240,7 +1221,6 @@ type NewUser struct {
 ```
 
 ### UserCredentials
-
 
 ```go
 type UserCredentials struct {
@@ -1259,7 +1239,6 @@ type UserCredentials struct {
 
 ### DraftItem
 
-
 ```go
 type DraftItem struct {
 	TaskVersionID int64          `json:"task_version_id"`
@@ -1269,7 +1248,6 @@ type DraftItem struct {
 ```
 
 ### DraftTask
-
 
 ```go
 type DraftTask struct {
@@ -1285,7 +1263,6 @@ type DraftTask struct {
 ```
 
 ### SaveDraftInput
-
 
 ```go
 type SaveDraftInput struct {
@@ -1304,7 +1281,6 @@ type SaveDraftInput struct {
 
 ### Worksheet
 
-
 ```go
 type Worksheet struct {
 	Revision    int64
@@ -1317,12 +1293,12 @@ type Worksheet struct {
 	CreatedAt   time.Time
 	PublishedAt *time.Time
 	UpdatedAt   time.Time
+	Difficulty  *string
 	TaskCount   *int
 }
 ```
 
 ### WorksheetItem
-
 
 ```go
 type WorksheetItem struct {
@@ -1330,7 +1306,7 @@ type WorksheetItem struct {
 	WorksheetID   int64
 	TaskVersionID int64
 	Position      int
-	// Decimal string avoids rounding scores, for example "2.50".
+
 	MaxScore string
 	Settings map[string]any
 }
@@ -1342,7 +1318,6 @@ type WorksheetItem struct {
 
 ### WorkspaceContent
 
-
 ```go
 type WorkspaceContent struct {
 	Text *string    `json:"text,omitempty"`
@@ -1351,7 +1326,6 @@ type WorkspaceContent struct {
 ```
 
 ### WorkspaceInput
-
 
 ```go
 type WorkspaceInput struct {
@@ -1364,7 +1338,6 @@ type WorkspaceInput struct {
 
 ### WorkspaceFile
 
-
 ```go
 type WorkspaceFile struct {
 	Name string `json:"name"`
@@ -1374,7 +1347,6 @@ type WorkspaceFile struct {
 ```
 
 ### WorkspaceItem
-
 
 ```go
 type WorkspaceItem struct {
@@ -1395,18 +1367,18 @@ type WorkspaceItem struct {
 
 ### AssignmentDTO
 
-
 ```go
 type AssignmentDTO struct {
+	CanRemind      bool                 `json:"can_remind"`
 	ID             int64                `json:"id"`
 	WorksheetID    int64                `json:"worksheet_id"`
 	WorksheetTitle string               `json:"worksheet_title,omitempty"`
 	StudentID      int64                `json:"student_id"`
 	AssignedBy     int64                `json:"assigned_by"`
-	GroupID        *int64               `json:"group_id"`        // null, если выдали лично
-	DistributionID string               `json:"distribution_id"` // UUID операции выдачи
-	DueAt          *time.Time           `json:"due_at"`          // дедлайн (может быть null)
-	Status         string               `json:"status"`          // "active", "closed", "cancelled"
+	GroupID        *int64               `json:"group_id"`
+	DistributionID string               `json:"distribution_id"`
+	DueAt          *time.Time           `json:"due_at"`
+	Status         string               `json:"status"`
 	AssignedAt     time.Time            `json:"assigned_at"`
 	MaxAttempts    int                  `json:"max_attempts"`
 	FeedbackMode   string               `json:"feedback_mode"`
@@ -1420,23 +1392,21 @@ type AssignmentDTO struct {
 
 ### AttemptDTO
 
-
 ```go
 type AttemptDTO struct {
 	ID                int64      `json:"id"`
 	AssignmentID      int64      `json:"assignment_id"`
 	WorksheetID       int64      `json:"worksheet_id"`
 	AttemptNo         int        `json:"attempt_no"`
-	Status            string     `json:"status"` // "draft", "submitted", "reviewed"
+	Status            string     `json:"status"`
 	StartedAt         time.Time  `json:"started_at"`
-	SubmittedAt       *time.Time `json:"submitted_at"`        // null, если еще черновик
-	ResultPublishedAt *time.Time `json:"result_published_at"` // когда опубликована оценка
-	IsLate            bool       `json:"is_late"`             // сдано ли после дедлайна
+	SubmittedAt       *time.Time `json:"submitted_at"`
+	ResultPublishedAt *time.Time `json:"result_published_at"`
+	IsLate            bool       `json:"is_late"`
 }
 ```
 
 ### TeacherAnswerDTO
-
 
 ```go
 type TeacherAnswerDTO struct {
@@ -1448,32 +1418,30 @@ type TeacherAnswerDTO struct {
 	Text            string         `json:"text"`
 	Data            map[string]any `json:"data"`
 	AnswerRevision  int            `json:"answer_revision"`
-	GradeStatus     string         `json:"grade_status"` // "pending", "auto", "manual"
+	GradeStatus     string         `json:"grade_status"`
 	GradedRevision  *int           `json:"graded_revision"`
-	IsCorrect       *bool          `json:"is_correct"` // null, если еще не проверено
-	Score           *string        `json:"score"`      // null, если еще не проверено
+	IsCorrect       *bool          `json:"is_correct"`
+	Score           *string        `json:"score"`
 	Comment         string         `json:"comment"`
 	ExpectedAnswer  string         `json:"expected_answer,omitempty"`
 	CanAutoGrade    bool           `json:"can_auto_grade"`
-	LiveState       *int           `json:"live_state"` // -1 нет ответа, 0 неверно, 1 верно, null ждет проверки
+	LiveState       *int           `json:"live_state"`
 }
 ```
 
 ### AssignWorksheetRequest
 
-
 ```go
 type AssignWorksheetRequest struct {
 	WorksheetID  int64      `json:"worksheet_id"`
 	StudentID    int64      `json:"student_id"`
-	Distribution string     `json:"distribution"` // UUID для идемпотентности
+	Distribution string     `json:"distribution"`
 	DueAt        *time.Time `json:"due_at"`
 	FeedbackMode string     `json:"feedback_mode,omitempty"`
 }
 ```
 
 ### AssignWorksheetToGroupRequest
-
 
 ```go
 type AssignWorksheetToGroupRequest struct {
@@ -1487,7 +1455,6 @@ type AssignWorksheetToGroupRequest struct {
 
 ### UpdateStatusRequest
 
-
 ```go
 type UpdateStatusRequest struct {
 	Status string `json:"status"`
@@ -1495,7 +1462,6 @@ type UpdateStatusRequest struct {
 ```
 
 ### UpdateDeadlineRequest
-
 
 ```go
 type UpdateDeadlineRequest struct {
@@ -1505,17 +1471,15 @@ type UpdateDeadlineRequest struct {
 
 ### SaveAnswerRequest
 
-
 ```go
 type SaveAnswerRequest struct {
 	Text             string         `json:"text"`
 	Data             map[string]any `json:"data"`
-	ExpectedRevision int            `json:"expected_revision"` // для защиты от конфликтов
+	ExpectedRevision int            `json:"expected_revision"`
 }
 ```
 
 ### ReviewAnswerRequest
-
 
 ```go
 type ReviewAnswerRequest struct {
@@ -1526,7 +1490,6 @@ type ReviewAnswerRequest struct {
 ```
 
 ### AutoGradeRequest
-
 
 ```go
 type AutoGradeRequest struct {
@@ -1540,7 +1503,6 @@ type AutoGradeRequest struct {
 
 ### Service
 
-
 ```go
 type Service struct {
 	Store *db.DB
@@ -1552,7 +1514,6 @@ type Service struct {
 [Исходник](../../../backend/internal/teacherdata/dto.go) · Разбор: [[Backend 04 — Ученики и группы]].
 
 ### ProfileDTO
-
 
 ```go
 type ProfileDTO struct {
@@ -1566,7 +1527,6 @@ type ProfileDTO struct {
 
 ### StudentGroupDTO
 
-
 ```go
 type StudentGroupDTO struct {
 	ID   int64  `json:"id"`
@@ -1575,7 +1535,6 @@ type StudentGroupDTO struct {
 ```
 
 ### StudentListItemDTO
-
 
 ```go
 type StudentListItemDTO struct {
@@ -1595,7 +1554,6 @@ type StudentListItemDTO struct {
 
 ### StudentListResponse
 
-
 ```go
 type StudentListResponse struct {
 	Students    []StudentListItemDTO `json:"students"`
@@ -1605,7 +1563,6 @@ type StudentListResponse struct {
 ```
 
 ### GroupMemberDTO
-
 
 ```go
 type GroupMemberDTO struct {
@@ -1618,7 +1575,6 @@ type GroupMemberDTO struct {
 ```
 
 ### GroupListItemDTO
-
 
 ```go
 type GroupListItemDTO struct {
@@ -1633,7 +1589,6 @@ type GroupListItemDTO struct {
 ```
 
 ### GroupListResponse
-
 
 ```go
 type GroupListResponse struct {
@@ -1650,7 +1605,6 @@ type GroupListResponse struct {
 
 ### Service
 
-
 ```go
 type Service struct {
 	Store *db.DB
@@ -1663,37 +1617,35 @@ type Service struct {
 
 ### WorksheetDTO
 
-
 ```go
 type WorksheetDTO struct {
+	Difficulty  *string    `json:"difficulty"`
 	Revision    int64      `json:"revision"`
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`
 	Subject     string     `json:"subject"`
 	MaxAttempts int        `json:"max_attempts"`
-	Status      string     `json:"status"` //"draft", "published", "archive"
+	Status      string     `json:"status"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
-	PublishedAt *time.Time `json:"published_at"` // null, если вариант еще черновик
+	PublishedAt *time.Time `json:"published_at"`
 	TaskCount   *int       `json:"task_count,omitempty"`
 }
 ```
 
 ### WorksheetItemDTO
 
-
 ```go
 type WorksheetItemDTO struct {
 	ID            int64          `json:"id"`
 	TaskVersionID int64          `json:"task_version_id"`
 	Position      int            `json:"position"`
-	MaxScore      string         `json:"max_score"` // строка вида "2.50" для точности NUMERIC
-	Settings      map[string]any `json:"settings"`  // Дополнительные настройки (например, подсказки или шкала перевода баллов)
+	MaxScore      string         `json:"max_score"`
+	Settings      map[string]any `json:"settings"`
 }
 ```
 
 ### WorksheetDetailDTO
-
 
 ```go
 type WorksheetDetailDTO struct {
@@ -1704,7 +1656,6 @@ type WorksheetDetailDTO struct {
 
 ### WorksheetListResponse
 
-
 ```go
 type WorksheetListResponse struct {
 	Worksheets []WorksheetDTO `json:"worksheets"`
@@ -1713,7 +1664,6 @@ type WorksheetListResponse struct {
 ```
 
 ### CreateWorksheetRequest
-
 
 ```go
 type CreateWorksheetRequest struct {
@@ -1725,7 +1675,6 @@ type CreateWorksheetRequest struct {
 
 ### UpdateWorksheetRequest
 
-
 ```go
 type UpdateWorksheetRequest struct {
 	Title       string `json:"title"`
@@ -1735,7 +1684,6 @@ type UpdateWorksheetRequest struct {
 ```
 
 ### AddWorksheetItemRequest
-
 
 ```go
 type AddWorksheetItemRequest struct {
@@ -1748,7 +1696,6 @@ type AddWorksheetItemRequest struct {
 
 ### UpdateWorksheetItemRequest
 
-
 ```go
 type UpdateWorksheetItemRequest struct {
 	MaxScore string         `json:"max_score"`
@@ -1758,7 +1705,6 @@ type UpdateWorksheetItemRequest struct {
 
 ### ReorderWorksheetItemsRequest
 
-
 ```go
 type ReorderWorksheetItemsRequest struct {
 	ItemIDs []int64 `json:"item_ids"`
@@ -1766,7 +1712,6 @@ type ReorderWorksheetItemsRequest struct {
 ```
 
 ### CloneWorksheetRequest
-
 
 ```go
 type CloneWorksheetRequest struct {
@@ -1779,7 +1724,6 @@ type CloneWorksheetRequest struct {
 [Исходник](../../../backend/internal/worksheetdata/service.go) · Разбор: [[Backend 06 — Варианты и конструктор]].
 
 ### Service
-
 
 ```go
 type Service struct {

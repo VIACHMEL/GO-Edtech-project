@@ -180,23 +180,38 @@ func TestPasswordRecoveryDeliveryExpiryAndSingleUseHTTP(t *testing.T) {
 	mailFinished(t, f.account)
 	message = <-server.messages
 	token = tokenPattern.FindStringSubmatch(message)[1]
-	_, err = f.store.Pool.Exec(ctx, "UPDATE users SET password_reset_expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1", f.teacher.ID)
-	if err != nil {
+
+	// An unsuccessful resend must leave both the old hash and expiry untouched.
+	var previousHash string
+	var previousExpiry time.Time
+	if err := f.store.Pool.QueryRow(ctx, "SELECT password_reset_hash,password_reset_expires_at FROM users WHERE id=$1", f.teacher.ID).Scan(&previousHash, &previousExpiry); err != nil {
 		t.Fatal(err)
 	}
-	f.json("POST", "/auth/password/reset/confirm", "", map[string]any{"token": token, "password": "expired-password"}, 400)
-	_, err = f.store.Pool.Exec(ctx, "UPDATE users SET password_reset_requested_at=NOW()-INTERVAL '2 minutes' WHERE id=$1", f.teacher.ID)
-	if err != nil {
+	if _, err := f.store.Pool.Exec(ctx, "UPDATE users SET password_reset_requested_at=NOW()-INTERVAL '2 minutes' WHERE id=$1", f.teacher.ID); err != nil {
 		t.Fatal(err)
 	}
 	server.fail.Store(true)
 	request(f.teacher.Email)
 	mailFinished(t, f.account)
-	var pending *string
-	if err := f.store.Pool.QueryRow(ctx, "SELECT password_reset_hash FROM users WHERE id=$1", f.teacher.ID).Scan(&pending); err != nil {
+	var keptHash string
+	var keptExpiry time.Time
+	if err := f.store.Pool.QueryRow(ctx, "SELECT password_reset_hash,password_reset_expires_at FROM users WHERE id=$1", f.teacher.ID).Scan(&keptHash, &keptExpiry); err != nil {
 		t.Fatal(err)
 	}
-	if pending != nil {
-		t.Fatal("failed delivery left an active recovery token")
+	if keptHash != previousHash || !keptExpiry.Equal(previousExpiry) {
+		t.Fatal("failed resend replaced the previous link")
 	}
+	f.json("POST", "/auth/password/reset/confirm", "", map[string]any{"token": token, "password": "previous-link-still-works"}, 200)
+
+	server.fail.Store(false)
+	if _, err := f.store.Pool.Exec(ctx, "UPDATE users SET password_reset_requested_at=NOW()-INTERVAL '2 minutes' WHERE id=$1", f.teacher.ID); err != nil {
+		t.Fatal(err)
+	}
+	request(f.teacher.Email)
+	mailFinished(t, f.account)
+	token = tokenPattern.FindStringSubmatch(<-server.messages)[1]
+	if _, err := f.store.Pool.Exec(ctx, "UPDATE users SET password_reset_expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1", f.teacher.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.json("POST", "/auth/password/reset/confirm", "", map[string]any{"token": token, "password": "expired-password"}, 400)
 }

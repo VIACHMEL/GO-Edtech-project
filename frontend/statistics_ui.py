@@ -116,6 +116,7 @@ def summary_context(params, role, token, navigation):
         "student_results": data["by_student"] if teacher and selected is None else [],
         "task_number_results": topics, "weak_topics": weak_topics, "series": series,
         "weekly": data.get("weekly", []), "correct": data.get("correct"),
+ "timing_unknown": data.get("timing_unknown", 0),
         "on_time_rate": round(100 * data.get("on_time", 0) / timed) if timed else None,
         "all_time_url": page_url + ("?" + urlencode(quick) if quick else ""),
         "last_30_url": "?" + urlencode({**quick, "from": (today - timedelta(days=29)).isoformat(), "to": today.isoformat()}),

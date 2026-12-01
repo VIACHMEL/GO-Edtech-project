@@ -8,22 +8,23 @@ import (
 
 // информация о выданном ученику задании
 type AssignmentDTO struct {
-	ID             int64      `json:"id"`
-	WorksheetID    int64      `json:"worksheet_id"`
-	WorksheetTitle string     `json:"worksheet_title,omitempty"`
-	StudentID      int64      `json:"student_id"`
-	AssignedBy     int64      `json:"assigned_by"`
-	GroupID        *int64     `json:"group_id"`        // null, если выдали лично
-	DistributionID string     `json:"distribution_id"` // UUID операции выдачи
-	DueAt          *time.Time `json:"due_at"`          // дедлайн (может быть null)
-	Status         string     `json:"status"`          // "active", "closed", "cancelled"
-	AssignedAt     time.Time  `json:"assigned_at"`
-	MaxAttempts    int        `json:"max_attempts"`
-	FeedbackMode   string     `json:"feedback_mode"`
-	Subject        string     `json:"subject,omitempty"`
-	StudentName    string     `json:"student_name,omitempty"`
-	AttemptID      *int64     `json:"attempt_id,omitempty"`
-	AttemptStatus  *string    `json:"attempt_status,omitempty"`
+	CanRemind      bool                 `json:"can_remind"`
+	ID             int64                `json:"id"`
+	WorksheetID    int64                `json:"worksheet_id"`
+	WorksheetTitle string               `json:"worksheet_title,omitempty"`
+	StudentID      int64                `json:"student_id"`
+	AssignedBy     int64                `json:"assigned_by"`
+	GroupID        *int64               `json:"group_id"`        // null, если выдали лично
+	DistributionID string               `json:"distribution_id"` // UUID операции выдачи
+	DueAt          *time.Time           `json:"due_at"`          // дедлайн (может быть null)
+	Status         string               `json:"status"`          // "active", "closed", "cancelled"
+	AssignedAt     time.Time            `json:"assigned_at"`
+	MaxAttempts    int                  `json:"max_attempts"`
+	FeedbackMode   string               `json:"feedback_mode"`
+	Subject        string               `json:"subject,omitempty"`
+	StudentName    string               `json:"student_name,omitempty"`
+	AttemptID      *int64               `json:"attempt_id,omitempty"`
+	AttemptStatus  *string              `json:"attempt_status,omitempty"`
 	Progress       *db.HomeworkProgress `json:"progress,omitempty"`
 }
 

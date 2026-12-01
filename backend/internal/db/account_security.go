@@ -161,22 +161,47 @@ func (db *DB) ChangePassword(ctx context.Context, id, version int64, hash string
 	return newVersion, nil
 }
 
-// Reserve a reset request atomically, with a cooldown to limit emails per account.
-func (db *DB) IssuePasswordReset(ctx context.Context, value, hash string) (string, error) {
+// This reservation limits sending but does not replace the user's active link.
+type PasswordResetRequest struct {
+	UserID      int64
+	Email       string
+	AuthVersion int64
+	RequestedAt time.Time
+}
+
+func (db *DB) ReservePasswordReset(ctx context.Context, value string) (*PasswordResetRequest, error) {
 	email, err := normalizeUserEmail(value)
 	if err != nil || strings.HasSuffix(email, "@local.test") {
-		return "", ErrValidation
+		return nil, ErrValidation
 	}
-	err = db.Pool.QueryRow(ctx, `UPDATE users
-		SET password_reset_hash = $2, password_reset_expires_at = NOW() + INTERVAL '30 minutes',
-			password_reset_requested_at = NOW()
-		WHERE lower(email) = $1 AND status = 'active' AND role IN ('teacher','student')
-			AND (password_reset_requested_at IS NULL OR password_reset_requested_at <= NOW() - INTERVAL '1 minute')
-		RETURNING email`, email, hash).Scan(&email)
+	request := new(PasswordResetRequest)
+	err = db.Pool.QueryRow(ctx, `UPDATE users SET password_reset_requested_at=clock_timestamp()
+  WHERE lower(email)=$1 AND status='active' AND role IN ('teacher','student')
+   AND (password_reset_requested_at IS NULL OR password_reset_requested_at<=clock_timestamp()-INTERVAL '1 minute')
+  RETURNING id,email,auth_version,password_reset_requested_at`, email).
+		Scan(&request.UserID, &request.Email, &request.AuthVersion, &request.RequestedAt)
 	if err != nil {
-		return "", userDBError("issue password reset", err)
+		return nil, userDBError("reserve password reset", err)
 	}
-	return email, nil
+	return request, nil
+}
+
+// Only a successfully sent, still current request may replace the active link.
+func (db *DB) ActivatePasswordReset(ctx context.Context, request *PasswordResetRequest, hash string) error {
+	if hash == "" {
+		return ErrValidation
+	}
+	tag, err := db.Pool.Exec(ctx, `UPDATE users SET password_reset_hash=$4,
+  password_reset_expires_at=clock_timestamp()+INTERVAL '30 minutes'
+  WHERE id=$1 AND auth_version=$2 AND password_reset_requested_at=$3
+   AND status='active' AND role IN ('teacher','student')`, request.UserID, request.AuthVersion, request.RequestedAt, hash)
+	if err != nil {
+		return userDBError("activate password reset", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (db *DB) IsPasswordResetValid(ctx context.Context, hash string) (bool, error) {
@@ -185,12 +210,6 @@ func (db *DB) IsPasswordResetValid(ctx context.Context, hash string) (bool, erro
 		WHERE password_reset_hash = $1 AND password_reset_expires_at > clock_timestamp()
 			AND status = 'active' AND role IN ('teacher','student'))`, hash).Scan(&valid)
 	return valid, err
-}
-
-func (db *DB) DiscardPasswordReset(ctx context.Context, hash string) error {
-	_, err := db.Pool.Exec(ctx, `UPDATE users SET password_reset_hash = NULL, password_reset_expires_at = NULL
-		WHERE password_reset_hash = $1`, hash)
-	return err
 }
 
 func (db *DB) ConsumePasswordReset(ctx context.Context, tokenHash, passwordHash string) error {

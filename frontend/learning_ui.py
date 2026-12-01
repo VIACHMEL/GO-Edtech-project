@@ -190,9 +190,21 @@ def teacher_homework_page(token, params):
     return backend.get_json("/api/v1/teacher/homework?" + urlencode(params), token)
 
 
+def delivery_summary(recipients):
+    """Only presentation: individual states and deadlines come from Go."""
+    deadlines = {parse_datetime(row["due_at"]).astimezone(MOSCOW) if row.get("due_at") else None for row in recipients}
+    deadline = next(iter(deadlines)) if len(deadlines) == 1 else None
+    return {
+        "submitted_count": sum(row.get("attempt_status") in ("submitted", "reviewed") for row in recipients),
+        "recipient_count": len(recipients), "deadline_mixed": len(deadlines) > 1,
+        "local_deadline": deadline.strftime("%d.%m.%Y, %H:%M") if deadline else "",
+    }
+
+
 def assignment_list(request, role, review_mode=False):
     token = request.COOKIES.get("go_session", "")
     progress = None
+    recipients = []
     teacher_homework = role == "teacher" and not review_mode
     base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
     selected_id = request.GET.get("assignment", "")
@@ -214,7 +226,7 @@ def assignment_list(request, role, review_mode=False):
             navigation["tab"] = tab
         list_params = {"limit": 20 if teacher_homework or queue_mode else 21}
         if teacher_homework or queue_mode or (role == "student" and "tab" in navigation):
-            list_params["tab"] = "active" if tab == "lesson" else tab
+            list_params["tab"] = tab
             if filter_student:
                 list_params["student_id"] = filter_student
         if before:
@@ -244,6 +256,14 @@ def assignment_list(request, role, review_mode=False):
         selected = next((a for a in assignments if str(a["id"]) == selected_id), None)
         if selected is None and re.fullmatch(r"[1-9][0-9]{0,18}", selected_id):
             selected = backend.get_json(f"/api/v1/assignments/{selected_id}", token)
+        if selected:
+            recipients = [selected]
+            if teacher_homework and selected.get("distribution_id"):
+                page = teacher_homework_page(token, {"distribution_id": selected["distribution_id"]})
+                recipients = page["rows"]
+                selected = next((row for row in recipients if str(row["id"]) == selected_id), None)
+                if selected is None:
+                    raise backend.BackendError(404, "Назначение недоступно.")
         attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected else []
         if selected and not review_mode and attempts:
             if "progress" in selected and role != "student":
@@ -253,12 +273,10 @@ def assignment_list(request, role, review_mode=False):
     except backend.BackendError as error:
         return request_error(error)
     page_navigation = {**navigation, "before_id": before} if before else navigation
-    if review_mode and tab == "lesson":
-        assignments = [row for row in assignments if row.get("attempt_status") == "draft"]
-    rows = assignments if selected is None or selected in assignments else [*assignments, selected]
+    rows = [*assignments, *recipients]
     now = datetime.now(timezone.utc)
     for assignment in rows:
-        assignment["student"] = students.get(assignment["student_id"])
+        assignment["student"] = students.get(assignment["student_id"]) or {"name": assignment.get("student_name", "Ученик")}
         due_at = assignment.get("due_at")
         deadline = parse_datetime(due_at).astimezone(MOSCOW) if due_at else None
         if deadline:
@@ -280,7 +298,8 @@ def assignment_list(request, role, review_mode=False):
             delivery["recipients"].append(a)
             if a is selected:
                 delivery["primary"] = a
-    recipients = next((delivery["recipients"] for delivery in deliveries.values() if delivery["primary"] is selected), [selected] if selected else [])
+    for delivery in deliveries.values():
+        delivery.update(delivery_summary(delivery["recipients"]))
     title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
     if review_mode:
         attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
@@ -298,6 +317,7 @@ def assignment_list(request, role, review_mode=False):
         "next_page": base + "?" + urlencode({**navigation, "before_id": next_before}) if next_before else "",
         "is_teacher": role == "teacher", "review_mode": review_mode,
         "queue_mode": queue_mode, "students": students.values(), "recipients": recipients,
+        "selected_delivery": delivery_summary(recipients),
         "reminder_sent": teacher_homework and request.GET.get("reminder") == "sent",
         "draft_rows": draft_rows if teacher_homework and tab == "drafts" else [],
         "list_url": base + ("?" + urlencode(page_navigation) if page_navigation else ""),

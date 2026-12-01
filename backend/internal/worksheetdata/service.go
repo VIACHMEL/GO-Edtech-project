@@ -117,6 +117,7 @@ func (s *Service) ReorderWorksheetItems(ctx context.Context, teacherID, id int64
 // преобразует модель варианта из БД в DTO
 func ToWorksheetDTO(ws *db.Worksheet) WorksheetDTO {
 	return WorksheetDTO{
+		Difficulty:  ws.Difficulty,
 		ID:          ws.ID,
 		Revision:    ws.Revision,
 		Title:       ws.Title,
