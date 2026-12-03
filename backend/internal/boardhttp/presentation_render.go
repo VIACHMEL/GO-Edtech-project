@@ -136,11 +136,9 @@ func (contents *pptxContents) inspectElement(part string, element xml.StartEleme
 	namespace, name := element.Name.Space, element.Name.Local
 	if strings.HasSuffix(strings.ToLower(part), ".rels") && name == "Relationship" {
 		target, mode := xmlAttr(element, "Target"), xmlAttr(element, "TargetMode")
-		var parsed *url.URL
 		parsed, err := url.Parse(target)
 		if namespace != pptxRelationsNamespace || err != nil || parsed.Scheme != "" || parsed.Host != "" ||
-			strings.HasPrefix(target, "//") || strings.ContainsAny(parsed.Path, `\:`) ||
-			strings.ContainsFunc(parsed.Path, unicode.IsControl) || (mode != "" && mode != "Internal") {
+			!safePresentationTarget(part, parsed.Path) || (mode != "" && mode != "Internal") {
 			return db.ErrValidation
 		}
 		if part == "_rels/.rels" && strings.HasSuffix(xmlAttr(element, "Type"), "/officeDocument") &&
@@ -164,6 +162,19 @@ func (contents *pptxContents) inspectElement(part string, element xml.StartEleme
 		}
 	}
 	return nil
+}
+
+func safePresentationTarget(part, target string) bool {
+	if target == "" || strings.HasPrefix(target, "//") || strings.ContainsAny(target, `\:`) ||
+		strings.ContainsFunc(target, unicode.IsControl) {
+		return false
+	}
+	directory := ""
+	if index := strings.LastIndex(part, "/_rels/"); index >= 0 && !strings.HasPrefix(target, "/") {
+		directory = part[:index]
+	}
+	resolved := path.Join(directory, strings.TrimPrefix(target, "/"))
+	return resolved != "." && filepath.IsLocal(resolved)
 }
 
 func xmlAttr(element xml.StartElement, key string) string {

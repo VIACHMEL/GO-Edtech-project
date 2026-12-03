@@ -62,6 +62,10 @@ func TestPresentationRejectsUnsafePackageBeforeConversion(t *testing.T) {
 		"ppt/evil.xml":           `<!DOCTYPE p [<!ENTITY x SYSTEM "file:///test">]><p>&x;</p>`,
 		"ppt/_rels/presentation.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 		<Relationship Id="r2" Target="//test.invalid/file" TargetMode="External"/></Relationships>`,
+		"ppt/slides/_rels/slide1.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+		<Relationship Id="r2" Target="%2F%2Ftest.invalid/file"/></Relationships>`,
+		"ppt/slides/_rels/slide2.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+		<Relationship Id="r2" Target="../../../file"/></Relationships>`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := validatePPTX(samplePPTX(t, map[string]string{name: content})); err == nil {
