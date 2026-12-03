@@ -13,7 +13,7 @@ import backend_client as backend
 from learning_ui import MOSCOW, request_error
 
 
-FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty", "sort")
+FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty", "sort", "subtype")
 SUBJECTS = {"math": "Математика", "informatics": "Информатика"}
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
 EXAMS = {"ege": "ЕГЭ", "oge": "ОГЭ"}
@@ -25,6 +25,7 @@ CATALOG_SORTS = {
     "difficulty_desc": "Сложность по убыванию",
     "added": "Дата добавления",
     "id": "ID задания",
+    "subtype": "Подтип задания",
 }
 EXAM_TOPICS = {
     ("informatics", "ege"): (
@@ -129,6 +130,21 @@ def teacher_bank(request):
     filters = {name: request.GET.get(name, "").strip() for name in FILTERS}
     filters["limit"] = filters["limit"] or "20"
     filters["sort"] = filters["sort"] if filters["sort"] in CATALOG_SORTS else "number"
+    subject_selected = filters["subject"] in SUBJECTS
+    exam_selected = filters["exam_type"] in EXAMS
+    show_difficulty = subject_selected and exam_selected and (filters["subject"], filters["exam_type"]) != ("math", "oge")
+    oge_math = (filters["subject"], filters["exam_type"]) == ("math", "oge")
+    if oge_math:
+        filters["difficulty"] = ""
+        if filters["sort"] in {"difficulty_asc", "difficulty_desc"}:
+            filters["sort"] = "number"
+    else:
+        filters["subtype"] = ""
+        if filters["sort"] == "subtype":
+            filters["sort"] = "number"
+    # Exact-ID lookups are also used by the manual replacement editor. Keep old
+    # number-filtered bookmarks usable while gating the unfiltered catalog.
+    searched = bool(filters["id"] or (subject_selected and (exam_selected or filters["task_number"])))
     active_filters = {name: value for name, value in filters.items() if value}
     before_id = request.GET.get("before_id", "").strip()
     query = {"view": "catalog", **active_filters}
@@ -136,7 +152,9 @@ def teacher_bank(request):
         query["before_id"] = before_id
     try:
         profile = teacher_profile(token)
-        page = backend.get_json("/api/v1/teacher/tasks?" + urlencode(query), token)
+        page = {"tasks": [], "next_before_id": None}
+        if searched:
+            page = backend.get_json("/api/v1/teacher/tasks?" + urlencode(query), token)
     except backend.BackendError as error:
         if request.headers.get("Accept") == "application/json":
             return JsonResponse({"error": error.message}, status=error.status)
@@ -150,10 +168,12 @@ def teacher_bank(request):
     response = render(request, "teacher_bank.html", {
         "profile": profile, "page_title": "Банк заданий", "active_page": "bank",
         "tasks": page["tasks"], "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
+        "searched": searched, "show_difficulty": show_difficulty,
+        "subtypes": page.get("subtypes", []) if oge_math else [],
         "exams": EXAMS, "difficulties": DIFFICULTIES,
         "sorts": CATALOG_SORTS, "topic_options": dict(enumerate(topic_options, 1)),
         "exam_topics": {f"{s}:{e}": topics for (s, e), topics in EXAM_TOPICS.items()},
-        "first_url": "?" + urlencode(active_filters) if before_id else "",
+        "first_url": "?" + urlencode(active_filters) if searched and before_id else "",
         "next_url": "?" + urlencode({**active_filters, "before_id": page["next_before_id"]})
         if page["next_before_id"] else "",
     })

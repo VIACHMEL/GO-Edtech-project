@@ -50,6 +50,54 @@ func TestTaskCatalogFiltersBeforePaginationAndFindsExactID(t *testing.T) {
 	}
 }
 
+func TestOGEMathCatalogSubtypes(t *testing.T) {
+	f := newBlock1Fixture(t)
+	var ids []int64
+	t.Cleanup(func() {
+		if _, err := f.pool.Exec(context.Background(), "DELETE FROM tasks WHERE id=ANY($1::bigint[])", ids); err != nil {
+			t.Error(err)
+		}
+	})
+	for i, metadata := range []map[string]any{
+		{"subtype": "Tariffs", "section_title": "Source section"},
+		{"section_title": "Plans"},
+		{},
+	} {
+		added, err := f.db.AddTask(f.ctx, &Task{
+			SourceURL:  fmt.Sprintf("https://example.test/oge-subtypes/%d/%d", f.stamp, i),
+			SourceSite: "test", Subject: "math", ExamType: "oge", Year: 2969,
+			TaskNumber: 913, TaskType: "short_answer", Metadata: metadata,
+			ContentText: fmt.Sprintf("Catalog task %d", i), Answer: "1",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, added.TaskID)
+	}
+	filter := TaskFilter{Subject: "math", ExamType: "oge", Year: 2969, TaskNumber: 913, Sort: "subtype", Limit: 1}
+	first, err := f.db.ListTaskCatalog(f.ctx, filter, 0, 0)
+	if err != nil || len(first.Tasks) != 1 || first.Tasks[0].ID != ids[1] || first.NextBeforeID == nil {
+		t.Fatalf("first: %+v %v", first, err)
+	}
+	second, err := f.db.ListTaskCatalog(f.ctx, filter, 0, *first.NextBeforeID)
+	if err != nil || len(second.Tasks) != 1 || second.Tasks[0].ID != ids[0] || second.NextBeforeID == nil {
+		t.Fatalf("second: %+v %v", second, err)
+	}
+	last, err := f.db.ListTaskCatalog(f.ctx, filter, 0, *second.NextBeforeID)
+	if err != nil || len(last.Tasks) != 1 || last.Tasks[0].ID != ids[2] || last.NextBeforeID != nil {
+		t.Fatalf("uncategorized: %+v %v", last, err)
+	}
+	filter.Subtype = "Tariffs"
+	matching, err := f.db.ListTaskCatalog(f.ctx, filter, 0, 0)
+	if err != nil || len(matching.Tasks) != 1 || OGEMathSubtype(matching.Tasks[0]) != "Tariffs" {
+		t.Fatalf("filter: %+v %v", matching, err)
+	}
+	options, err := f.db.ListOGEMathSubtypes(f.ctx, 913)
+	if err != nil || len(options) != 2 || options[0] != "Plans" || options[1] != "Tariffs" {
+		t.Fatalf("options: %+v %v", options, err)
+	}
+}
+
 func TestPickTaskGroupsSeparatesLevelsAndReportsShortage(t *testing.T) {
 	f := newBlock1Fixture(t)
 	ids := make([]int64, 0, 3)

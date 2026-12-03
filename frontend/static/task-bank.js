@@ -7,24 +7,63 @@
     const clear = document.getElementById("bank-clear-selection");
     const status = document.getElementById("bank-choice-status");
     const query = document.getElementById("bank-query");
-    const filters = document.querySelector(".catalog-filters");
+    const filters = document.getElementById("bank-filters");
     const number = document.getElementById("bank-exam-number");
+    const subject = filters.elements.subject;
+    const exam = filters.elements.exam_type;
+    const difficulty = filters.elements.difficulty;
+    const difficultyField = difficulty.closest("[data-bank-difficulty]");
+    const sort = filters.elements.sort;
+    const levelSortOptions = [...sort.querySelectorAll("[data-level-sort]")];
+    const subtype = filters.elements.subtype;
+    const subtypeSort = sort.querySelector("[data-subtype-sort]");
+    const searchButton = filters.querySelector('button[type="submit"]');
     const topics = JSON.parse(document.getElementById("bank-topic-data").textContent);
-    function renderNumbers(current) {
-        const names = topics[filters.elements.subject.value + ":" + filters.elements.exam_type.value];
+    function renderFilters(current) {
+        const names = topics[subject.value + ":" + exam.value] || [];
+        searchButton.disabled = names.length === 0;
+        const showSubtype = Boolean(subtype && subject.value === "math" && exam.value === "oge"
+            && current === number.dataset.number);
+        subtypeSort.hidden = !showSubtype;
+        subtypeSort.disabled = !showSubtype;
+        if (subtype) {
+            subtype.disabled = !showSubtype;
+            subtype.closest("[data-bank-subtype]").hidden = !showSubtype;
+        }
+        if (!showSubtype && sort.value === "subtype") sort.value = "number";
+        const showDifficulty = names.length > 0 && !(subject.value === "math" && exam.value === "oge");
+        difficultyField.hidden = !showDifficulty;
+        difficulty.disabled = !showDifficulty;
+        if (!showDifficulty) {
+            difficulty.value = "";
+            if (levelSortOptions.some(option => option.value === sort.value)) sort.value = "number";
+        }
+        for (const option of levelSortOptions) {
+            option.hidden = !showDifficulty;
+            option.disabled = !showDifficulty;
+        }
+
+        number.disabled = names.length === 0;
         number.replaceChildren(new Option("Все номера", ""));
-        for (let index = 1; index <= (names?.length || 27); index += 1) {
-            number.append(new Option("№ " + index + (names ? " · " + names[index - 1] : ""), index));
+        for (const [index, title] of names.entries()) {
+            number.append(new Option("№ " + (index + 1) + " · " + title, index + 1));
         }
         if (current && ![...number.options].some(option => option.value === current)) {
             number.append(new Option("№ " + current, current));
         }
         number.value = current;
     }
-    renderNumbers(number.dataset.number);
-    for (const field of [filters.elements.subject, filters.elements.exam_type]) {
-        field.addEventListener("change", () => renderNumbers(""));
+    renderFilters(number.dataset.number);
+    for (const field of [subject, exam]) {
+        field.addEventListener("change", () => {
+            if (subtype) subtype.value = "";
+            renderFilters("");
+        });
     }
+    number.addEventListener("change", () => {
+        if (subtype) subtype.value = "";
+        renderFilters(number.value);
+    });
     const entries = [...form.querySelectorAll("[data-bank-task]")].map(card => ({
         card,
         checkbox: card.querySelector('input[name="task"]'),
@@ -84,7 +123,7 @@
             remove.addEventListener("click", () => {
                 selected.delete(task.id);
                 selectionChanged();
-                (selected.size ? heading : document.querySelector(".bank-filter-form button")).focus();
+                (selected.size ? heading : searchButton).focus();
             });
             row.append(label, remove);
             list.append(row);
@@ -131,7 +170,7 @@
     clear.addEventListener("click", () => {
         selected.clear();
         selectionChanged();
-        document.querySelector(".bank-filter-form button").focus();
+        searchButton.focus();
     });
     form.addEventListener("submit", async event => {
         event.preventDefault();

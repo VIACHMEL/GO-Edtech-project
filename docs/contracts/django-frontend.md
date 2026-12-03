@@ -12,7 +12,7 @@ Go управляет паролями, сессиями, правами и Post
 | GET /api/v1/me | свой ProfileDTO |
 | GET /api/v1/teacher/students | StudentListResponse |
 | GET /api/v1/teacher/groups | GroupListResponse |
-| GET /api/v1/teacher/tasks | фильтры → случайный массив задач или страница каталога при `view=catalog` |
+| GET /api/v1/teacher/tasks | фильтры → случайный массив задач или страница каталога при `view=catalog`. Для `subject=math&exam_type=oge` доступны `subtype`, `sort=subtype` и список `subtypes` при наличии категорий |
 | POST /api/v1/teacher/tasks/pick | предмет, экзамен, условия и исключённые ID → кандидаты и нехватка в каждой группе |
 | POST /api/v1/teacher/groups | `{name,subject?}` → `{id,name,subject}`, 201 |
 | PUT /api/v1/teacher/groups/{id} | `{name,subject?}` → `{id,name,subject}` |
@@ -43,6 +43,7 @@ Django: GET/POST `/login/`, POST `/logout/`, профиль `/teacher/` и `/stu
 назначения, попытки, ответы и сдача подключены через `learning_ui.py`.
 Доска использует миграцию `000010_boards` и WebSocket Go с cookie `go_session`.
 Контракт доски и порядок запуска — [инструкция](../../frontend/solve-board/README.md).
+
 Запись доступна только в свои активные группы; чужие и архивные возвращают 404.
 Связь с учеником при добавлении проверяет существующий SQL-метод. Формы создания,
 изменения и состава защищены CSRF; после успешной записи — перенаправление к группе.

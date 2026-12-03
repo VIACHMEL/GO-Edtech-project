@@ -3,9 +3,9 @@ package db
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
-	"errors"
 )
 
 var (
@@ -14,21 +14,21 @@ var (
 )
 
 const (
-    ArtifactTypeImage      = "image"
-    ArtifactTypeSVG        = "svg"
-    ArtifactTypeTikZ       = "tikz"
-    ArtifactTypeAttachment = "attachment"
-    ArtifactTypePreview    = "preview"
+	ArtifactTypeImage      = "image"
+	ArtifactTypeSVG        = "svg"
+	ArtifactTypeTikZ       = "tikz"
+	ArtifactTypeAttachment = "attachment"
+	ArtifactTypePreview    = "preview"
 
-    StorageLocal    = "local"
-    StorageS3       = "s3"
-    StorageExternal = "external"
+	StorageLocal    = "local"
+	StorageS3       = "s3"
+	StorageExternal = "external"
 
-    StatusPending   = "pending"
-    StatusDone      = "done"
-    StatusFailed    = "failed"
-    StatusAbandoned = "abandoned"
-    StatusExternal  = "external"
+	StatusPending   = "pending"
+	StatusDone      = "done"
+	StatusFailed    = "failed"
+	StatusAbandoned = "abandoned"
+	StatusExternal  = "external"
 )
 
 type Task struct {
@@ -40,16 +40,16 @@ type Task struct {
 	ContentText string
 	Answer      string
 
-	Year        int
-	ExamType    string
-	TaskType    string
-	Solution    string
-	
-	Metadata    map[string]any
+	Year     int
+	ExamType string
+	TaskType string
+	Solution string
+
+	Metadata map[string]any
 
 	// ЗАПОЛНЯЕТ БАЗА
-	ID          int64
-	ContentHash string
+	ID               int64
+	ContentHash      string
 	CurrentVersionID int64
 	VersionNumber    int
 	CreatedAt        time.Time
@@ -64,28 +64,28 @@ func generateHash(t *Task) string {
 }
 
 type TaskArtifact struct {
-    ID               int64
-    TaskVersionID    int64
-    Type             string
-    ArtifactKey      string
-    FilePath         string   // "" если storage_type == "external"
-    ExternalURL      string   // "" если файл наш
-    OriginalFilename string
-    MimeType         string
-    FileSize         int64
-    Checksum         string   // "sha256:..."
-    StorageType      string   // "local" | "s3" | "external"
-    Status           string
+	ID               int64
+	TaskVersionID    int64
+	Type             string
+	ArtifactKey      string
+	FilePath         string // "" если storage_type == "external"
+	ExternalURL      string // "" если файл наш
+	OriginalFilename string
+	MimeType         string
+	FileSize         int64
+	Checksum         string // "sha256:..."
+	StorageType      string // "local" | "s3" | "external"
+	Status           string
 	ErrorMessage     string
-    CreatedAt        time.Time
-    UpdatedAt        time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 type AddTaskResult struct {
-    TaskID       int64
-    VersionID    int64
-    VersionNum   int
-    WasCreated   bool
+	TaskID     int64
+	VersionID  int64
+	VersionNum int
+	WasCreated bool
 }
 
 type TaskFilter struct {
@@ -95,7 +95,8 @@ type TaskFilter struct {
 	TaskType   string
 	ExamType   string // Catalog filter.
 	Difficulty string // Catalog filter.
+	Subtype    string // OGE math catalog filter.
 	Sort       string // Catalog order.
-	
-	Limit      int    // Кол-во возвращаемых задач
+
+	Limit int // Кол-во возвращаемых задач
 }

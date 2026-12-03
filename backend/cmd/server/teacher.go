@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/boardhttp"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
@@ -182,6 +184,7 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 	catalog := query.Get("view") == "catalog"
 	var tasks []*db.Task
 	var nextBeforeID *int64
+	var subtypes []string
 	if catalog {
 		exactID, exactErr := optionalTaskID(query.Get("id"))
 		beforeID, beforeErr := optionalTaskID(query.Get("before_id"))
@@ -197,9 +200,19 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 			return
 		}
 		filter.ExamType, filter.Difficulty, filter.Sort = exam, difficulty, query.Get("sort")
+		if filter.Subject == "math" && exam == "oge" {
+			filter.Subtype = strings.TrimSpace(query.Get("subtype"))
+			if utf8.RuneCountInString(filter.Subtype) > 200 {
+				sendError(w, db.ErrValidation)
+				return
+			}
+		}
 		var page db.TaskCatalogPage
 		page, err = store.ListTaskCatalog(r.Context(), filter, exactID, beforeID)
 		tasks, nextBeforeID = page.Tasks, page.NextBeforeID
+		if err == nil && exactID == 0 && filter.Subject == "math" && exam == "oge" {
+			subtypes, err = store.ListOGEMathSubtypes(r.Context(), filter.TaskNumber)
+		}
 	} else {
 		tasks, err = store.ListTasks(r.Context(), filter)
 	}
@@ -216,7 +229,8 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		sendJSON(w, 200, struct {
 			Tasks        []map[string]any `json:"tasks"`
 			NextBeforeID *int64           `json:"next_before_id"`
-		}{Tasks: result, NextBeforeID: nextBeforeID})
+			Subtypes     []string         `json:"subtypes,omitempty"`
+		}{Tasks: result, NextBeforeID: nextBeforeID, Subtypes: subtypes})
 		return
 	}
 	sendJSON(w, 200, result)
@@ -250,6 +264,9 @@ func publicTasks(r *http.Request, store *db.DB, tasks []*db.Task) ([]map[string]
 		}
 		if block, ok := blocks[task.ID]; ok {
 			card["related_block"] = block
+		}
+		if subtype := db.OGEMathSubtype(task); subtype != "" {
+			card["subtype"] = subtype
 		}
 		result = append(result, card)
 	}
