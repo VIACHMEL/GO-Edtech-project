@@ -15,9 +15,9 @@ RESET = "/api/v1/auth/password/reset/"
 SECTIONS = {"profile": "Профиль", "notifications": "Уведомления", "security": "Безопасность", "appearance": "Оформление"}
 
 
-def private(response):
+def private(response, *, referrer_policy="no-referrer"):
     response["Cache-Control"] = "no-store"
-    response["Referrer-Policy"] = "no-referrer"
+    response["Referrer-Policy"] = referrer_policy
     return response
 
 
@@ -85,7 +85,7 @@ def telegram_page(request):
     except backend.BackendError as error:
         context.setdefault("error", error.message)
         status = status if status != 200 else error.status
-    return private(render(request, "telegram_login.html", context, status=status))
+    return private(render(request, "telegram_login.html", context, status=status), referrer_policy="same-origin")
 
 
 @require_http_methods(["GET", "POST"])
@@ -141,4 +141,4 @@ def account_settings(request):
             context["telegram_config"] = backend.get_json("/api/v1/auth/telegram/config")
         except backend.BackendError:
             context["telegram_config"] = None
-    return private(render_private(request, "account_settings.html", context, status=status))
+    return private(render_private(request, "account_settings.html", context, status=status), referrer_policy="same-origin")

@@ -26,6 +26,19 @@ class AccountPagesTests(SimpleTestCase):
         api.assert_not_called()
 
     @patch("backend_client.get_json")
+    def test_account_forms_keep_same_origin_on_browser_post(self, api):
+        api.side_effect = [
+            {"enabled": True, "bot_username": "fixture_bot"},
+            {"role": "student"}, {"telegram_linked": True},
+        ]
+        self.client.cookies["go_session"] = "fixture-session"
+        for path in ("/login/telegram/", "/settings/?section=security"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Referrer-Policy"], "same-origin")
+            self.assertEqual(response["Cache-Control"], "no-store")
+
+    @patch("backend_client.get_json")
     def test_recovery_preserves_delivery_error_and_keeps_tokens_out_of_referer(self, api):
         api.side_effect = backend.BackendError(503, "Восстановление по email сейчас недоступно")
         request = self.client.post("/login/help/", {"email": "anna@example.test"})
