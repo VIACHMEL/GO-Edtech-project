@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ page_title }} · GO</title>
     {% include "appearance_head.html" %}
+    {% block extra_head %}{% endblock %}
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к содержимому</a>
@@ -39,6 +40,7 @@
             </header>
 
             <main id="main" class="main" tabindex="-1">
+                {% block section_navigation %}{% endblock %}
                 {% block content %}{% endblock %}
             </main>
         </div>

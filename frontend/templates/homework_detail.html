@@ -6,12 +6,16 @@
 {% if is_teacher %}
     {% if reminder_sent %}<p class="form-notice" role="status">Напоминание отправлено.</p>{% endif %}
     <nav class="filter-tabs records-tabs" aria-label="Сведения о работе"><a class="filter-tab active" href="#recipients">Получатели · {{ recipients|length }}</a>{% if selected.worksheet_id %}<a class="filter-tab" href="/teacher/builder/?worksheet={{ selected.worksheet_id }}">Задания</a>{% endif %}<a class="filter-tab" href="#attempts">История</a></nav>
-    <p class="assignment-summary">{% if recipients|length > 1 %}<span>Сдано {{ selected_delivery.submitted_count }} из {{ selected_delivery.recipient_count }}</span><span class="bank-meta">Срок сдачи, МСК · {% if selected_delivery.deadline_mixed %}Разные сроки{% else %}{{ selected_delivery.local_deadline|default:"Без срока" }}{% endif %}</span>{% else %}{% include "assignment_status.html" with work=selected %}<span class="bank-meta">Срок сдачи, МСК · {{ selected.local_deadline|default:"Без срока" }}</span>{% endif %}</p>
+    {% if recipients|length > 1 %}
+        <p class="assignment-summary">Сдано {{ selected_delivery.submitted_count }} из {{ selected_delivery.recipient_count }}
+            {% if selected_delivery.deadline_mixed %}<span class="bank-meta">Разные сроки</span>{% endif %}
+        </p>
+    {% endif %}
     <section class="records-surface table-scroll records-recipients" id="recipients" aria-label="Получатели">
     <table class="data-table">
-        <thead><tr><th scope="col">Ученик</th><th scope="col">Выполнение</th><th scope="col">Срок сдачи, МСК</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
-        <tbody>{% for work in recipients %}<tr><td>{% include "homework_student.html" %}{% if work.progress.total %}<span class="bank-meta records-person-progress">{{ work.progress.saved }} из {{ work.progress.total }} заданий</span>{% endif %}</td><td data-label="Выполнение">{% include "homework_progress.html" %}</td>
-            <td>{{ work.local_deadline|default:"Без срока" }}</td><td>{% include "assignment_status.html" %}</td><td><div class="review-actions">
+        <thead><tr><th scope="col">Ученик</th><th scope="col">Сохранено ответов</th><th scope="col">Срок сдачи, МСК</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+        <tbody>{% for work in recipients %}<tr><td>{% include "homework_student.html" %}</td><td data-label="Сохранено ответов">{% if work.progress.total %}{% include "homework_progress.html" %}{% else %}—{% endif %}</td>
+            <td data-label="Срок сдачи, МСК">{{ work.local_deadline|default:"Без срока" }}</td><td data-label="Статус">{% include "assignment_status.html" %}</td><td><div class="review-actions">
             {% if work.id != selected.id %}<a class="secondary-button" href="{{ work.open_url }}#attempts">Открыть</a>{% endif %}
             {% if work.status == 'active' and work.attempt_status != 'submitted' and work.attempt_status != 'reviewed' and not work.deadline_passed %}
                 {% include "homework_reminder.html" %}
@@ -29,7 +33,6 @@
     </table></section>
     <section class="learning-panel assignment-attempts" id="attempts">
         <h2>Попытки · {{ selected.student.name|default:"Ученик" }}</h2>
-        {% if progress.total %}<label for="assignment-progress">Сохранено ответов: {{ progress.saved }} из {{ progress.total }}</label><progress id="assignment-progress" value="{{ progress.saved }}" max="{{ progress.total }}"></progress>{% endif %}
         {% include "homework_attempts.html" %}
         {% if selected.status == 'active' %}
         <form class="learning-toolbar" method="post" action="{% url 'teacher-manage-assignment' selected.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">
@@ -47,7 +50,11 @@
                 <progress value="{{ progress.saved }}" max="{{ progress.total }}" aria-label="Сохранено ответов: {{ progress.saved }} из {{ progress.total }}"></progress>
                 {% if progress.positions %}<ol class="homework-position-list" aria-label="Задания">{% for position in progress_positions %}<li{% if position in progress.positions %} class="is-saved" aria-label="Задание {{ position }}, ответ сохранён"{% else %} aria-label="Задание {{ position }}, без ответа"{% endif %}>{{ position }}</li>{% endfor %}</ol>{% endif %}
             {% else %}<p class="bank-meta">Решение ещё не начато</p>{% endif %}
-            {% if can_start %}<form method="post" action="/student/assignments/{{ selected.id }}/start/">{% csrf_token %}<button class="button" type="submit">{% if attempts %}Продолжить решение{% else %}Начать решение{% endif %}</button></form>{% endif %}
+            {% if can_start %}
+                <form method="post" action="/student/assignments/{{ selected.id }}/start/">
+                    {% csrf_token %}<button class="button" type="submit">{% if attempts %}Продолжить решение{% else %}Начать решение{% endif %}</button>
+                </form>
+            {% endif %}
         </section>
         <aside class="learning-panel homework-rules">
             <h2>Перед сдачей</h2>

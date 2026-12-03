@@ -18,9 +18,9 @@
 </nav>
 {% elif review_mode %}
 <nav class="filter-tabs" aria-label="Проверка работ">
-    <a class="filter-tab{% if homework_tab == 'review' %} active{% endif %}" href="?tab=review">Ручная проверка</a>
-    <a class="filter-tab{% if homework_tab == 'reviewed' %} active{% endif %}" href="?tab=reviewed">Проверенные</a>
-    <a class="filter-tab{% if homework_tab == 'lesson' %} active{% endif %}" href="?tab=lesson">На уроке</a>
+    <a class="filter-tab{% if homework_tab == 'review' %} active{% endif %}" href="?tab=review{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">На проверку</a>
+    <a class="filter-tab{% if homework_tab == 'reviewed' %} active{% endif %}" href="?tab=reviewed{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">Проверенные</a>
+    <a class="filter-tab{% if homework_tab == 'lesson' %} active{% endif %}" href="?tab=lesson{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">На уроке</a>
 </nav>
 {% if homework_tab == 'lesson' %}<p class="page-subtitle">Открытые попытки учеников. Чтобы посмотреть текущие ответы и доску, откройте попытку.</p>{% endif %}
 {% else %}
@@ -45,11 +45,18 @@
         <thead><tr><th scope="col">Работа</th><th scope="col">Кому назначена</th><th scope="col">Срок сдачи</th><th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
         <tbody>{% for delivery in deliveries %}
             <tr data-homework-row><td><a href="{{ delivery.primary.open_url }}">{{ delivery.title }}</a>{% include "homework_subject.html" with work=delivery.primary %}</td>
-                <td data-label="Кому назначена"><details class="delivery-recipients">
-                    <summary class="records-recipient-count">Получателей: {{ delivery.recipients|length }}</summary>
-                    <ul>{% for recipient in delivery.recipients %}<li><a class="text-link" href="{{ recipient.open_url }}">{{ recipient.student.name|default:"Ученик" }}</a> {% include "homework_progress.html" with work=recipient %}</li>{% endfor %}</ul>
-                </details><span class="bank-meta">{% for recipient in delivery.recipients|slice:":3" %}{% if recipient.student.name %}{{ recipient.student.name }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}{% if delivery.recipients|length > 3 %}, …{% endif %}</span></td>
-                <td data-label="Срок сдачи">{% if delivery.deadline_mixed %}Разные сроки{% else %}{{ delivery.local_deadline|default:"Без срока" }}{% endif %}</td><td>Сдано {{ delivery.submitted_count }} из {{ delivery.recipient_count }}</td>
+                <td data-label="Кому назначена">
+                    {% if delivery.recipient_count == 1 %}
+                        <a class="text-link recipient-name" href="{{ delivery.primary.open_url }}">{{ delivery.primary.student.name|default:"Ученик" }}</a>
+                    {% else %}
+                        <details class="delivery-recipients">
+                            <summary class="records-recipient-count">Получателей: {{ delivery.recipient_count }}</summary>
+                            <ul>{% for recipient in delivery.recipients %}<li><a class="text-link recipient-name" href="{{ recipient.open_url }}">{{ recipient.student.name|default:"Ученик" }}</a> {% include "assignment_status.html" with work=recipient %} {% include "homework_progress.html" with work=recipient %}</li>{% endfor %}</ul>
+                        </details>
+                    {% endif %}
+                </td>
+                <td data-label="Срок сдачи">{% if delivery.deadline_mixed %}Разные сроки{% else %}{{ delivery.local_deadline|default:"Без срока" }}{% endif %}</td>
+                <td data-label="Статус">{% if delivery.recipient_count == 1 %}{% include "assignment_status.html" with work=delivery.primary %}{% else %}Сдали {{ delivery.submitted_count }} из {{ delivery.recipient_count }}{% endif %}</td>
                 <td><a class="secondary-button" href="{{ delivery.primary.open_url }}">Открыть</a></td>
             </tr>
         {% empty %}<tr><td colspan="5">Назначенных работ пока нет.</td></tr>{% endfor %}</tbody>
@@ -66,10 +73,10 @@
                 <td>{% include "homework_progress.html" %}</td><td>{% if work.attempt_id %}<a class="secondary-button" href="/solve/?attempt={{ work.attempt_id }}">Открыть доску</a>{% endif %}</td>
             {% elif review_mode %}
                 <td>{% include "homework_student.html" %}</td><td><a href="{{ work.open_url }}">{{ work.worksheet_title }}</a>{% include "homework_subject.html" %}</td><td>{{ work.local_submitted|default:"—" }}</td>
-                <td>{% if work.attempt_id %}<a class="secondary-button" href="{% url 'teacher-review' work.attempt_id %}">{% if homework_tab == 'reviewed' %}Открыть{% else %}Проверить{% endif %}</a>{% else %}<a class="secondary-button" href="{{ work.open_url }}">Попытки</a>{% endif %}</td>
+                <td>{% if work.attempt_id %}<a class="secondary-button" href="{% url 'teacher-review' work.attempt_id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% if homework_tab == 'reviewed' %}Открыть{% else %}Проверить{% endif %}</a>{% else %}<a class="secondary-button" href="{{ work.open_url }}">Попытки</a>{% endif %}</td>
             {% else %}
                 <td><a href="{{ work.open_url }}">{{ work.worksheet_title }}</a>{% include "homework_subject.html" %}</td><td data-label="Ученик">{% include "homework_student.html" %}</td><td data-label="Срок сдачи">{{ work.local_deadline|default:"Без срока" }}</td>
-                <td data-label="Выполнение">{% include "homework_progress.html" %}</td><td><div class="records-actions">{% if homework_tab == 'active' and work.status == 'active' and not work.deadline_passed and work.attempt_status != 'submitted' and work.attempt_status != 'reviewed' %}{% include "homework_reminder.html" %}{% endif %}<a class="text-link" href="{{ work.open_url }}">Открыть работу</a></div></td>
+                <td data-label="Выполнение">{% include "assignment_status.html" %} {% include "homework_progress.html" %}</td><td><div class="records-actions">{% if homework_tab == 'active' and work.status == 'active' and not work.deadline_passed and work.attempt_status != 'submitted' and work.attempt_status != 'reviewed' %}{% include "homework_reminder.html" %}{% endif %}<a class="text-link" href="{{ work.open_url }}">Открыть работу</a></div></td>
             {% endif %}
             </tr>
         {% empty %}<tr><td colspan="{% if review_mode %}4{% else %}5{% endif %}">{% if homework_tab == 'lesson' %}На этой странице нет открытых попыток.{% elif review_mode %}В этой очереди пока нет работ.{% elif homework_tab == 'completed' %}Завершённых работ пока нет.{% else %}Активных работ по выбранному фильтру пока нет.{% endif %}</td></tr>{% endfor %}</tbody>
@@ -86,10 +93,9 @@
     <div class="student-homework-list">
     {% for work in assignments %}
     <article class="learning-panel student-homework-card">
-        <div class="homework-card-icon" aria-hidden="true">▤</div>
         <div><h2><a href="{{ work.open_url }}">{{ work.worksheet_title }}</a></h2><p class="bank-meta">{{ work.local_deadline|default:"Без срока" }}</p>{% include "homework_subject.html" %}</div>
-        <div class="homework-card-progress"><progress value="{{ work.percent }}" max="100" aria-label="Выполнение, {{ work.percent }}%"></progress><span>{{ work.percent }}%</span></div>
-        <a class="{% if work.attempt_status == 'draft' %}button{% else %}secondary-button{% endif %}" href="{{ work.open_url }}">{% if work.attempt_status == 'draft' %}Продолжить{% elif work.attempt_status == 'submitted' or work.attempt_status == 'reviewed' or work.status != 'active' %}Открыть{% else %}Начать{% endif %}</a>
+        <div class="homework-card-status">{% include "assignment_status.html" %}{% include "homework_progress.html" %}</div>
+        <a class="{% if work.attempt_status == 'draft' and work.status == 'active' %}button{% else %}secondary-button{% endif %}" href="{{ work.open_url }}">{% if work.status != 'active' or work.attempt_status == 'submitted' or work.attempt_status == 'reviewed' %}Открыть{% elif work.attempt_status == 'draft' %}Продолжить{% else %}Начать{% endif %}</a>
     </article>
     {% empty %}<p class="empty-state">В этом разделе пока нет заданий.</p>{% endfor %}
     </div>

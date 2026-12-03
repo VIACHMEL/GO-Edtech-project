@@ -207,7 +207,7 @@ def assignment_list(request, role, review_mode=False):
     progress = None
     recipients = []
     teacher_homework = role == "teacher" and not review_mode
-    base = "/teacher/reviews/" if review_mode else f"/{role}/assignments/"
+    base = request.path if review_mode else f"/{role}/assignments/"
     selected_id = request.GET.get("assignment", "")
     queue_mode = review_mode and not selected_id
     next_before, homework_total = None, None
@@ -289,10 +289,6 @@ def assignment_list(request, role, review_mode=False):
         if submitted:
             assignment["local_submitted"] = parse_datetime(submitted).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
         assignment["deadline_passed"] = bool(deadline and deadline < now)
-        if assignment.get("progress") and assignment["progress"]["total"]:
-            assignment["percent"] = round(100 * assignment["progress"]["saved"] / assignment["progress"]["total"])
-        else:
-            assignment["percent"] = 0
         assignment["open_url"] = base + "?" + urlencode({"assignment": assignment["id"], **page_navigation})
     deliveries = {}
     if teacher_homework and tab == "deliveries":
@@ -396,7 +392,7 @@ def teacher_assignments(request):
         })
         response["Cache-Control"] = "no-store"
         return response
-    return assignment_list(request, "teacher")
+    return assignment_list(request, "teacher", review_mode=request.GET.get("tab") in {"review", "reviewed", "lesson"})
 
 
 @require_GET

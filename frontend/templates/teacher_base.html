@@ -13,19 +13,15 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M1.5 14v-1a4.5 4.5 0 0 1 9 0v1M11 3.5a2 2 0 0 1 0 4M12 9a4 4 0 0 1 2.5 4v1"/></svg>
                     Группы
                 </a>
-                <a class="nav-link{% if active_page == 'assignments' %} active{% endif %}" href="/teacher/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>
+                <a class="nav-link{% if active_page == 'assignments' or active_page == 'reviews' %} active{% endif %}" href="{% url 'teacher-assignments' %}"{% if active_page == 'assignments' or active_page == 'reviews' %} aria-current="location"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3H3v11h10V3h-2M5 2h6v3H5zM5 8h6M5 11h4"/></svg>
                     Домашние работы
-                </a>
-                <a class="nav-link{% if active_page == 'reviews' %} active{% endif %}" href="/teacher/reviews/"{% if active_page == 'reviews' %} aria-current="page"{% endif %}>
-                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="m5.5 8 1.5 1.5 3.5-3.5"/></svg>
-                    Проверка работ
                 </a>
                 <a class="nav-link{% if active_page == 'bank' %} active{% endif %}" href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M5.5 6h5M5.5 9h5"/></svg>
                     Банк заданий
                 </a>
-                <a class="nav-link{% if active_page == 'builder' or active_page == 'worksheets' %} active{% endif %}" href="{% url 'teacher-worksheets' %}"{% if active_page == 'builder' or active_page == 'worksheets' %} aria-current="page"{% endif %}>
+                <a class="nav-link{% if active_page == 'builder' or active_page == 'worksheets' %} active{% endif %}" href="{% url 'teacher-worksheets' %}"{% if active_page == 'builder' or active_page == 'worksheets' %} aria-current="location"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="6" cy="12" r="1.5"/></svg>
                     Варианты
                 </a>
@@ -46,4 +42,12 @@
                     Рабочая область
                 </a>
             </nav>
+{% endblock %}
+{% block section_navigation %}
+    {% if active_page == 'assignments' or active_page == 'reviews' %}
+        <nav class="work-tabs" aria-label="Домашние работы">
+            <a href="{% url 'teacher-assignments' %}"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>Выданные работы</a>
+            <a href="{% url 'teacher-assignments' %}?tab=review"{% if active_page == 'reviews' %} aria-current="page"{% endif %}>Проверка</a>
+        </nav>
+    {% endif %}
 {% endblock %}

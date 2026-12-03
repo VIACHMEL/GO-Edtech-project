@@ -1,70 +1,154 @@
 {% extends "teacher_base.html" %}
 {% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'teacher-review.css' %}?v=1">{% endblock %}
 {% block content %}
-<a class="text-link" href="{% url 'teacher-reviews' %}">← Проверка</a>
-<div class="page-heading assignment-heading">
-    <div><h1>{% if assignment.student_name %}Работа · {{ assignment.student_name }}{% else %}{{ assignment.worksheet_title|default:"Проверка работы" }}{% endif %}</h1><p class="page-subtitle">{% if assignment.student_name %}{{ assignment.worksheet_title }} · {% endif %}Попытка №{{ attempt.attempt_no }}</p></div>
-    <div class="review-actions"><a class="secondary-button" href="/solve/?attempt={{ attempt.id }}">Условия и доска</a>{% if attempt.status == 'submitted' and active_answer %}<button class="button" type="button" data-open-dialog="publish-result">Опубликовать результат</button>{% endif %}</div>
-</div>
-{% if error_message %}<p class="form-notice is-error" role="alert">{{ error_message }}</p>{% endif %}
-{% if attempt.status == "reviewed" %}<p class="form-notice" role="status">Результат опубликован.</p>{% endif %}
-{% if attempt.status == "draft" %}<p class="form-notice" role="status">Ученик ещё решает работу.</p>{% endif %}
-{% if active_answer %}
-<nav class="filter-tabs" aria-label="Проверка"><a class="filter-tab active" href="#review-body">Ответы</a>{% if can_create_correction %}<a class="filter-tab" href="#correction-form">Работа над ошибками</a>{% endif %}<a class="filter-tab" href="/teacher/assignments/?assignment={{ attempt.assignment_id }}#attempts">Попытки</a></nav>
-<div class="grading-layout" id="review-body">
-    <nav class="learning-panel grading-numbers" aria-label="Задания">
-        <h2>Задания</h2><p class="field-hint">Проверено {{ score_summary.graded }} из {{ answers|length }}</p>
-        <ol>{% for answer in answers %}<li><a href="?item={{ answer.worksheet_item_id }}#review-body"{% if answer == active_answer %} aria-current="true"{% endif %}>
-            <strong>{{ answer.position }}</strong><span>{% if answer.score is not None %}{{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}{% else %}На проверке{% endif %}</span>
-        </a></li>{% endfor %}</ol>
-    </nav>
+<div class="teacher-review-page">
+    <a class="text-link review-return" href="{{ review_queue_url }}">← К проверке работ</a>
+    <header class="review-heading">
+        <div>
+            <h1>{{ assignment.worksheet_title|default:"Проверка работы" }}</h1>
+            <p class="review-meta">{% if assignment.student_name %}{{ assignment.student_name }} · {% endif %}Попытка №{{ attempt.attempt_no }}</p>
+        </div>
+        <div class="review-heading-actions">
+            {% if attempt.worksheet_id %}<a class="secondary-button button-link" href="/teacher/builder/?worksheet={{ attempt.worksheet_id }}">Открыть вариант</a>{% endif %}
+            <a class="secondary-button button-link" href="/solve/?attempt={{ attempt.id }}">Решение на доске</a>
+        </div>
+    </header>
+
+    {% if error_message %}<p class="form-notice is-error" role="alert">{{ error_message }}</p>{% endif %}
+    {% if active_answer %}
+    <section class="review-progress" aria-label="Состояние проверки">
+        <div class="review-progress-head">
+            <div class="review-progress-summary">
+                {% if attempt.status == "reviewed" %}
+                <strong class="grading-status is-correct">Результат опубликован</strong>
+                {% elif attempt.status == "draft" %}
+                <strong>Ученик ещё решает работу</strong>
+                {% else %}
+                <strong>Проверено {{ score_summary.graded }} из {{ answers|length }}</strong>
+                {% endif %}
+                {% if score_summary.graded %}
+                <span>Баллы · <strong>{{ score_summary.score }} из {{ score_summary.max_score }}</strong></span>
+                {% endif %}
+            </div>
+            {% if attempt.status == "submitted" %}
+                {% if can_publish %}
+                <button class="button" type="button" data-open-dialog="publish-result">Опубликовать результат</button>
+                {% else %}
+                <span class="review-meta">Результат можно опубликовать после проверки всех заданий.</span>
+                {% endif %}
+            {% elif can_create_correction %}
+                <a class="secondary-button button-link" href="#correction-form">Работа над ошибками</a>
+            {% endif %}
+        </div>
+        <nav aria-label="Задания попытки">
+            <ol class="review-task-picker">
+            {% for answer in answers %}
+                <li><a href="?item={{ answer.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ answer.worksheet_item_id }}"
+                       {% if answer == active_answer %}aria-current="page"{% endif %}>
+                    <strong>№ {{ answer.position }}</strong>
+                    <span>{% if answer.score is not None %}{{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}
+                    {% elif attempt.status == "draft" %}{% if answer.live_state == -1 %}Без ответа{% else %}В работе{% endif %}
+                    {% else %}На проверке{% endif %}</span>
+                </a></li>
+            {% endfor %}
+            </ol>
+        </nav>
+    </section>
+
     {% with answer=active_answer %}
-    <article class="learning-panel grading-condition" id="answer-{{ answer.worksheet_item_id }}">
-        <h2 data-task-title>Задание №{{ answer.position }}</h2>
-        {% if answer.content_text or answer.condition_html %}{% include "task_condition.html" with task=answer %}{% endif %}
-        <p class="bank-meta">Ответ ученика</p><p class="review-answer-text">{{ answer.text|default:"Нет текстового ответа"|linebreaksbr }}</p>
-        {% include "review_photos.html" %}
-        <a class="secondary-button" href="/solve/?attempt={{ attempt.id }}">Доска</a>
-    </article>
-    <aside class="learning-panel grading-controls" aria-label="Сверка ответа">
-        <h2>Сверка ответа</h2>
-        <dl class="grade-comparison"><div><dt>Ответ ученика</dt><dd>{{ answer.text|default:"—"|linebreaksbr }}</dd></div><div><dt>Правильный ответ</dt><dd>{{ answer.expected_answer|default:"—"|linebreaksbr }}</dd></div></dl>
-        {% if answer.is_correct is True %}<span class="grading-status is-correct">Верно</span>
-        {% elif answer.is_correct is False %}<span class="grading-status is-incorrect">Неверно</span>
-        {% else %}<span class="grading-status">Ожидает проверки</span>{% endif %}
-        {% if answer.grade_status == "auto" %}<p class="bank-meta">Автопроверка · {{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}</p>{% endif %}
-        {% if attempt.status == "submitted" %}
-            <form class="review-form" method="post" action="{% url 'teacher-review-answer' attempt.id answer.worksheet_item_id %}">
-                {% csrf_token %}<input type="hidden" name="revision" value="{{ answer.answer_revision }}">
-                {% if answer.can_auto_grade %}<button class="secondary-button" type="submit" name="action" value="auto-grade" formnovalidate>Проверить этот ответ</button>{% endif %}
-                <label>Балл{% if answer.max_score %} из {{ answer.max_score }}{% endif %}<input class="text-input" name="score" inputmode="decimal" maxlength="20" value="{{ answer.score|default_if_none:'' }}"></label>
-                <label>Комментарий ученику<textarea class="text-input" name="comment" rows="3" maxlength="5000">{{ answer.comment }}</textarea></label>
-                <button class="secondary-button" type="submit" name="action" value="review">Сохранить проверку</button>
+    <article id="answer-{{ answer.worksheet_item_id }}" class="review-task">
+        <div class="review-task-content">
+            <h2 data-task-title>Задание № {{ answer.position }}</h2>
+            {% if answer.content_text or answer.condition_html or answer.materials %}
+                {% include "task_condition.html" with task=answer %}
+            {% else %}
+                <p class="review-meta">Условие задания недоступно.</p>
+            {% endif %}
+            <dl class="review-comparison">
+                <div><dt>Ответ ученика</dt><dd>{{ answer.text|default:"Нет текстового ответа"|linebreaksbr }}</dd></div>
+                {% if answer.expected_answer %}
+                <div><dt>Правильный ответ</dt><dd>{{ answer.expected_answer|linebreaksbr }}</dd></div>
+                {% endif %}
+            </dl>
+            {% include "review_photos.html" %}
+        </div>
+
+        <section class="review-editor" aria-labelledby="review-editor-title">
+            <div class="review-editor-head">
+                <h2 id="review-editor-title">{% if attempt.status == "reviewed" %}Оценка{% else %}Проверка ответа{% endif %}</h2>
+                {% if answer.is_correct is True %}<span class="grading-status is-correct">Верно</span>
+                {% elif answer.is_correct is False %}<span class="grading-status is-incorrect">Неверно</span>
+                {% elif attempt.status == "submitted" %}<span class="grading-status">Ожидает проверки</span>{% endif %}
+            </div>
+            {% if answer.grade_status == "auto" or answer.grade_status == "manual" %}
+                <p class="review-meta">{% if answer.grade_status == "auto" %}Автопроверка{% else %}Оценка преподавателя{% endif %} · {{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}</p>
+            {% endif %}
+            {% if attempt.status == "submitted" %}
+            <form class="review-form" method="post" action="{% url 'teacher-review-answer' attempt.id answer.worksheet_item_id %}?{{ review_query }}">
+                {% csrf_token %}
+                <input type="hidden" name="revision" value="{{ answer.answer_revision }}">
+                <div class="review-score-field">
+                    <label for="review-score">Балл</label>
+                    {% if answer.max_score %}<span id="review-score-limit" class="review-meta">От 0 до {{ answer.max_score }}</span>{% endif %}
+                    <input class="text-input" id="review-score" name="score" inputmode="decimal" maxlength="20" required
+                           {% if answer.max_score %}aria-describedby="review-score-limit"{% endif %}
+                           value="{% if form_values %}{{ form_values.score }}{% else %}{{ answer.score|default_if_none:'' }}{% endif %}">
+                </div>
+                <label for="review-comment">Комментарий ученику
+                    <textarea class="text-input" id="review-comment" name="comment" rows="4" maxlength="5000">{% if form_values %}{{ form_values.comment }}{% else %}{{ answer.comment }}{% endif %}</textarea>
+                </label>
+                <div class="review-edit-actions">
+                    <button class="button" type="submit" name="action" value="review">Сохранить проверку</button>
+                    {% if answer.can_auto_grade %}
+                    <button class="secondary-button" type="submit" name="action" value="auto-grade" formnovalidate>Проверить автоматически</button>
+                    {% endif %}
+                </div>
             </form>
-        {% elif answer.score is not None %}
-            <p class="bank-meta">Балл · {{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}</p>
-            {% if answer.comment %}<p class="review-answer-text">{{ answer.comment|linebreaksbr }}</p>{% endif %}
-        {% endif %}
-    </aside>
+            {% elif attempt.status == "draft" %}
+                <p class="review-meta">Оценку можно поставить после сдачи работы.</p>
+            {% elif answer.comment %}
+                <p class="review-comment">{{ answer.comment|linebreaksbr }}</p>
+            {% endif %}
+        </section>
+    </article>
     {% endwith %}
+
+    {% if can_publish %}
+    <dialog class="learning-dialog" id="publish-result" aria-labelledby="publish-result-title">
+        <div class="learning-dialog-head">
+            <h2 id="publish-result-title">Опубликовать результат?</h2>
+            <form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form>
+        </div>
+        <p>Ученик увидит {{ score_summary.score }} из {{ score_summary.max_score }} баллов и комментарии преподавателя.</p>
+        <div class="review-actions">
+            <form method="dialog"><button class="secondary-button">Отмена</button></form>
+            <form method="post" action="{% url 'teacher-publish-result' attempt.id %}?{{ review_query }}">
+                {% csrf_token %}<button class="button" type="submit">Опубликовать</button>
+            </form>
+        </div>
+    </dialog>
+    {% endif %}
+
+    {% if can_create_correction %}
+    <form id="correction-form" class="review-correction" method="post" action="{% url 'teacher-create-correction' attempt.id %}?{{ review_query }}">
+        {% csrf_token %}
+        <h2>Работа над ошибками</h2>
+        <div class="review-correction-items">
+        {% for answer in incorrect_answers %}
+            <label><input type="checkbox" name="item" value="{{ answer.worksheet_item_id }}" checked> Задание № {{ answer.position }}</label>
+        {% endfor %}
+        </div>
+        <button class="button" type="submit">Собрать вариант</button>
+    </form>
+    {% endif %}
+    {% else %}
+        <p class="empty-state">В этой попытке пока нет заданий.</p>
+    {% endif %}
 </div>
-{% if attempt.status == 'submitted' %}
-<dialog class="learning-dialog" id="publish-result" aria-labelledby="publish-result-title">
-    <div class="learning-dialog-head"><h2 id="publish-result-title">Опубликовать результат?</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
-    <p class="bank-meta">{{ assignment.worksheet_title }} · Попытка №{{ attempt.attempt_no }}</p>
-    <p class="homework-score">{{ score_summary.score }} из {{ score_summary.max_score }}</p>
-    <p>{% if score_summary.graded == answers|length %}Ученик увидит баллы и комментарии преподавателя.{% else %}Проверено {{ score_summary.graded }} из {{ answers|length }} заданий. Сначала завершите проверку.{% endif %}</p>
-    <div class="review-actions"><form method="dialog"><button class="secondary-button">Отмена</button></form><form method="post" action="{% url 'teacher-publish-result' attempt.id %}">{% csrf_token %}<button class="button" type="submit"{% if score_summary.graded != answers|length %} disabled{% endif %}>Опубликовать</button></form></div>
-</dialog>
-{% endif %}
-{% if can_create_correction %}
-<form id="correction-form" class="learning-panel assignment-attempts" method="post" action="{% url 'teacher-create-correction' attempt.id %}">
-    {% csrf_token %}<h2>Работа над ошибками</h2>
-    {% for answer in answers %}{% if answer.is_correct is False %}<label class="correction-choice"><input type="checkbox" name="item" value="{{ answer.worksheet_item_id }}" checked> Задание №{{ answer.position }}</label>{% endif %}{% endfor %}
-    <button class="button" type="submit">Собрать вариант</button>
-</form>
-{% endif %}
-{% else %}<p class="empty-state">В этой попытке пока нет заданий.</p>{% endif %}
 {% include "condition_preview.html" %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'learning-dialogs.js' %}" defer></script><script src="{% static 'condition-preview.js' %}" defer></script>{% endblock %}
+{% block scripts %}
+<script src="{% static 'learning-dialogs.js' %}?v=2" defer></script>
+<script src="{% static 'condition-preview.js' %}" defer></script>
+{% endblock %}

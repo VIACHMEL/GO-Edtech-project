@@ -6,7 +6,7 @@
     {% else %}
     <a href="/teacher/"{% if active_page == 'overview' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Главная</a>
     <a href="/teacher/students/"{% if active_page == 'students' or active_page == 'groups' %} aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Ученики</a>
-    <a href="/teacher/assignments/"{% if active_page == 'assignments' or active_page == 'reviews' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Работы</a>
+    <a href="{% url 'teacher-assignments' %}"{% if active_page == 'assignments' or active_page == 'reviews' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Домашние</a>
     {% endif %}
     <details class="mobile-more">
         <summary><span aria-hidden="true">☰</span>Ещё</summary>
@@ -14,8 +14,9 @@
             {% if profile.role == 'student' %}
             <a href="/student/calendar/">Календарь</a><a href="/student/comments/">Комментарии</a>
             {% else %}
-            <a href="/teacher/groups/">Группы</a><a href="/teacher/reviews/">Проверка</a>
-            <a href="/teacher/bank/">Банк заданий</a><a href="/teacher/worksheets/">Варианты</a>
+            <a href="/teacher/groups/">Группы</a>
+            <a href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>Банк заданий</a>
+            <a href="{% url 'teacher-worksheets' %}"{% if active_page == 'worksheets' or active_page == 'builder' %} aria-current="location"{% endif %}>Варианты</a>
             <a href="/teacher/statistics/">Статистика</a><a href="/teacher/calendar/">Календарь</a>
             <a href="/teacher/workspace/">Рабочая область</a>
             {% endif %}

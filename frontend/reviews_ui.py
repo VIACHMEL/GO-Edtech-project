@@ -1,6 +1,7 @@
 """Views for teacher grading and the student's published result."""
 
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
@@ -8,11 +9,11 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 import backend_client as backend
-from learning_ui import PHOTO_NAME, answer_photo_urls, assignment_list, request_error
+from learning_ui import PHOTO_NAME, answer_photo_urls, assignment_list, homework_navigation, request_error
 from task_bank import WORKSHEET_TITLE_LIMIT
 
 
-def attempt_context(request, attempt_id, role):
+def attempt_context(request, attempt_id, role, *, selected_item=None):
     token = request.COOKIES.get("go_session", "")
     profile = backend.get_json("/api/v1/me", token)
     if profile["role"] != role:
@@ -29,7 +30,7 @@ def attempt_context(request, attempt_id, role):
         if data:
             answer["photo_urls"] = answer_photo_urls(attempt_id, answer["worksheet_item_id"], data)
         answer["content_text"] = answer.get("content", "")
-    selected_item = request.GET.get("item", "")
+    selected_item = request.GET.get("item", "") if selected_item is None else str(selected_item)
     active = next((answer for answer in answers if str(answer.get("worksheet_item_id")) == selected_item), None)
     return {
         "profile": profile, "attempt": attempt, "assignment": assignment, "answers": answers,
@@ -60,19 +61,38 @@ def teacher_reviews(request):
     return assignment_list(request, "teacher", review_mode=True)
 
 
-def render_teacher_review(request, attempt_id, error=None, *, context=None):
+def review_queue_filters(request, default="review"):
+    try:
+        filters = homework_navigation(request.GET)
+    except backend.BackendError:
+        filters = {}
+    if filters.get("tab") not in {"review", "reviewed", "lesson"}:
+        filters["tab"] = default
+    return filters
+
+
+def render_teacher_review(request, attempt_id, error=None, *, context=None, selected_item=None, form_values=None):
     if context is None:
         try:
-            context = attempt_context(request, attempt_id, "teacher")
+            context = attempt_context(request, attempt_id, "teacher", selected_item=selected_item)
         except backend.BackendError as failure:
             return request_error(failure)
+    status = context["attempt"]["status"]
+    queue = review_queue_filters(request, {"draft": "lesson", "reviewed": "reviewed"}.get(status, "review"))
+    summary = score_summary(context["answers"], teacher=True)
+    incorrect_answers = [answer for answer in context["answers"] if answer.get("is_correct") is False]
     context.update({
-        "can_create_correction": context["attempt"]["status"] == "reviewed"
+        "can_create_correction": status == "reviewed"
         and bool(context["attempt"].get("result_published_at"))
-        and any(answer.get("is_correct") is False for answer in context["answers"]),
+        and bool(incorrect_answers),
+        "incorrect_answers": incorrect_answers,
+        "can_publish": status == "submitted" and bool(context["answers"]) and summary["graded"] == len(context["answers"]),
+        "review_query": urlencode(queue),
+        "review_queue_url": reverse("teacher-assignments") + "?" + urlencode(queue),
+        "form_values": form_values,
         "page_title": "Проверка работы", "active_page": "reviews",
         "error_message": error.message if error else "",
-        "score_summary": score_summary(context["answers"], teacher=True),
+        "score_summary": summary,
     })
     return render_private(request, "teacher_review.html", context, status=error.status if error else 200)
 
@@ -122,14 +142,19 @@ def review_answer(request, attempt, item):
     if not rev.isascii() or not rev.isdecimal() or len(rev) > 10 or int(rev) > 2147483647:
         return request_error(backend.BackendError(400, "Некорректная версия ответа. Обновите страницу."))
     payload = {"revision": int(rev)}
+    form_values = None
     if action == "review":
-        payload.update(score=request.POST.get("score", "").strip().replace(",", "."), comment=request.POST.get("comment", ""))
+        score = request.POST.get("score", "").strip()
+        comment = request.POST.get("comment", "")
+        payload.update(score=score.replace(",", "."), comment=comment)
+        form_values = {"score": score[:20], "comment": comment[:5000]}
     try:
         backend.get_json(f"/api/v1/attempts/{attempt}/answers/{item}/{action}",
                          request.COOKIES.get("go_session", ""), "POST", payload)
     except backend.BackendError as error:
-        return render_teacher_review(request, attempt, error)
-    return redirect(reverse("teacher-review", args=[attempt]) + f"?item={item}#answer-{item}")
+        return render_teacher_review(request, attempt, error, selected_item=item, form_values=form_values)
+    query = urlencode({"item": item, **review_queue_filters(request)})
+    return redirect(reverse("teacher-review", args=[attempt]) + f"?{query}#answer-{item}")
 
 
 @require_POST
@@ -138,7 +163,8 @@ def publish_result(request, attempt):
         backend.get_json(f"/api/v1/attempts/{attempt}/publish", request.COOKIES.get("go_session", ""), "POST")
     except backend.BackendError as error:
         return render_teacher_review(request, attempt, error)
-    return redirect("teacher-review", attempt=attempt)
+    query = urlencode(review_queue_filters(request, "reviewed"))
+    return redirect(reverse("teacher-review", args=[attempt]) + "?" + query)
 
 
 @require_GET

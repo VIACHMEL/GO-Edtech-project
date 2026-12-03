@@ -15,7 +15,7 @@
 <div class="teacher-metrics dashboard-metrics" aria-label="Сводка преподавателя">
     <a href="/teacher/students/"><span>Ученики</span><strong>{{ roster.students.total }}</strong>{% if roster.students.active_count is not None %}<small>{{ roster.students.active_count }} активных</small>{% endif %}<b aria-hidden="true">♙</b></a>
     <a href="/teacher/groups/"><span>Группы</span><strong>{{ roster.groups.total }}</strong><small>ОГЭ и ЕГЭ</small><b aria-hidden="true">♣</b></a>
-    <a href="{% url 'teacher-reviews' %}"><span>На проверке</span><strong>{{ pending|default_if_none:"—" }}</strong><small>Сданные работы</small><b aria-hidden="true">☑</b></a>
+    <a href="{% url 'teacher-assignments' %}?tab=review"><span>На проверке</span><strong>{{ pending|default_if_none:"—" }}</strong><small>Сданные работы</small><b aria-hidden="true">☑</b></a>
     <a href="/teacher/calendar/"><span>Занятия сегодня</span><strong>{{ today_count }}</strong>{% if next_lesson.day == 'Сегодня' %}<small>Следующее в {{ next_lesson.time }}</small>{% endif %}<b aria-hidden="true">▦</b></a>
 </div>
 <div class="dashboard-grid">
@@ -36,7 +36,7 @@
         {% else %}<p class="page-subtitle">Активность пока недоступна.</p>{% endif %}
         <div class="activity-footer">
             <strong>{% if pending is not None %}На ручной проверке · {{ pending }}{% else %}Очередь ручной проверки{% endif %}</strong>
-            <a class="secondary-button" href="{% url 'teacher-reviews' %}">К проверке</a>
+            <a class="secondary-button" href="{% url 'teacher-assignments' %}?tab=review">К проверке</a>
         </div>
     </section>
 </div>

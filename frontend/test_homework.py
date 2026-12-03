@@ -32,8 +32,9 @@ class HomeworkTests(SimpleTestCase):
             ]},
             {"students": [{"id": 5, "name": "Маша"}]},
         ]
-        response = self.client.get("/teacher/reviews/")
-        self.assertContains(response, "/teacher/reviews/61/")
+        response = self.client.get("/teacher/assignments/?tab=review")
+        self.assertContains(response, "/teacher/reviews/61/?tab=review")
+        self.assertEqual(response.context["active_page"], "reviews")
         self.assertNotContains(response, "Используется базовый список выданных работ")
         self.assertEqual([call.args[0] for call in api.call_args_list], [
             "/api/v1/me", "/api/v1/teacher/homework?limit=20&tab=review", "/api/v1/teacher/students?q=&status=all",
