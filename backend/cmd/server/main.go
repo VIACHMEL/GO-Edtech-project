@@ -50,6 +50,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	sessionStore := &sessions{values: make(map[string]session)}
+	registerCRM(mux, store, sessionStore)
 	uploadRoot := os.Getenv("UPLOAD_DIR")
 	if uploadRoot == "" {
 		uploadRoot = "../data/uploads"

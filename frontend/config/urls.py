@@ -6,6 +6,7 @@ from django.urls import path
 from django.views.decorators.http import require_GET, require_http_methods
 
 import backend_client as backend
+from crm_ui import teacher_crm
 from pages import login, logout, account, backend_error
 
 from backend_client import get_teacher_groups, get_teacher_students
@@ -141,7 +142,8 @@ urlpatterns = [
     path("teacher/reviews/", not_connected, {"title": "Проверка работ", "active": "reviews"}),
     path("teacher/builder/", teacher_builder),
     path("teacher/builder/save/", save_worksheet),
-    path("teacher/calendar/", not_connected, {"title": "Календарь + CRM", "active": "calendar"}),
+    path("teacher/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
+    path("teacher/crm/", teacher_crm),
     path("student/", account),
     path("student/calendar/", not_connected, {"title": "Календарь", "active": "calendar"}),
     path("student/assignments/", student_assignments),
