@@ -1,128 +1,148 @@
 {% extends "teacher_base.html" %}
 {% load static tz %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'workspace-library.css' %}?v=1">{% endblock %}
+
 {% block content %}
-<div class="page-heading">
-    <div><h1>Рабочая область</h1><p class="page-subtitle">Учебные планы, заметки, таблицы и материалы</p></div>
-    <details class="dashboard-actions"><summary class="button">＋ Новая страница</summary>
-        <div class="bank-card">{% for key, info in kinds.items %}<a href="{% url 'teacher-workspace' %}?new={{ key }}">{{ info.create }}</a>{% endfor %}</div>
-    </details>
-</div>
-<div class="workspace-layout">
-    <aside class="bank-card workspace-tree" aria-labelledby="workspace-tree-title">
-        <h2 id="workspace-tree-title">Страницы</h2>
-        <label><span class="visually-hidden">Найти страницу</span><input class="text-input" type="search" placeholder="Найти страницу" data-workspace-search></label>
-        <a href="{% url 'teacher-workspace' %}?view=list"{% if not kind %} aria-current="page"{% endif %}>Все материалы</a>
-        {% for entry in items %}
-        <a href="{% url 'teacher-workspace-item' entry.id %}" data-workspace-page{% if item.id == entry.id %} aria-current="page"{% endif %}><span>{{ entry.title }}</span><small>{{ entry.kind_label }}</small></a>
+<div class="material-workspace">
+    {% if not kind %}
+    <header class="page-heading material-heading">
+        <div>
+            <h1>Рабочая область</h1>
+            <p class="page-subtitle">Готовьте и храните здесь конспекты, таблицы и файлы для занятий. Материалы видны только вам.</p>
+        </div>
+    </header>
+    <nav class="material-create" aria-label="Создать материал">
+        {% for key, info in kinds.items %}
+        <a class="{% if key == 'note' %}button{% else %}secondary-button{% endif %}" href="{% url 'teacher-workspace' %}?new={{ key }}">{{ info.create }}</a>
         {% endfor %}
-        {% if next_before %}<a href="{% url 'teacher-workspace' %}?before_id={{ next_before }}">Другие страницы ›</a>{% endif %}
-    </aside>
-    <section class="bank-card workspace-document" aria-label="Содержимое рабочей области">
-{% if not kind %}
-{% if items %}
-<section class="collection-main table-scroll workspace-materials" aria-label="Мои материалы">
-    <table class="data-table">
-        <thead><tr><th scope="col">Название</th><th scope="col">Тип</th><th scope="col">Изменён</th></tr></thead>
-        <tbody>
-        {% for material in items %}
-            <tr>
-                <td><a class="text-link" href="{% url 'teacher-workspace-item' material.id %}">{{ material.title }}</a></td>
-                <td>{{ material.kind_label }}</td>
-                <td>{% timezone "Europe/Moscow" %}<time datetime="{{ material.updated_at }}">{{ material.updated_date|date:"d.m.Y, H:i" }}</time>{% endtimezone %}</td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-</section>
-{% else %}
-<p class="page-subtitle">{% if before %}На этой странице нет материалов.{% else %}Материалов пока нет. Создайте заметку, документ, таблицу или загрузите файл.{% endif %}</p>
-{% endif %}
-{% if before or next_before %}
-<nav class="review-actions" aria-label="Страницы материалов">
-    {% if before %}<a class="secondary-button" href="{% url 'teacher-workspace' %}">К началу</a>{% endif %}
-    {% if next_before %}<a class="secondary-button" href="?before_id={{ next_before }}">Следующие материалы</a>{% endif %}
-</nav>
-{% endif %}
-{% else %}
-<div class="workspace-document-head">
-    <div>
-        {% if item %}<h2>{{ item.title }}</h2><p class="page-subtitle">{{ type.label }}</p>
-        {% else %}<h2>{{ type.create }}</h2>{% endif %}
-    </div>
-    {% if item and not editing %}
-    <div class="review-actions">
-        {% if item.file %}<a class="button" href="{% url 'teacher-workspace-download' item.id %}">Скачать файл</a>{% endif %}
-        <a class="secondary-button" href="{% url 'teacher-workspace-item' item.id %}?edit=1">{% if item.file %}Переименовать{% else %}Редактировать{% endif %}</a>
-    </div>
-    {% endif %}
-</div>
-{% if editing %}
-{% if error %}
-<p class="form-notice is-error" role="alert">{{ error.message }}
-    {% if error.status == 409 %}<a class="text-link" href="{% url 'teacher-workspace-item' item.id %}?edit=1">Открыть актуальную версию</a>{% endif %}
-</p>
-{% endif %}
-<form class="workspace-form" method="post"{% if kind == "file" and not item %} enctype="multipart/form-data"{% endif %}>
-    {% csrf_token %}
-    {% if item %}<input type="hidden" name="expected_revision" value="{{ form.revision }}">{% endif %}
-    <label class="field-label" for="workspace-title">Название</label>
-    <input class="text-input" id="workspace-title" name="title" maxlength="{{ limits.title }}" value="{{ form.title }}" required>
-    {% if kind == "table" %}
-    {% include "workspace_table_form.html" %}
-    {% elif kind == "file" and not item %}
-    <label class="field-label" for="workspace-file">Файл</label>
-    <input class="text-input" id="workspace-file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" aria-describedby="workspace-file-help" required>
-    <p class="field-hint" id="workspace-file-help">PDF, PNG или JPEG, до 5 МБ.</p>
-    {% elif kind == "note" or kind == "document" %}
-    <label class="field-label" for="workspace-text">Текст</label>
-    <textarea class="text-input" id="workspace-text" name="text" maxlength="{{ limits.text }}" rows="{% if kind == 'note' %}6{% else %}14{% endif %}">
-{{ form.text }}</textarea>
-    {% endif %}
-    <div class="review-actions">
-        <button class="button" type="submit">{% if kind == "file" and not item %}Загрузить{% else %}Сохранить{% endif %}</button>
-        {% if item %}<a class="secondary-button" href="{% url 'teacher-workspace-item' item.id %}">Отмена</a>
-        {% else %}<a class="secondary-button" href="{% url 'teacher-workspace' %}">Отмена</a>{% endif %}
-    </div>
-</form>
-{% elif kind == "table" %}
-<div class="learning-toolbar" aria-label="Просмотр таблицы">
-    <label>Найти строку<input class="text-input" type="search" data-workspace-row-search></label>
-    <label>Сортировка<select class="text-input" data-workspace-row-sort><option value="">Исходный порядок</option><option value="asc">По первому полю, А–Я</option><option value="desc">По первому полю, Я–А</option></select></label>
-</div>
-<section class="collection-main table-scroll workspace-grid" aria-label="Содержимое таблицы" tabindex="0">
-    <table class="data-table">
-        <thead><tr><th scope="col">Строка</th>{% for cell in form.rows.0 %}<th scope="col">{{ forloop.counter }}</th>{% endfor %}</tr></thead>
-        <tbody>
-        {% for cells in form.rows %}
-            <tr><th scope="row">{{ forloop.counter }}</th>{% for cell in cells %}<td>{{ cell|linebreaksbr }}</td>{% endfor %}</tr>
-        {% endfor %}
-        </tbody>
-    </table>
-</section>
-{% elif item.file %}
-<p class="written-answer workspace-text">{{ item.file.name }} · {{ item.file.size|filesizeformat }}</p>
-{% elif kind == "note" or kind == "document" %}
-<div class="filter-tabs workspace-document-tabs" aria-label="Разделы страницы">
-    <button class="filter-tab active" type="button" data-workspace-tab="plan" aria-pressed="true">План</button>
-    <button class="filter-tab" type="button" data-workspace-tab="materials" aria-pressed="false">Материалы</button>
-    <button class="filter-tab" type="button" data-workspace-tab="tasks" aria-pressed="false">Связанные задания</button>
-</div>
-<div data-workspace-panel="plan">
-    {% if form.text %}<div class="written-answer workspace-text">{{ form.text }}</div>{% else %}<p class="page-subtitle">План пока пуст.</p>{% endif %}
-</div>
-<div data-workspace-panel="materials" hidden>
-    <ul class="workspace-material-links">{% for material in items %}{% if material.kind == "file" %}<li><a class="text-link" href="{% url 'teacher-workspace-item' material.id %}">{{ material.title }}</a></li>{% endif %}{% endfor %}</ul>
-    <a class="secondary-button" href="{% url 'teacher-workspace' %}?new=file">Загрузить материал</a>
-</div>
-<div data-workspace-panel="tasks" hidden><p class="field-hint">Связанных заданий у этой страницы пока нет.</p><a class="secondary-button" href="{% url 'teacher-bank' %}">Открыть банк заданий</a></div>
-{% else %}
-<p class="page-subtitle">Текст пока пуст.</p>
-{% endif %}
-{% endif %}
+    </nav>
+    <section class="bank-card material-library" aria-labelledby="material-library-title">
+        <header class="material-library-head">
+            <h2 id="material-library-title">Мои материалы</h2>
+            {% if items %}
+            <div class="material-filters" data-material-filters hidden>
+                <label for="material-search" class="visually-hidden">Поиск на этой странице</label>
+                <input class="text-input" id="material-search" type="search" placeholder="Поиск на странице" data-material-search>
+                <label for="material-kind" class="visually-hidden">Тип материала</label>
+                <select class="text-input" id="material-kind" data-material-kind>
+                    <option value="">Все типы</option>
+                    {% for key, info in kinds.items %}<option value="{{ key }}">{{ info.label }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </header>
+        {% if items %}
+        <ul class="material-list">
+            {% for entry in items %}
+            <li data-material-item="{{ entry.kind }}">
+                <a class="material-link" href="{% url 'teacher-workspace-item' entry.id %}">
+                    <span class="material-type">{{ entry.kind_label }}</span>
+                    <strong data-material-title>{{ entry.title }}</strong>
+                    <time datetime="{{ entry.updated_at }}">{{ entry.updated_date|timezone:"Europe/Moscow"|date:"d.m.Y" }}</time>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="material-empty" data-material-empty role="status" hidden>На этой странице нет материалов по выбранным фильтрам.</p>
+        {% else %}
+        <p class="material-empty">{% if before %}На этой странице нет материалов.{% else %}Здесь будут ваши материалы. Создайте заметку, документ, таблицу или загрузите файл.{% endif %}</p>
+        {% endif %}
+        {% if before or next_before %}
+        <nav class="material-pagination" aria-label="Страницы материалов">
+            {% if before %}<a class="secondary-button" href="{% url 'teacher-workspace' %}">К началу</a>{% endif %}
+            {% if next_before %}<a class="secondary-button" href="?before_id={{ next_before }}">Следующие материалы</a>{% endif %}
+        </nav>
+        {% endif %}
     </section>
+    {% else %}
+    <a class="text-link material-back" href="{% url 'teacher-workspace' %}">← Мои материалы</a>
+    <header class="page-heading material-heading">
+        <div>
+            {% if item %}
+            <p class="material-type">{{ type.label }}</p>
+            <h1>{{ item.title }}</h1>
+            {% else %}<h1>{{ type.create }}</h1>{% endif %}
+        </div>
+        {% if item and not editing %}
+        <div class="material-actions">
+            {% if item.file %}<a class="button" href="{% url 'teacher-workspace-download' item.id %}">Скачать файл</a>{% endif %}
+            <a class="secondary-button" href="{% url 'teacher-workspace-item' item.id %}?edit=1">{% if item.file %}Переименовать{% else %}Редактировать{% endif %}</a>
+        </div>
+        {% endif %}
+    </header>
+    <section class="bank-card material-content" aria-label="{% if editing %}Редактор материала{% else %}Содержимое материала{% endif %}">
+        {% if editing %}
+        {% if error %}
+        <p class="form-notice is-error" role="alert">{{ error.message }}
+            {% if error.status == 409 %}<a class="text-link" href="{% url 'teacher-workspace-item' item.id %}?edit=1">Открыть актуальную версию</a>{% endif %}
+        </p>
+        {% endif %}
+        <form class="workspace-form material-editor" method="post"{% if kind == "file" and not item %} enctype="multipart/form-data"{% endif %}>
+            {% csrf_token %}
+            {% if item %}<input type="hidden" name="expected_revision" value="{{ form.revision }}">{% endif %}
+            <div class="material-field">
+                <label class="field-label" for="workspace-title">Название</label>
+                <input class="text-input" id="workspace-title" name="title" maxlength="{{ limits.title }}" value="{{ form.title }}" required>
+            </div>
+            {% if kind == "table" %}
+            {% include "workspace_table_form.html" %}
+            {% elif kind == "file" and not item %}
+            <div class="material-field">
+                <label class="field-label" for="workspace-file">Файл</label>
+                <input class="text-input" id="workspace-file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" aria-describedby="workspace-file-help" required>
+                <p class="field-hint" id="workspace-file-help">PDF, PNG или JPEG размером до 5 МБ.</p>
+            </div>
+            {% elif kind == "note" or kind == "document" %}
+            <div class="material-field">
+                <label class="field-label" for="workspace-text">Текст</label>
+                <textarea class="text-input" id="workspace-text" name="text" maxlength="{{ limits.text }}" rows="{% if kind == 'note' %}6{% else %}14{% endif %}">
+{{ form.text }}</textarea>
+            </div>
+            {% elif item.file %}
+            <p class="field-hint">{{ item.file.name }} · {{ item.file.size|filesizeformat }}</p>
+            {% endif %}
+            <div class="material-actions">
+                <button class="button" type="submit">{% if kind == "file" and not item %}Загрузить{% else %}Сохранить{% endif %}</button>
+                <a class="secondary-button" href="{% if item %}{% url 'teacher-workspace-item' item.id %}{% else %}{% url 'teacher-workspace' %}{% endif %}">Отмена</a>
+            </div>
+        </form>
+        {% elif kind == "table" %}
+        <div class="material-filters material-table-filters" aria-label="Фильтры таблицы" data-material-table-filters hidden>
+            <label for="material-row-search" class="visually-hidden">Найти строку</label>
+            <input id="material-row-search" class="text-input" type="search" placeholder="Найти строку" data-workspace-row-search>
+            <label for="material-row-sort" class="visually-hidden">Порядок строк</label>
+            <select id="material-row-sort" class="text-input" data-workspace-row-sort>
+                <option value="">Исходный порядок</option><option value="asc">Первый столбец, А–Я</option><option value="desc">Первый столбец, Я–А</option>
+            </select>
+        </div>
+        <div class="table-scroll workspace-grid" role="region" aria-label="Содержимое таблицы" tabindex="0">
+            <table class="data-table">
+                <thead><tr><th scope="col">Строка</th>{% for cell in form.rows.0 %}<th scope="col">{{ forloop.counter }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                    {% for cells in form.rows %}
+                    <tr><th scope="row">{{ forloop.counter }}</th>{% for cell in cells %}<td>{{ cell|linebreaksbr }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="material-empty" data-material-row-empty role="status" hidden>Подходящих строк нет.</p>
+        {% elif item.file %}
+        <dl class="material-file">
+            <div><dt>Имя файла</dt><dd>{{ item.file.name }}</dd></div>
+            <div><dt>Размер</dt><dd>{{ item.file.size|filesizeformat }}</dd></div>
+        </dl>
+        {% elif form.text %}
+        <div class="material-text">{{ form.text }}</div>
+        {% else %}
+        <p class="material-empty">Текст пока пуст.</p>
+        {% endif %}
+    </section>
+    {% endif %}
 </div>
 {% endblock %}
+
 {% block scripts %}
-<script src="{% static 'workspace-page.js' %}" defer></script>
-{% if editing and kind == "table" %}<script src="{% static 'workspace-table.js' %}" defer></script>{% endif %}
+{% if items or kind == "table" and not editing %}<script src="{% static 'workspace-page.js' %}?v=2" defer></script>{% endif %}
+{% if editing and kind == "table" %}<script src="{% static 'workspace-table.js' %}?v=1" defer></script>{% endif %}
 {% endblock %}

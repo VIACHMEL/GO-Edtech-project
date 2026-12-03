@@ -1,7 +1,7 @@
 <div data-workspace-table data-max-rows="{{ limits.rows }}" data-max-columns="{{ limits.columns }}" data-max-cell="{{ limits.cell }}">
     <p class="field-label" id="workspace-table-label">Ячейки таблицы</p>
     <input type="hidden" name="columns" value="{{ form.columns }}">
-    <div class="table-scroll workspace-grid">
+    <div class="table-scroll workspace-grid" role="region" aria-label="Ячейки таблицы" tabindex="0">
         <table class="data-table" aria-labelledby="workspace-table-label">
             <thead><tr><th scope="col">Строка</th>{% for cell in form.rows.0 %}<th scope="col">{{ forloop.counter }}</th>{% endfor %}</tr></thead>
             <tbody>
@@ -19,7 +19,7 @@
     </div>
     <p class="field-hint">До {{ limits.rows }} строк, {{ limits.columns }} столбцов и {{ limits.cell }} символов на ячейку.</p>
     <div data-table-controls hidden>
-        <div class="review-actions">
+        <div class="material-actions">
             <button class="secondary-button" type="button" data-table-action="add-row">Добавить строку</button>
             <button class="secondary-button" type="button" data-table-action="remove-row">Убрать последнюю строку</button>
             <button class="secondary-button" type="button" data-table-action="add-column">Добавить столбец</button>

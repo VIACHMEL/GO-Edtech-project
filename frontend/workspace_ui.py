@@ -109,17 +109,13 @@ def save_workspace_form(request, token, form, kind, item):
 @require_http_methods(["GET", "POST"])
 def teacher_workspace(request, item_id=None):
     token = request.COOKIES.get("go_session", "")
-    context = {"active_page": "workspace", "page_title": "Рабочая область", "kinds": KINDS}
+    context = {"active_page": "workspace", "page_title": "Рабочая область"}
     try:
         context["profile"] = teacher_profile(token)
         if item_id is None and request.method == "GET" and not request.GET.get("new"):
-            context.update(workspace_listing(request, token))
-            if not request.GET.get("before_id") and request.GET.get("view") != "list":
-                first_note = next((item for item in context["items"] if item["kind"] == "note"), None)
-                if first_note:
-                    item_id = first_note["id"]
-            if not item_id:
-                return render_private(request, "teacher_workspace.html", context)
+            return render_private(request, "teacher_workspace.html", {
+                **context, **workspace_listing(request, token), "kinds": KINDS,
+            })
         item = backend.get_json(f"{backend.WORKSPACE_ITEMS_PATH}/{item_id}", token) if item_id is not None else None
         kind = item["kind"] if item else request.GET.get("new", "")
         if kind not in KINDS:
@@ -138,11 +134,6 @@ def teacher_workspace(request, item_id=None):
             if failure.status not in (400, 409, 413, 415):
                 return private(request_error(failure))
             error = failure
-    if "items" not in context:
-        try:
-            context.update(workspace_listing(request, token))
-        except backend.BackendError:
-            context["items"] = []
     return render_private(request, "teacher_workspace.html", {
         **context, "item": item, "kind": kind, "type": KINDS[kind], "editing": editing,
         "form": form, "limits": FORM_LIMITS, "error": error,

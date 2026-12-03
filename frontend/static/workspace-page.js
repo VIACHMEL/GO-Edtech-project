@@ -1,40 +1,48 @@
-const pageSearch = document.querySelector("[data-workspace-search]");
-pageSearch?.addEventListener("input", () => {
-    const query = pageSearch.value.trim().toLocaleLowerCase("ru");
-    for (const entry of document.querySelectorAll("[data-workspace-page]")) {
-        entry.hidden = !entry.textContent.toLocaleLowerCase("ru").includes(query);
-    }
-});
+const materialFilters = document.querySelector("[data-material-filters]");
+if (materialFilters) {
+    const search = materialFilters.querySelector("[data-material-search]");
+    const kind = materialFilters.querySelector("[data-material-kind]");
+    const empty = document.querySelector("[data-material-empty]");
+    const items = [...document.querySelectorAll("[data-material-item]")];
 
-const workspaceTabs = document.querySelector(".workspace-document-tabs");
-workspaceTabs?.addEventListener("click", event => {
-    const selected = event.target.closest("[data-workspace-tab]");
-    if (!selected) return;
-    for (const tab of workspaceTabs.querySelectorAll("button")) {
-        tab.classList.toggle("active", tab === selected);
-        tab.setAttribute("aria-pressed", String(tab === selected));
-    }
-    for (const panel of document.querySelectorAll("[data-workspace-panel]")) {
-        panel.hidden = panel.dataset.workspacePanel !== selected.dataset.workspaceTab;
-    }
-});
-
-const rowSearch = document.querySelector("[data-workspace-row-search]");
-const rowSort = document.querySelector("[data-workspace-row-sort]");
-const workspaceRows = document.querySelector(".workspace-grid tbody");
-if (rowSearch && rowSort && workspaceRows) {
-    const originalRows = [...workspaceRows.rows];
-    const compare = new Intl.Collator("ru", {numeric: true});
-    rowSearch.addEventListener("input", () => {
-        const query = rowSearch.value.trim().toLocaleLowerCase("ru");
-        for (const row of originalRows) row.hidden = !row.textContent.toLocaleLowerCase("ru").includes(query);
-    });
-    rowSort.addEventListener("change", () => {
-        const rows = [...originalRows];
-        if (rowSort.value) {
-            const direction = rowSort.value === "asc" ? 1 : -1;
-            rows.sort((a, b) => direction * compare.compare(a.cells[1]?.textContent || "", b.cells[1]?.textContent || ""));
+    function filterMaterials() {
+        const query = search.value.trim().toLocaleLowerCase("ru");
+        for (const item of items) {
+            const title = item.querySelector("[data-material-title]").textContent.toLocaleLowerCase("ru");
+            item.hidden = !title.includes(query) || Boolean(kind.value && item.dataset.materialItem !== kind.value);
         }
-        workspaceRows.append(...rows);
+        empty.hidden = items.some(item => !item.hidden);
+    }
+
+    materialFilters.hidden = false;
+    search.addEventListener("input", filterMaterials);
+    kind.addEventListener("change", filterMaterials);
+    filterMaterials();
+}
+
+const tableFilters = document.querySelector("[data-material-table-filters]");
+if (tableFilters) {
+    const search = tableFilters.querySelector("[data-workspace-row-search]");
+    const sort = tableFilters.querySelector("[data-workspace-row-sort]");
+    const empty = document.querySelector("[data-material-row-empty]");
+    const body = document.querySelector(".material-content .workspace-grid tbody");
+    const originalRows = [...body.rows];
+    const compare = new Intl.Collator("ru", {numeric: true});
+
+    tableFilters.hidden = false;
+    search.addEventListener("input", () => {
+        const query = search.value.trim().toLocaleLowerCase("ru");
+        for (const row of originalRows) {
+            row.hidden = !row.textContent.toLocaleLowerCase("ru").includes(query);
+        }
+        empty.hidden = originalRows.some(row => !row.hidden);
+    });
+    sort.addEventListener("change", () => {
+        const rows = [...originalRows];
+        if (sort.value) {
+            const direction = sort.value === "asc" ? 1 : -1;
+            rows.sort((a, b) => direction * compare.compare(a.cells[1].textContent, b.cells[1].textContent));
+        }
+        body.append(...rows);
     });
 }
