@@ -17,7 +17,18 @@ const upsertTaskQuery = `
                            year, exam_type, task_type, metadata)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         ON CONFLICT (source_url) DO UPDATE SET
-            metadata = EXCLUDED.metadata,
+            metadata = CASE
+                -- A repeat import may omit a verified block assigned to this version.
+                WHEN tasks.subject = 'math' AND tasks.exam_type = 'oge' AND tasks.task_number BETWEEN 1 AND 5
+                    AND tasks.source_site = EXCLUDED.source_site AND tasks.exam_type = EXCLUDED.exam_type
+                    AND tasks.metadata ? 'related_block_id'
+                    AND NOT (EXCLUDED.metadata ?| ARRAY['related_block_id', 'related_block_common_text'])
+                    AND EXISTS (SELECT 1 FROM task_versions v WHERE v.id = tasks.current_version_id AND v.content_hash = $12)
+                THEN EXCLUDED.metadata || jsonb_strip_nulls(jsonb_build_object(
+                    'related_block_id', tasks.metadata->'related_block_id',
+                    'related_block_common_text', tasks.metadata->'related_block_common_text'))
+                ELSE EXCLUDED.metadata
+            END,
             updated_at = now()
         RETURNING id
     ),
