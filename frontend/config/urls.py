@@ -5,6 +5,7 @@ from django.urls import path
 from pages import login, logout, account
 
 from calendar_ui import calendar_page
+from google_calendar_ui import google_calendar_callback, google_calendar_page
 from lesson_ui import lesson_answers, lesson_room
 from pages import index, register, teacher_builder, not_connected, solve
 from learning_ui import (
@@ -48,6 +49,8 @@ urlpatterns = [
     path("teacher/builder/", teacher_builder),
     path("teacher/builder/save/", save_worksheet),
     path("teacher/calendar/", calendar_page, {"role": "teacher"}),
+    path("teacher/calendar/google/", google_calendar_page, name="google-calendar"),
+    path("teacher/calendar/google/callback/", google_calendar_callback, name="google-calendar-callback"),
     path("teacher/lessons/<int:lesson>/", lesson_room, {"role": "teacher"}, name="teacher-lesson-room"),
     path("teacher/lessons/<int:lesson>/attempts/<int:attempt>/answers/", lesson_answers, name="teacher-lesson-answers"),
     path("teacher/workspace/", teacher_workspace, name="teacher-workspace"),

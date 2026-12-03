@@ -178,6 +178,8 @@ func main() {
 			assignments(w, r, store, sessionStore)
 		})
 	}
+	google := loadGoogleCalendar(store, sessionStore)
+	google.register(mux)
 	for _, pattern := range []string{
 		"GET /api/v1/teacher/lessons",
 		"GET /api/v1/student/lessons",
@@ -186,7 +188,7 @@ func main() {
 		"PUT /api/v1/teacher/lessons/{id}",
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			lessons(w, r, store, sessionStore)
+			lessons(w, r, store, sessionStore, google)
 		})
 	}
 	for _, pattern := range []string{

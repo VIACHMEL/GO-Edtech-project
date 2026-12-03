@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -71,7 +72,7 @@ func lessonDateRange(rawFrom, rawTo string) (time.Time, time.Time, error) {
 	return from, to, nil
 }
 
-func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions, google *googleCalendar) {
 	w.Header().Set("Cache-Control", "no-store")
 	user, err := currentUser(r, store, sessions)
 	if err != nil {
@@ -128,6 +129,17 @@ func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *ses
 	if !readJSON(w, r, &input) {
 		return
 	}
+	googleCtx, cancelGoogle := context.WithTimeout(r.Context(), 2500*time.Millisecond)
+	defer cancelGoogle()
+	connection, googleAccess, exported, err := google.checkLessonTime(googleCtx, user.ID, id, input)
+	if errors.Is(err, db.ErrRevisionConflict) {
+		sendJSON(w, http.StatusConflict, map[string]string{"error": "Занятие уже изменено. Откройте актуальную версию."})
+		return
+	}
+	if err != nil {
+		googleCalendarError(w, err)
+		return
+	}
 	var saved db.Lesson
 	status := http.StatusCreated
 	if id == 0 {
@@ -144,5 +156,19 @@ func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *ses
 		sendError(w, err)
 		return
 	}
-	sendJSON(w, status, saved)
+	pending := false
+	if connection.ID != "" && id != 0 {
+		if !exported {
+			// A first export may have been requested while the edited lesson was being saved.
+			revision, err := store.GoogleCalendarExportRevision(r.Context(), user.ID, saved.ID)
+			exported, pending = revision != nil, err != nil
+		}
+		if exported {
+			pending = google.sync(googleCtx, user.ID, saved.ID, connection, googleAccess) != nil
+		}
+	}
+	sendJSON(w, status, struct {
+		db.Lesson
+		GooglePending bool `json:"google_sync_pending,omitempty"`
+	}{saved, pending})
 }

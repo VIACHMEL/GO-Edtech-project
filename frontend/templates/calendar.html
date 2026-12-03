@@ -3,8 +3,12 @@
 {% block content %}
 <div class="page-heading">
     <div><h1>Календарь</h1><p class="page-subtitle">Занятия и сроки домашних работ · МСК</p></div>
-    {% if new_url and not lesson_form %}<a class="button" href="{{ new_url }}">＋ Запланировать занятие</a>{% endif %}
+    <div class="review-actions">
+        {% if google_url %}<a class="secondary-button" href="{{ google_url }}">Google Календарь</a>{% endif %}
+        {% if new_url and not lesson_form %}<a class="button" href="{{ new_url }}">＋ Запланировать занятие</a>{% endif %}
+    </div>
 </div>
+{% if google_sync_pending %}<p class="form-notice" role="status">Занятие сохранено. Повторите синхронизацию в разделе Google Календаря.</p>{% endif %}
 {% if lesson_form %}
 <dialog class="calendar-dialog" aria-labelledby="lesson-form-title" data-return-url="{{ cancel_url }}">
     {% include "calendar_lesson_form.html" %}

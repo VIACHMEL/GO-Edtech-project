@@ -1,0 +1,47 @@
+{% extends base_template %}
+{% load tz %}
+{% block content %}
+{% timezone "Europe/Moscow" %}
+<a href="{{ calendar_url }}" class="text-link">← К календарю</a>
+<header class="page-heading"><h1>Google Календарь</h1></header>
+{% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>
+{% elif message %}<p class="form-notice" role="status">{{ message }}</p>{% endif %}
+<section class="learning-panel" aria-labelledby="google-connection">
+    <h2 id="google-connection">Подключение</h2>
+    {% if not data.enabled %}
+        <p>Интеграция Google Календаря пока не настроена.</p>
+    {% elif data.connected %}
+        <p>Подключён основной календарь Google.</p>
+        <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="secondary-button" name="action" value="disconnect">Отключить</button></form>
+    {% else %}
+        <p>Подключите основной календарь Google для проверки занятости и экспорта занятий.</p>
+        <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="button" name="action" value="connect">Подключить Google</button></form>
+    {% endif %}
+</section>
+{% if data.connected %}
+<form method="get" class="review-actions">
+    <label>Дата <input class="text-input" type="date" name="day" value="{{ day|date:'Y-m-d' }}" required></label>
+    <button class="secondary-button">Показать</button>
+</form>
+<section class="learning-panel" aria-labelledby="google-windows">
+    <h2 id="google-windows">Свободные окна</h2>
+    <p class="field-hint">С 09:00 до 21:00 МСК по расписанию EdTech и занятости в Google.</p>
+    {% if data.availability_error %}<p class="form-notice is-error" role="alert">Google не подтвердил занятость. Обновите страницу или переподключите календарь.</p>
+    {% elif data.windows %}<ul class="dashboard-list">{% for window in data.windows %}<li>{{ window.start|date:'H:i' }}–{{ window.end|date:'H:i' }}</li>{% endfor %}</ul>
+    {% else %}<p>Свободных окон на выбранную дату нет.</p>{% endif %}
+</section>
+<section class="learning-panel" aria-labelledby="google-lessons">
+    <h2 id="google-lessons">Экспорт занятий</h2>
+    <p class="field-hint">В Google передаются название и время занятия. После переноса EdTech обновляет то же событие.</p>
+    {% if data.lessons %}<ul class="dashboard-list">
+        {% for lesson in data.lessons %}<li>
+            <div><strong>{{ lesson.title }}</strong><small>{{ lesson.start_at|date:'H:i' }}{% if lesson.sync_status == 'synced' %} · Синхронизировано{% elif lesson.sync_status == 'pending' %} · Требуется синхронизация{% endif %}</small></div>
+            <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+                <button class="secondary-button" name="action" value="sync">{% if lesson.sync_status == 'new' %}Экспортировать{% else %}Обновить в Google{% endif %}</button>
+            </form>
+        </li>{% endfor %}
+    </ul>{% else %}<p>На выбранную дату занятий нет.</p>{% endif %}
+</section>
+{% endif %}
+{% endtimezone %}
+{% endblock %}

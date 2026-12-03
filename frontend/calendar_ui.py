@@ -237,8 +237,9 @@ def calendar_page(request, role):
                     else:
                         selected = parse_datetime(saved["start_at"]).astimezone(MOSCOW).date()
                         saved_week = selected - timedelta(days=selected.weekday())
-                        redirect_url = (month_url(role, selected) if month_mode else
-                                        calendar_url(role, saved_week, **({"day": selected.isoformat()} if selected != saved_week else {})))
+                        options = {"google_sync": "pending"} if saved.get("google_sync_pending") else {}
+                        redirect_url = (month_url(role, selected, **options) if month_mode else
+                                        calendar_url(role, saved_week, **options, **({"day": selected.isoformat()} if selected != saved_week else {})))
                         response = redirect(redirect_url + f"#lesson-{saved['id']}")
                         response["Cache-Control"] = "no-store"
                         return response
@@ -287,6 +288,8 @@ def calendar_page(request, role):
         "agenda_day": selected, "agenda_weekday": WEEKDAYS[selected.weekday()], "agenda": by_date.get(selected, []),
         "limited": limited, "assignment_limit": ASSIGNMENT_LIMIT,
         "new_url": make_url(role, page_day, new=1) + "#lesson-form" if teacher else "",
+        "google_url": reverse("google-calendar") + "?" + urlencode({"day": selected.isoformat()}) if teacher else "",
+        "google_sync_pending": teacher and request.GET.get("google_sync") == "pending",
         "cancel_url": make_url(role, page_day),
         "lesson_form": form, "edit_id": edit_id,
         "lesson_preview": {
