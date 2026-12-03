@@ -23,6 +23,7 @@ import (
 
 var errTelegramUnavailable = errors.New("Telegram недоступен")
 var errTelegramRateLimit = errors.New("Telegram ограничил частоту запросов")
+var errTelegramUnconfirmed = errors.New("Telegram не подтвердил отправку. Проверьте чат получателя перед новым напоминанием.")
 var botUsername = regexp.MustCompile(`^[A-Za-z0-9_]{5,32}$`)
 
 type telegramClient struct {
@@ -73,25 +74,28 @@ func (t *telegramClient) call(ctx context.Context, method string, input, output 
 	request.Header.Set("Content-Type", "application/json")
 	response, err := t.client.Do(request)
 	if err != nil {
-		return errTelegramUnavailable
+		return errTelegramUnconfirmed
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusTooManyRequests {
 		return errTelegramRateLimit
 	}
 	var body struct {
-		OK        bool            `json:"ok"`
+		OK        *bool           `json:"ok"`
 		ErrorCode int             `json:"error_code"`
 		Result    json.RawMessage `json:"result"`
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 64*1024)).Decode(&body); err != nil {
-		return errTelegramUnavailable
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64*1024)).Decode(&body); err != nil || body.OK == nil {
+		return errTelegramUnconfirmed
 	}
 	if body.ErrorCode == http.StatusTooManyRequests {
 		return errTelegramRateLimit
 	}
-	if response.StatusCode != http.StatusOK || !body.OK {
+	if !*body.OK {
 		return errTelegramUnavailable
+	}
+	if response.StatusCode != http.StatusOK {
+		return errTelegramUnconfirmed
 	}
 	if output != nil && json.Unmarshal(body.Result, output) != nil {
 		return errTelegramUnavailable

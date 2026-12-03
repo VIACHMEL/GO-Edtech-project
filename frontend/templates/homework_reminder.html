@@ -3,7 +3,7 @@
 <dialog class="learning-dialog" id="remind-{{ work.id }}" aria-labelledby="remind-title-{{ work.id }}">
     <div class="learning-dialog-head"><h2 id="remind-title-{{ work.id }}">Напомнить о работе</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
     <p>{{ work.worksheet_title }} · {{ work.student.name }}</p><p class="field-hint">Напоминание придёт ученику в Telegram.</p>
-    <div class="review-actions"><form method="dialog"><button class="secondary-button">Отмена</button></form><form method="post" action="{% url 'teacher-manage-assignment' work.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% csrf_token %}<button class="button" type="submit" name="action" value="remind">Отправить</button></form></div>
+    <div class="review-actions"><form method="dialog"><button class="secondary-button">Отмена</button></form><form method="post" action="{% url 'teacher-manage-assignment' work.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% csrf_token %}<input type="hidden" name="operation_id" value="{{ work.reminder_operation_id }}"><button class="button" type="submit" name="action" value="remind">Отправить</button></form></div>
 </dialog>
 {% else %}
 <span class="homework-reminder-state"><button class="secondary-button" type="button" disabled>Напомнить</button><small>Telegram недоступен</small></span>

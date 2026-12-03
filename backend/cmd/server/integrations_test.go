@@ -29,11 +29,14 @@ func signedTelegram(token string, id int64, label string) telegramLogin {
 func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	f := connectedFixture(t)
 	var failing atomic.Bool
+	var uncertain atomic.Bool
+	var requests atomic.Int32
 	messages := make(chan struct {
 		Chat int64
 		Text string
 	}, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
 		if r.URL.Path != "/bot-test/sendMessage" {
 			t.Error("unexpected Telegram method", r.URL.Path)
 		}
@@ -53,6 +56,10 @@ func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 			Chat int64
 			Text string
 		}{message.Chat, message.Text}
+		if uncertain.Load() {
+			w.Write([]byte(`{"unexpected":true}`))
+			return
+		}
 		w.Write([]byte(`{"ok":true,"result":{"message_id":1}}`))
 	}))
 	defer server.Close()
@@ -73,7 +80,8 @@ func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	path := fmt.Sprintf("/assignments/%d/remind", assignment.ID)
 	f.json("POST", path, other, nil, 404)
 	f.json("POST", path, student, nil, 403)
-	f.json("POST", path, teacher, nil, 200)
+	operation := map[string]string{"operation_id": "6383d3f0-7783-4806-a4b3-e7d9d4c75318"}
+	f.json("POST", path, teacher, operation, 200)
 	select {
 	case message := <-messages:
 		if message.Chat != chatID || !strings.Contains(message.Text, worksheet.Title) {
@@ -83,6 +91,22 @@ func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 		t.Fatal("Telegram did not receive the reminder")
 	}
 	f.json("POST", path, teacher, nil, 429)
+	// Start a fresh integration handler with no in-memory state.
+	restarted := &accountAPI{store: f.store, sessions: f.account.sessions, telegram: f.account.telegram}
+	f.mux = http.NewServeMux()
+	restarted.register(f.mux)
+	f.json("POST", path, teacher, operation, 200)
+	f.json("POST", path, teacher, nil, 429)
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("repeated reminder reached Telegram: got %d Bot API requests, want 1", got)
+	}
+	if _, err := f.store.Pool.Exec(context.Background(), `UPDATE reminder_operations SET created_at=now()-interval '2 minutes' WHERE assignment_id=$1`, assignment.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.json("POST", path, teacher, operation, 200)
+	newOperation := map[string]string{"operation_id": "6383d3f0-7783-4806-a4b3-e7d9d4c75319"}
+	f.json("POST", path, teacher, newOperation, 200)
+	<-messages
 	second := f.assignment(worksheet)
 	secondPath := fmt.Sprintf("/assignments/%d/remind", second.ID)
 	failing.Store(true)
@@ -93,9 +117,19 @@ func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	failing.Store(false)
 	f.json("POST", secondPath, teacher, nil, 200)
 	<-messages
+	uncertain.Store(true)
+	unknown := f.assignment(worksheet)
+	unknownPath := fmt.Sprintf("/assignments/%d/remind", unknown.ID)
+	f.json("POST", unknownPath, teacher, operation, 503)
+	<-messages
+	uncertain.Store(false)
+	f.json("POST", unknownPath, teacher, operation, 409)
 	f.json("PATCH", "/me/account", student, map[string]any{"telegram_reminders": false}, 200)
 	third := f.assignment(worksheet)
 	f.json("POST", fmt.Sprintf("/assignments/%d/remind", third.ID), teacher, nil, 409)
+	if got := requests.Load(); got != 5 {
+		t.Fatalf("unexpected Bot API calls after an uncertain delivery retry or missing consent: got %d, want 5", got)
+	}
 	var unlinked struct {
 		Token          string
 		TelegramLinked bool `json:"telegram_linked"`

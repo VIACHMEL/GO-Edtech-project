@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/boardhttp"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
@@ -53,7 +52,7 @@ func main() {
 	sessionStore := &sessions{values: make(map[string]session)}
 	account := &accountAPI{
 		store: store, sessions: sessionStore, telegram: loadTelegram(), mail: loadResetMailer(),
-		mailSlots: make(chan struct{}, 4), reminders: make(map[int64]time.Time),
+		mailSlots: make(chan struct{}, 4),
 	}
 	account.register(mux)
 	uploadRoot := os.Getenv("UPLOAD_DIR")

@@ -171,7 +171,8 @@ def manage_assignment(request, assignment):
     elif action == "remind":
         try:
             backend.get_json(f"/api/v1/assignments/{assignment}/remind",
-                             request.COOKIES.get("go_session", ""), "POST")
+                             request.COOKIES.get("go_session", ""), "POST",
+                             {"operation_id": request.POST.get("operation_id", "")})
         except backend.BackendError as error:
             return request_error(error)
         return redirect("/teacher/assignments/?" + urlencode({"assignment": assignment, "reminder": "sent", **navigation}))
@@ -277,6 +278,8 @@ def assignment_list(request, role, review_mode=False):
     now = datetime.now(timezone.utc)
     for assignment in rows:
         assignment["student"] = students.get(assignment["student_id"]) or {"name": assignment.get("student_name", "Ученик")}
+        if teacher_homework and assignment.get("can_remind"):
+            assignment["reminder_operation_id"] = str(uuid4())
         due_at = assignment.get("due_at")
         deadline = parse_datetime(due_at).astimezone(MOSCOW) if due_at else None
         if deadline:

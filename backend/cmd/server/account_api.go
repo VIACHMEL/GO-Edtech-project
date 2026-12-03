@@ -8,21 +8,20 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"sync"
+	"regexp"
 	"time"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
 )
 
-// Только состояние интеграций: готовый клиент Telegram, SMTP и короткий лимит отправки.
+var reminderOperationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
 type accountAPI struct {
 	store     *db.DB
 	sessions  *sessions
 	telegram  *telegramClient
 	mail      *resetMailer
 	mailSlots chan struct{}
-	mu        sync.Mutex
-	reminders map[int64]time.Time
 }
 
 func (a *accountAPI) register(mux *http.ServeMux) {
@@ -304,19 +303,23 @@ func (a *accountAPI) remind(w http.ResponseWriter, r *http.Request) {
 		sendError(w, err)
 		return
 	}
-	a.mu.Lock()
-	for key, sent := range a.reminders {
-		if now.Sub(sent) >= time.Minute {
-			delete(a.reminders, key)
-		}
+	var input struct {
+		OperationID string `json:"operation_id"`
 	}
-	_, repeated := a.reminders[id]
-	if !repeated {
-		a.reminders[id] = now
+	if r.ContentLength != 0 && !readJSON(w, r, &input) {
+		return
 	}
-	a.mu.Unlock()
-	if repeated {
-		sendJSON(w, 429, map[string]string{"error": "Повторное напоминание доступно через минуту"})
+	if input.OperationID != "" && !reminderOperationID.MatchString(input.OperationID) {
+		sendError(w, db.ErrValidation)
+		return
+	}
+	operation, status, err := a.store.ReserveReminder(r.Context(), user.ID, id, input.OperationID)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	if operation == "" {
+		sendReminderStatus(w, status)
 		return
 	}
 	deadline := "без срока"
@@ -326,18 +329,40 @@ func (a *accountAPI) remind(w http.ResponseWriter, r *http.Request) {
 	err = a.telegram.call(r.Context(), "sendMessage", map[string]any{
 		"chat_id": chatID, "text": fmt.Sprintf("Напоминание о домашней работе «%s». Срок: %s.", assignment.WorksheetTitle, deadline),
 	}, nil)
-	if err != nil {
-		a.mu.Lock()
-		if a.reminders[id] == now {
-			delete(a.reminders, id)
-		}
-		a.mu.Unlock()
-		status := http.StatusServiceUnavailable
-		if errors.Is(err, errTelegramRateLimit) {
-			status = http.StatusTooManyRequests
-		}
-		sendJSON(w, status, map[string]string{"error": err.Error()})
+	switch err {
+	case nil:
+		status = "sent"
+	case errTelegramRateLimit:
+		status = "rate_limited"
+	case errTelegramUnavailable:
+		status = "unavailable"
+	default:
+		// Telegram may have delivered the message even if its response was lost.
+		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"error": errTelegramUnconfirmed.Error()})
 		return
 	}
-	sendJSON(w, 200, map[string]bool{"sent": true})
+	// An interrupted browser request must not prevent recording the result.
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+	if err := a.store.FinishReminder(finishCtx, id, operation, status); err != nil {
+		log.Print("Не удалось записать результат отправки напоминания Telegram")
+		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"error": errTelegramUnconfirmed.Error()})
+		return
+	}
+	sendReminderStatus(w, status)
+}
+
+func sendReminderStatus(w http.ResponseWriter, status string) {
+	switch status {
+	case "sent":
+		sendJSON(w, http.StatusOK, map[string]bool{"sent": true})
+	case "rate_limited":
+		sendJSON(w, http.StatusTooManyRequests, map[string]string{"error": errTelegramRateLimit.Error()})
+	case "cooldown":
+		sendJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Повторное напоминание доступно через минуту"})
+	case "unavailable":
+		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"error": errTelegramUnavailable.Error()})
+	default:
+		sendJSON(w, http.StatusConflict, map[string]string{"error": errTelegramUnconfirmed.Error()})
+	}
 }

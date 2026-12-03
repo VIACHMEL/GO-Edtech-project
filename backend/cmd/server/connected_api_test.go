@@ -48,7 +48,7 @@ func connectedFixture(t *testing.T) *apiFixture {
 	}
 	f := &apiFixture{t: t, store: store, mux: http.NewServeMux(), tokens: make(map[int64]string)}
 	f.account = &accountAPI{store: store, sessions: &sessions{values: make(map[string]session)},
-		mailSlots: make(chan struct{}, 4), reminders: make(map[int64]time.Time)}
+		mailSlots: make(chan struct{}, 4)}
 	t.Cleanup(func() {
 		defer store.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

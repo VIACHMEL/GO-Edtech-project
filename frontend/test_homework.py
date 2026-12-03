@@ -11,6 +11,18 @@ class HomeworkTests(SimpleTestCase):
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")
+    def test_reminder_resubmission_keeps_operation_id(self, api):
+        operation = "6383d3f0-7783-4806-a4b3-e7d9d4c75318"
+        path = "/teacher/assignments/8/manage/"
+        form = {"action": "remind", "operation_id": operation}
+        api.side_effect = [BackendError(503, "Go backend недоступен"), {"sent": True}]
+        self.assertEqual(self.client.post(path, form).status_code, 503)
+        self.assertEqual(self.client.post(path, form).status_code, 302)
+        self.assertEqual([call.args for call in api.call_args_list], [
+            ("/api/v1/assignments/8/remind", "session", "POST", {"operation_id": operation}),
+        ] * 2)
+
+    @patch("backend_client.get_json")
     def test_review_queue_uses_the_homework_page_without_loading_the_old_list(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
@@ -271,6 +283,7 @@ class HomeworkTests(SimpleTestCase):
         self.assertContains(response, "Маша")
         self.assertContains(response, "Петя")
         self.assertContains(response, 'data-open-dialog="remind-8"')
+        self.assertContains(response, 'name="operation_id"')
         self.assertNotContains(response, 'data-open-dialog="remind-9"')
         self.assertContains(response, "20.12.2030, 18:00")
         self.assertContains(response, "21.12.2030, 18:00")
