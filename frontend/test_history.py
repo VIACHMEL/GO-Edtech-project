@@ -63,6 +63,32 @@ class HistoryTests(SimpleTestCase):
         self.assertEqual(api.call_count, 3)
 
     @patch("backend_client.get_json")
+    def test_statistics_task_breakdown_keeps_scope_and_shows_late_attempts(self, api):
+        date_scope = "/api/v1/results/summary?from=2026-11-29&to=2026-12-03"
+        responses = {
+            "/api/v1/me": {"id": 2, "role": "teacher"},
+            "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Анна"}]},
+            date_scope: {
+                "summary": {"count": 4, "score": "5.00", "maximum": "10.00", "percent": 50},
+                "history": [], "recent": [], "next_cursor": "", "timed": 3, "on_time": 2,
+                "by_student": [{"student_id": 5, "student_name": "Анна", "count": 4,
+                                "score": "5.00", "maximum": "10.00", "percent": 50}],
+                "by_task_number": [
+                    {"subject": "math", "exam_type": "oge", "task_number": n, "count": 2,
+                     "score": "1.00", "maximum": "2.00", "percent": 50} for n in (5, 6)
+                ],
+            },
+        }
+        api.side_effect = lambda path, token: responses[path]
+        response = self.client.get("/teacher/statistics/?from=2026-11-29&to=2026-12-03&number=5")
+        self.assertEqual(response.context["summary"]["count"], 4)
+        self.assertEqual([row["task_number"] for row in response.context["task_number_results"]], [5])
+        self.assertEqual(response.context["late"], 1)
+        self.assertContains(response, "Сдано с опозданием")
+        self.assertContains(response, "/teacher/statistics/?from=2026-11-29&amp;to=2026-12-03&amp;student=5&amp;number=5")
+        api.assert_any_call(date_scope, "session")
+
+    @patch("backend_client.get_json")
     def test_correction_copies_only_selected_errors_from_pinned_items_in_source_order(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},

@@ -96,6 +96,7 @@ def summary_context(params, role, token, navigation):
     students = {student["id"]: student["name"] for student in backend.get_teacher_students(token=token)["students"]} if teacher else {}
     page_url = reverse("teacher-statistics" if teacher else "student-statistics")
     today = datetime.now(MOSCOW).date()
+    period = {key: navigation[key] for key in ("from", "to") if key in navigation}
     quick = {"student": selected} if selected is not None else {}
     topics = [
         {**row, "subject_label": SUBJECTS.get(row["subject"], row["subject"]),
@@ -103,23 +104,51 @@ def summary_context(params, role, token, navigation):
          "topic": task_topic(row["subject"], row["exam_type"], row["task_number"]) if row["task_number"] is not None else ""}
         for row in data["by_task_number"]
     ]
+    numbers = {row["task_number"] for row in topics if row["task_number"] is not None}
+    number = params.get("number", "")
+    selected_number = int(number) if number.isascii() and number.isdecimal() and len(number) <= 10 else None
+    if not selected_number or selected_number > 2147483647:
+        selected_number = None
+    if selected_number is not None:
+        numbers.add(selected_number)
+        navigation["number"] = quick["number"] = selected_number
     weak_topics = sorted(
         (row for row in topics if row["task_number"] is not None and row["percent"] is not None),
         key=lambda row: (row["percent"], -row["count"], row["task_number"]),
     )[:4]
-    timed = data.get("timed", 0)
-    series = [{**row, "label": SUBJECTS.get(row["subject"], row["subject"])} for row in data.get("daily", [])]
+    timed, on_time = data.get("timed", 0), data.get("on_time", 0)
+    series = [{**row, "label": SUBJECTS.get(row["subject"], row["subject"]),
+               "display_day": date.fromisoformat(row["day"])} for row in data.get("daily", [])]
+    weeks = data.get("weekly", [])
+    peak = max((row["on_time"] + row["late"] for row in weeks), default=0) or 1
+    weekly = []
+    for row in weeks:
+        week = date.fromisoformat(row["week"])
+        weekly.append({
+            **row, "start": week, "end": week + timedelta(days=6),
+            "bar_timely": round(100 * row["on_time"] / peak),
+            "bar_total": round(100 * (row["on_time"] + row["late"]) / peak),
+        })
+    student_results = [
+        {**row, "url": page_url + "?" + urlencode({**period, "student": row["student_id"], **quick})}
+        for row in data["by_student"]
+    ] if teacher and selected is None else []
+    period_links = []
+    for label, days in (("За 7 дней", 7), ("За 30 дней", 30), ("За 90 дней", 90)):
+        bounds = {"from": (today - timedelta(days=days - 1)).isoformat(), "to": today.isoformat()}
+        period_links.append({"label": label, "url": "?" + urlencode({**quick, **bounds}), "active": bounds == period})
     return {
         "students": students, "selected": selected, "summary": data["summary"],
         "rows": history_rows(data["history"], role),
         "trend": history_rows(data["recent"], role),
-        "student_results": data["by_student"] if teacher and selected is None else [],
-        "task_number_results": topics, "weak_topics": weak_topics, "series": series,
-        "weekly": data.get("weekly", []), "correct": data.get("correct"),
- "timing_unknown": data.get("timing_unknown", 0),
-        "on_time_rate": round(100 * data.get("on_time", 0) / timed) if timed else None,
+        "student_results": student_results,
+        "task_number_results": [row for row in topics if selected_number is None or row["task_number"] == selected_number],
+        "has_task_results": bool(topics), "task_numbers": sorted(numbers), "selected_number": selected_number,
+        "weak_topics": weak_topics, "series": series, "weekly": weekly, "correct": data.get("correct"),
+        "timed": timed, "on_time": on_time, "late": timed - on_time, "timing_unknown": data.get("timing_unknown", 0),
+        "on_time_rate": round(100 * on_time / timed) if timed else None,
         "all_time_url": page_url + ("?" + urlencode(quick) if quick else ""),
-        "last_30_url": "?" + urlencode({**quick, "from": (today - timedelta(days=29)).isoformat(), "to": today.isoformat()}),
+        "period_links": period_links,
         "first_query": page_url + ("?" + urlencode(navigation) if navigation else "") if cursor else "",
         "next_query": "?" + urlencode({**navigation, "cursor": data["next_cursor"]}) if data["next_cursor"] else "",
     }
