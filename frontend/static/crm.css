@@ -1,0 +1,32 @@
+.crm { width: min(100%, 66rem); min-width: 0; }
+.crm h1, .crm h2 { margin: 0 0 .75rem; }
+.crm h2 { font-size: 1.15rem; }
+.crm a:not([class]) { text-decoration: underline; text-underline-offset: .16em; }
+.crm a[aria-current="page"] { font-weight: 700; }
+.crm-links, .crm-period { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem 1rem; margin: 0 0 1rem; }
+.crm-period p { margin: 0; }
+.crm-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.crm-metrics div, .crm-panel { border: 1px solid var(--border); border-radius: .6rem; padding: .75rem; }
+.crm-metrics dd { margin: .25rem 0 0; font-size: 1.2rem; font-weight: 650; }
+.crm-panel { margin: 0 0 1rem; }
+.crm-panel summary { cursor: pointer; }
+.crm-form { width: min(100%, 36rem); margin: .8rem 0; }
+.crm-form p { display: grid; gap: .25rem; margin: 0 0 .75rem; }
+.crm-period p { display: grid; gap: .25rem; }
+.crm input, .crm select, .crm textarea {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    background: var(--bg-main);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: .35rem;
+    padding: .45rem .55rem;
+    font: inherit;
+}
+.crm :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.crm .errorlist, .crm-error { color: #fda4a4; }
+.crm-table { max-width: 100%; overflow-x: auto; }
+.crm-table table { width: 100%; border-collapse: collapse; }
+.crm-table :is(th, td) { border-bottom: 1px solid var(--border); padding: .55rem; text-align: left; vertical-align: top; }
+.crm-table td { overflow-wrap: anywhere; }

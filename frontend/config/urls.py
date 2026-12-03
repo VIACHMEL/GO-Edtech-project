@@ -5,6 +5,7 @@ from django.urls import path
 from pages import login, logout, account
 
 from calendar_ui import calendar_page
+from crm_ui import teacher_crm
 from google_calendar_ui import google_calendar_callback, google_calendar_page
 from lesson_ui import lesson_answers, lesson_room
 from pages import index, register, teacher_builder, not_connected, solve
@@ -56,7 +57,7 @@ urlpatterns = [
     path("teacher/workspace/", teacher_workspace, name="teacher-workspace"),
     path("teacher/workspace/<int:item_id>/", teacher_workspace, name="teacher-workspace-item"),
     path("teacher/workspace/<int:item_id>/download/", teacher_workspace_download, name="teacher-workspace-download"),
-    path("teacher/crm/", not_connected, {"title": "CRM", "active": "crm"}),
+    path("teacher/crm/", teacher_crm, name="teacher-crm"),
     path("student/", account),
     path("student/calendar/", calendar_page, {"role": "student"}),
     path("student/lessons/<int:lesson>/", lesson_room, {"role": "student"}, name="student-lesson-room"),

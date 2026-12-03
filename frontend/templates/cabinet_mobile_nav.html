@@ -21,6 +21,7 @@
             <a href="/teacher/statistics/">Статистика</a><a href="/teacher/calendar/">Календарь</a>
             <a href="{% url 'teacher-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>Журнал занятий</a>
             <a href="/teacher/workspace/">Рабочая область</a>
+            <a href="{% url 'teacher-crm' %}"{% if active_page == 'crm' %} aria-current="page"{% endif %}>CRM</a>
             {% endif %}
             <a href="/settings/">Настройки</a>
             <form method="post" action="/logout/">{% csrf_token %}<button class="secondary-button">Выйти</button></form>

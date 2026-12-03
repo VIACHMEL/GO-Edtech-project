@@ -55,6 +55,7 @@ func main() {
 		mailSlots: make(chan struct{}, 4),
 	}
 	account.register(mux)
+	registerCRM(mux, store, sessionStore)
 	uploadRoot := os.Getenv("UPLOAD_DIR")
 	if uploadRoot == "" {
 		uploadRoot = "../data/uploads"
