@@ -5,12 +5,36 @@
 
 .board-toolbar,
 .board-zoom,
-.board-recovery {
+.board-recovery,
+.board-presentation,
+.board-presentation-navigation {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
+
+.board-presentation {
+    padding-block: 4px 8px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.board-presentation-name {
+    min-width: 0;
+    max-width: 22ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+}
+
+.board-presentation-navigation output {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+}
+
+.board-presentation .save-status { flex-basis: 100%; }
 
 .board-toolbar,
 .board-recovery:not(:empty) {
@@ -59,7 +83,8 @@ body:has(.board-editor[data-expanded="true"]) {
 
 @media (pointer: coarse) {
     .board-toolbar .secondary-button,
-    .board-recovery .secondary-button {
+    .board-recovery .secondary-button,
+    .board-presentation .secondary-button {
         min-height: 44px;
         min-width: 44px;
     }

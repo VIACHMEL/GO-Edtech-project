@@ -5,9 +5,10 @@ import {
     CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, exportToSvg,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import { createBoardSession } from "./board-session.js";
+import { boardSocketURL, createBoardSession } from "./board-session.js";
 import { boardImageIDs, createBoardImages } from "./board-images.js";
 import { captureCondition } from "./task-condition.js";
+import { PresentationEditor } from "./presentation-editor.jsx";
 import "./editor.css";
 
 const editorOptions = {
@@ -138,7 +139,7 @@ function downloadBoard(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
+function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, presentationControls }) {
     const [editor, setEditor] = useState(null);
     const [status, setStatus] = useState(INITIAL_STATUS);
     const [assetMessage, setAssetMessage] = useState("");
@@ -159,6 +160,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
     const connection = useRef(INITIAL_STATUS);
     const loadRequest = useRef(0);
     const captureRequest = useRef(null);
+    const fittedSlide = useRef(false);
     const currentTask = useRef(taskID);
     currentTask.current = taskID;
     const { fullscreen, expanded, toggle } = useExpandedBoard(panel, fullscreenButton);
@@ -172,6 +174,21 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
         return () => observer.disconnect();
     }, []);
     useEffect(() => () => captureRequest.current?.abort(), []);
+
+    function fitSlide() {
+        if (!slide || fittedSlide.current || !canvas.current?.clientWidth || !canvas.current?.clientHeight) return;
+        const background = editor?.getSceneElements().find(element => element.id === "pptx-slide-background");
+        if (!background) return;
+        fittedSlide.current = true;
+        editor.scrollToContent([background], { fitToContent: true, viewportZoomFactor: 0.9 });
+    }
+
+    useEffect(() => {
+        if (!slide || !editor || !canvas.current) return;
+        const observer = new ResizeObserver(fitSlide);
+        observer.observe(canvas.current);
+        return () => observer.disconnect();
+    }, [editor, slide]);
 
     useEffect(() => {
         const surface = canvas.current;
@@ -217,6 +234,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
                 setAssetOwner(draftOwner);
                 editor.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER });
                 if (assets.current) void refreshImages(elements, assets.current);
+                if (slide && !fittedSlide.current) requestAnimationFrame(fitSlide);
             },
             async prepareOperation(elements, { draftOwner }) {
                 const ids = boardImageIDs(elements);
@@ -249,7 +267,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
             session.current = null;
             setPending(false);
         };
-    }, [boardID, editor, url, setPending]);
+    }, [boardID, editor, url, setPending, slide]);
 
     async function insertImages(message, prepare, insert, onError) {
         const current = assets.current;
@@ -370,13 +388,14 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending }) {
     const pinTarget = document.getElementById("solve-pin-action");
     const pinned = pinnedTasks.has(taskID);
     return <div className="board-editor" data-expanded={expanded} ref={panel}>
-        {pinTarget && createPortal(<>
+        {pinTarget && !slide && createPortal(<>
             <button type="button" className="secondary-button" onClick={pinTask}
                 disabled={!editor || (!status.canEdit && !pinned) || Boolean(addingImage)}>
                 {pinned ? "Показать на доске" : "Добавить на доску"}
             </button>
             {pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
         </>, pinTarget)}
+        {presentationControls}
         <p className="save-status" id="solve-board-status" role="status">{status.text}</p>
         <div className="board-toolbar" role="group" aria-label="Управление доской">
             <button type="button" className="secondary-button" disabled={!status.canEdit || addingImage}
@@ -444,8 +463,12 @@ export function mountEditor(container, setPending) {
     const root = createRoot(container);
     return {
         show(board, url, attemptID, taskID) {
-            root.render(<BoardEditor key={board.id} boardID={board.id} url={url}
-                attemptID={attemptID} taskID={taskID} setPending={setPending} />);
+            root.render(<PresentationEditor key={board.id} board={board} setPending={setPending}
+                renderEditor={(active, onPending, controls) => {
+                    const socket = active.slide ? boardSocketURL(active.ws_path, new URL(window.location.href)) : url;
+                    return <BoardEditor key={active.id} boardID={active.id} url={socket} slide={active.slide}
+                        attemptID={attemptID} taskID={taskID} setPending={onPending} presentationControls={controls} />;
+                }} />);
         },
         close() {
             root.unmount();
