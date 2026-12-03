@@ -11,14 +11,14 @@
 <body class="solve-page">
     <a class="skip-link" href="#solve-main">Перейти к заданию</a>
     <header class="solve-header">
-        <a class="solve-back" href="{% if variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-wide">‹ К работам</span><span class="solve-back-mobile"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</span></a>
+        <a class="solve-back" href="{% if variant.lesson_id %}{% if variant.is_teacher %}{% url 'teacher-lesson-room' variant.lesson_id %}{% else %}{% url 'student-lesson-room' variant.lesson_id %}{% endif %}{% elif variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-wide">‹ {% if variant.lesson_id %}К занятию{% else %}К работам{% endif %}</span><span class="solve-back-mobile"><span class="brand-symbol" aria-hidden="true">GO</span> {% if variant.lesson_id %}К занятию{% else %}GO EdTech{% endif %}</span></a>
         <div class="solve-heading">
             <h1>{{ variant.title }}</h1>
             {% if variant.duration %}<p>{{ variant.duration }}</p>{% endif %}
         </div>
         <div class="solve-actions">
             {% include "appearance_picker.html" %}
-            <button class="button" id="solve-finish" type="button" disabled>К сдаче</button>
+            <button class="button" id="solve-finish" type="button" disabled{% if variant.lesson_id %} hidden{% endif %}>К сдаче</button>
         </div>
     </header>
     <main class="solve-main" id="solve-main" tabindex="-1">
@@ -104,7 +104,7 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=2" defer></script>
+    <script src="{% static 'solve.js' %}?v=3" defer></script>
     {% if board_assets_ready %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}"></script>
     {% endif %}

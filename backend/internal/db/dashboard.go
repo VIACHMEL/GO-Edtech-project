@@ -26,7 +26,7 @@ func (db *DB) TeacherDashboard(ctx context.Context, teacher int64, today time.Ti
 					row_number() OVER (PARTITION BY a.id ORDER BY p.attempt_no DESC) AS attempt_order
 				FROM assignments a JOIN attempts p ON p.assignment_id=a.id
 				JOIN teacher_students s ON s.teacher_id=a.assigned_by AND s.student_id=a.student_id AND s.status='active'
-				WHERE a.assigned_by=$1
+				WHERE a.assigned_by=$1 AND a.lesson_id IS NULL
 			), daily AS (
 				SELECT (submitted_at AT TIME ZONE 'Europe/Moscow')::date AS day, count(*) AS count
 				FROM visible WHERE status IN ('submitted', 'reviewed')

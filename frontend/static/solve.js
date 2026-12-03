@@ -267,7 +267,7 @@ function updateControls() {
     answerInput.disabled = !canAnswer || busy;
     if (photoInput) photoInput.disabled = !canAnswer || busy;
     saveAnswersButton.disabled = !canAnswer || busy;
-    finishButton.disabled = !canAnswer || busy;
+    finishButton.disabled = Boolean(variant.lesson_id) || !canAnswer || busy;
     document.getElementById("solve-confirm").disabled = busy;
     document.getElementById("solve-continue").disabled = busy;
 }
@@ -327,6 +327,7 @@ function answeredCount() {
     return count;
 }
 finishButton.addEventListener("click", function () {
+    if (variant.lesson_id || !canAnswer || busy) return;
     document.getElementById("finish-summary").textContent = "Заполнено ответов: " + answeredCount() + " из " + variant.tasks.length + ".";
     finishDialog.showModal();
 });
@@ -337,7 +338,7 @@ finishDialog.addEventListener("cancel", function (event) {
     if (busy) event.preventDefault();
 });
 document.getElementById("solve-confirm").addEventListener("click", async function () {
-    if (busy || !canAnswer) return;
+    if (variant.lesson_id || busy || !canAnswer) return;
     if (boardContainer.dataset.pending === "true") {
         document.getElementById("finish-summary").textContent = "Дождитесь подтверждения сохранения рисунка перед сдачей.";
         return;

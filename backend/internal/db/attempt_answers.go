@@ -99,6 +99,13 @@ func (db *DB) SubmitAttempt(ctx context.Context, student, attemptID int64) (*Att
 		if assignment.StudentID != student {
 			return ErrNotFound
 		}
+		var lessonOnly bool
+		if err := tx.QueryRow(ctx, "SELECT lesson_id IS NOT NULL FROM assignments WHERE id=$1", assignment.ID).Scan(&lessonOnly); err != nil {
+			return err
+		}
+		if lessonOnly {
+			return ErrAttemptLocked
+		}
 		if attempt.Status != "draft" {
 			result = attempt
 			return nil

@@ -54,6 +54,7 @@ type SolveAttempt struct {
 	Status    string
 	CanAnswer bool
 	IsTeacher bool
+	LessonID  *int64
 	Tasks     []SolveTask
 }
 
@@ -99,7 +100,8 @@ func (db *DB) GetSolveAttempt(ctx context.Context, actor, attemptID int64) (Solv
 		result.ID, result.Status = a.ID, a.Status
 		result.CanAnswer = editable && actor == assignment.StudentID
 		result.IsTeacher = actor == assignment.AssignedBy
-		if err := tx.QueryRow(ctx, "SELECT title FROM worksheets WHERE id=$1", a.WorksheetID).Scan(&result.Title); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT w.title,a.lesson_id FROM assignments a
+			JOIN worksheets w ON w.id=a.worksheet_id WHERE a.id=$1`, assignment.ID).Scan(&result.Title, &result.LessonID); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,i.exam_part_snapshot,COALESCE(i.content_snapshot,''),
@@ -120,15 +122,16 @@ WHERE ans.attempt_id=$1 ORDER BY i.position`, a.ID)
 		var sharedID int64
 		for i := range tasks {
 			task := &tasks[i]
-			if task.Part == nil {
+			if task.Part == nil && result.LessonID == nil {
 				continue
 			}
-			if *task.Part == 1 && sharedID != 0 {
+			individualBoard := task.Part != nil && *task.Part == 2
+			if !individualBoard && sharedID != 0 {
 				task.BoardID = sharedID
 				continue
 			}
 			var itemID *int64
-			if *task.Part == 2 {
+			if individualBoard {
 				itemID = &task.ItemID
 			}
 			task.BoardID, err = findOrCreateBoard(ctx, tx, a, assignment.StudentID, itemID)

@@ -95,7 +95,7 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter Hom
 				LEFT JOIN LATERAL (
 					SELECT id, status, submitted_at FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1
 				) latest ON true
-				WHERE a.assigned_by=$1 AND ($6::text='' OR a.distribution_id=NULLIF($6,'')::uuid)
+				WHERE a.assigned_by=$1 AND a.lesson_id IS NULL AND ($6::text='' OR a.distribution_id=NULLIF($6,'')::uuid)
 			), matching_distributions AS (
 				SELECT DISTINCT distribution_id FROM visible
 				WHERE $5::text='deliveries' AND ($2::bigint=0 OR student_id=$2)

@@ -4,7 +4,7 @@
 <div class="teacher-metrics dashboard-metrics student-metrics" aria-label="Учебная сводка">
     <a href="/student/assignments/"><span>Задания</span><strong>{{ assignment_count }}</strong><small>Активные назначения</small><b aria-hidden="true">▤</b></a>
     <a href="/student/statistics/"><span>Средний результат</span><strong>{% if results.percent is not None and results.count %}{{ results.percent }}%{% else %}—{% endif %}</strong><small>По проверенным работам</small><b aria-hidden="true">▥</b></a>
-    <a href="/student/calendar/"><span>Ближайший урок</span><strong class="metric-action">{% if next_lesson %}{{ next_lesson.day }}, {{ next_lesson.time }}{% else %}—{% endif %}</strong>{% if next_lesson %}<small>{{ next_lesson.title }} · {{ next_lesson.minutes }} мин</small>{% endif %}<b aria-hidden="true">▦</b></a>
+    <a href="{{ next_lesson.url|default:'/student/calendar/' }}"><span>Ближайший урок</span><strong class="metric-action">{% if next_lesson %}{{ next_lesson.day }}, {{ next_lesson.time }}{% else %}—{% endif %}</strong>{% if next_lesson %}<small>{{ next_lesson.title }} · {{ next_lesson.minutes }} мин</small>{% endif %}<b aria-hidden="true">▦</b></a>
 </div>
 <div class="dashboard-grid student-dashboard">
     <section class="bank-card dashboard-panel" aria-labelledby="student-current-heading">

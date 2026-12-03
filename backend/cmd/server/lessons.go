@@ -12,6 +12,53 @@ import (
 
 var lessonLocation, lessonLocationErr = time.LoadLocation("Europe/Moscow")
 
+func lessonRoom(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+	w.Header().Set("Cache-Control", "no-store")
+	user, err := currentUser(r, store, sessions)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	role := "teacher"
+	if strings.HasPrefix(r.URL.Path, "/api/v1/student/") {
+		role = "student"
+	}
+	if user.Role != role {
+		sendJSON(w, http.StatusForbidden, map[string]string{"error": "Недопустимая роль"})
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	switch r.Pattern {
+	case "POST /api/v1/teacher/lessons/{id}/room/start":
+		if err := store.StartLesson(r.Context(), user.ID, id); err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, map[string]bool{"ok": true})
+	case "POST /api/v1/teacher/lessons/{id}/room/activities":
+		var input db.LessonActivityInput
+		if !readJSON(w, r, &input) {
+			return
+		}
+		activity, err := store.AddLessonActivity(r.Context(), user.ID, id, input)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, activity)
+	default:
+		room, err := store.GetLessonRoom(r.Context(), user.ID, id, role)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, room)
+	}
+}
+
 func lessonDateRange(rawFrom, rawTo string) (time.Time, time.Time, error) {
 	if lessonLocationErr != nil {
 		return time.Time{}, time.Time{}, lessonLocationErr

@@ -229,6 +229,17 @@ func main() {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { worksheetDraft(w, r, store, sessionStore) })
 	}
 
+	for _, pattern := range []string{
+		"GET /api/v1/teacher/lessons/{id}/room",
+		"GET /api/v1/student/lessons/{id}/room",
+		"POST /api/v1/teacher/lessons/{id}/room/start",
+		"POST /api/v1/teacher/lessons/{id}/room/activities",
+	} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			lessonRoom(w, r, store, sessionStore)
+		})
+	}
+
 	dataRoot := os.Getenv("DATA_ROOT")
 	if dataRoot == "" {
 		dataRoot = "../data/raw"

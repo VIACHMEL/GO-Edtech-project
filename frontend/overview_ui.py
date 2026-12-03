@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from django.utils.dateparse import parse_datetime
+from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.translation import override
 
@@ -39,7 +40,8 @@ def schedule(role, token, now):
             "day": prefix,
             "time": start.strftime("%H:%M"),
             "minutes": (end - start) // timedelta(minutes=1),
-            "url": f"/{role}/calendar/?view=month&day={day.isoformat()}",
+            "url": reverse(f"{role}-lesson-room", args=[lesson["id"]]) if lesson.get("individual")
+            else f"/{role}/calendar/?view=month&day={day.isoformat()}",
         })
     return upcoming, today_count
 

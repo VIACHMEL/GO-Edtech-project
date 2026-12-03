@@ -104,11 +104,11 @@ WITH actor AS (
 	SELECT a.id, a.student_id, actor.name AS student_name
 	FROM actor
 	JOIN assignments a ON a.student_id = actor.id
-	WHERE actor.role = 'student'
+	WHERE actor.role = 'student' AND a.lesson_id IS NULL
 	UNION ALL
 	SELECT a.id, a.student_id, linked.name
 	FROM linked
-	JOIN assignments a ON a.student_id = linked.id AND a.assigned_by = $1
+	JOIN assignments a ON a.student_id = linked.id AND a.assigned_by = $1 AND a.lesson_id IS NULL
 ), eligible AS (
 	SELECT at.id, sa.student_id, sa.student_name, w.title, w.subject, at.attempt_no, at.submitted_at, at.is_late, at.had_deadline
 	FROM scoped_assignments sa

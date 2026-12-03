@@ -134,6 +134,7 @@ func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID in
 	}
 	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+`, (SELECT count(*) FROM worksheet_items WHERE worksheet_id=w.id),`+worksheetDifficultySQL+`
 		FROM worksheets w WHERE teacher_id=$1 AND ($2::bigint=0 OR id<$2)
+		AND NOT EXISTS(SELECT 1 FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_task_id IS NOT NULL)
 		AND ($4='' OR status=$4) AND ($5='' OR subject=$5) AND ($6='' OR strpos(lower(title), lower($6)) > 0)
 		AND EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND status='active')
 		ORDER BY id DESC LIMIT $3`, teacherID, beforeID, limit, status, subject, search)

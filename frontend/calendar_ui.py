@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from django import forms
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_http_methods
@@ -161,6 +162,8 @@ def lesson_events(role, token, monday, following):
             "recipient_key": f"group:{lesson['group_id']}" if lesson.get("group_id") else f"student:{lesson.get('student_id')}",
             "end_time": end.strftime("%H:%M" if start.date() == end.date() else "%d.%m %H:%M"),
             "title": lesson["title"], "person": lesson.get("recipient_name") or lesson.get("teacher_name"),
+            "room_url": reverse(f"{role}-lesson-room", args=[lesson["id"]])
+            if lesson.get("individual", bool(lesson.get("student_id"))) else "",
             "url": calendar_url(role, monday, edit=lesson["id"]) + "#lesson-form" if role == "teacher" else "",
         })
     return events

@@ -19,6 +19,7 @@ type Lesson struct {
 	RecipientName string    `json:"recipient_name,omitempty"`
 	Revision      int64     `json:"revision,omitempty"`
 	TeacherName   string    `json:"teacher_name,omitempty"`
+	Individual    bool      `json:"individual"`
 }
 
 type LessonInput struct {
@@ -31,7 +32,7 @@ type LessonInput struct {
 }
 
 const teacherLessonQuery = `SELECT l.id, l.title, l.start_at, l.end_at,
-	l.student_id, l.group_id, COALESCE(s.name, g.name), l.revision
+	l.student_id, l.group_id, COALESCE(s.name, g.name), l.revision, l.student_id IS NOT NULL
 	FROM lessons l
 	LEFT JOIN users s ON s.id=l.student_id
 	LEFT JOIN groups g ON g.id=l.group_id`
@@ -44,6 +45,7 @@ func scanLesson(row pgx.Row, teacher bool) (Lesson, error) {
 	} else {
 		fields = append(fields, &lesson.TeacherName)
 	}
+	fields = append(fields, &lesson.Individual)
 	if err := row.Scan(fields...); err != nil {
 		return Lesson{}, worksheetError(err)
 	}
@@ -59,7 +61,7 @@ func (db *DB) ListTeacherLessons(ctx context.Context, teacher int64, from, to ti
 }
 
 func (db *DB) ListStudentLessons(ctx context.Context, student int64, from, to time.Time) ([]Lesson, error) {
-	const query = `SELECT l.id, l.title, l.start_at, l.end_at, t.name
+	const query = `SELECT l.id, l.title, l.start_at, l.end_at, t.name, l.student_id IS NOT NULL
 		FROM lesson_participants p JOIN lessons l ON l.id=p.lesson_id
 		JOIN users t ON t.id=l.teacher_id
 		JOIN teacher_students ts ON ts.teacher_id=l.teacher_id AND ts.student_id=p.student_id AND ts.status='active'
@@ -133,8 +135,9 @@ func (db *DB) saveLesson(ctx context.Context, teacher, id int64, input LessonInp
 		if id != 0 {
 			var revision int64
 			var student, group *int64
-			err := tx.QueryRow(ctx, `SELECT revision, student_id, group_id FROM lessons
-				WHERE teacher_id=$1 AND id=$2 FOR UPDATE`, teacher, id).Scan(&revision, &student, &group)
+			var started bool
+			err := tx.QueryRow(ctx, `SELECT revision, student_id, group_id, started_at IS NOT NULL FROM lessons
+				WHERE teacher_id=$1 AND id=$2 FOR UPDATE`, teacher, id).Scan(&revision, &student, &group, &started)
 			if err != nil {
 				return err
 			}
@@ -144,6 +147,9 @@ func (db *DB) saveLesson(ctx context.Context, teacher, id int64, input LessonInp
 			// Retain the original snapshot even when its recipient is no longer selectable.
 			replaceParticipants = !(student != nil && input.StudentID != nil && *student == *input.StudentID ||
 				group != nil && input.GroupID != nil && *group == *input.GroupID)
+			if started && replaceParticipants {
+				return ErrConflict
+			}
 		}
 		var participants []int64
 		var err error

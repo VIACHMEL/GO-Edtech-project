@@ -1,0 +1,86 @@
+{% extends base_template %}
+{% load tz %}
+{% block content %}
+<a class="text-link" href="{% if teacher %}/teacher/calendar/{% else %}/student/calendar/{% endif %}">← К календарю</a>
+<header class="page-heading assignment-heading">
+    <div>
+        <h1>{{ room.title }}</h1>
+        <p class="page-subtitle">{{ room.starts|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }} – {{ room.ends|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }}{% if room.participant %} · {{ room.participant }}{% endif %}</p>
+    </div>
+    {% if teacher and not room.started_at %}
+        <form method="post">{% csrf_token %}<button class="button" type="submit" name="action" value="start">Начать занятие</button></form>
+    {% endif %}
+</header>
+{% if error_message %}<p class="form-notice is-error" role="alert">{{ error_message }}</p>{% endif %}
+{% if not room.started_at %}
+    <section class="learning-panel">
+        <h2>Занятие запланировано</h2>
+        {% if teacher %}<p>После запуска ученик сможет открыть учебные задания и общую доску.</p>
+        {% else %}<p>Задания появятся, когда преподаватель начнёт занятие.</p><a class="secondary-button" href="{{ room_url }}">Обновить</a>{% endif %}
+    </section>
+{% else %}
+<div class="learning-split">
+    <section class="learning-panel" aria-labelledby="lesson-activities-title">
+        <h2 id="lesson-activities-title">Задания на занятии</h2>
+        {% if room.activities %}
+        <ul class="dashboard-list">
+            {% for activity in room.activities %}
+            <li>
+                <div><strong>{{ activity.title }}</strong>{% if not activity.task_id %}<small>Заданий: {{ activity.task_count }}</small>{% endif %}</div>
+                <a class="button" href="/solve/?attempt={{ activity.attempt_id }}">Условия и доска</a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+            <p class="field-hint">Заданий на занятии пока нет.</p>
+        {% endif %}
+        {% if not teacher %}<a class="secondary-button" href="{{ room_url }}">Обновить задания</a>{% endif %}
+    </section>
+    {% if teacher %}
+    <section class="learning-panel" aria-labelledby="lesson-add-title">
+        <h2 id="lesson-add-title">Добавить на занятие</h2>
+        {% if variants %}
+        <form method="post" class="review-form">
+            {% csrf_token %}
+            <label>Готовый вариант<select class="text-input" name="worksheet_id" required>
+                <option value="">Выберите вариант</option>
+                {% for variant in variants %}<option value="{{ variant.id }}">{{ variant.title }}</option>{% endfor %}
+            </select></label>
+            <button type="submit" class="secondary-button" name="action" value="worksheet_id">Добавить вариант</button>
+        </form>
+        {% endif %}
+        <form method="post" class="review-form">
+            {% csrf_token %}
+            <label>ID отдельной задачи<input class="text-input" name="task_id" inputmode="numeric" pattern="[1-9][0-9]{0,18}" required></label>
+            <button type="submit" class="secondary-button" name="action" value="task_id">Добавить задачу</button>
+        </form>
+        <details {% if filters.subject and filters.exam_type %}open{% endif %}>
+            <summary>Подобрать в банке</summary>
+            <form method="get" class="review-form">
+                <label>Экзамен<select class="text-input" name="exam_type" required>
+                    <option value="">Выберите экзамен</option>
+                    {% for code,label in exams.items %}<option value="{{ code }}"{% if filters.exam_type == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select></label>
+                <label>Предмет<select class="text-input" name="subject" required>
+                    <option value="">Выберите предмет</option>
+                    {% for code,label in subjects.items %}<option value="{{ code }}"{% if filters.subject == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select></label>
+                <label>Номер<input class="text-input" name="task_number" type="number" min="1" value="{{ filters.task_number }}"></label>
+                <button type="submit" class="secondary-button">Показать задания</button>
+            </form>
+            {% if filters.subject and filters.exam_type %}
+            <ul class="dashboard-list">
+                {% for task in tasks %}
+                <li><div><strong>№ {{ task.task_number }} · ID {{ task.id }}</strong>
+                    <a class="text-link" href="{% url 'teacher-bank' %}?id={{ task.id }}" target="_blank" rel="noopener">Условие</a></div>
+                    <form method="post">{% csrf_token %}<input type="hidden" name="task_id" value="{{ task.id }}"><button class="secondary-button" type="submit" name="action" value="task_id">Добавить</button></form>
+                </li>
+                {% empty %}<li>Задания не найдены.</li>{% endfor %}
+            </ul>
+            {% endif %}
+        </details>
+    </section>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

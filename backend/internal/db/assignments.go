@@ -63,15 +63,20 @@ func scanAssignment(row pgx.Row, includeTitle bool, catalog ...bool) (*Assignmen
 // assignmentForActor must be called after verifying the actor in the same transaction.
 func assignmentForActor(ctx context.Context, tx pgx.Tx, actor, id int64) (*Assignment, error) {
 	a, err := scanAssignment(tx.QueryRow(ctx, "SELECT "+assignmentColumns+` FROM assignments a
- WHERE a.id=$1 AND (a.student_id=$2 OR (a.assigned_by=$2 AND EXISTS(
- SELECT 1 FROM teacher_students ts WHERE ts.teacher_id=$2 AND ts.student_id=a.student_id AND ts.status='active')))
+ WHERE a.id=$1 AND (a.student_id=$2 OR a.assigned_by=$2)
+ AND ((a.student_id=$2 AND a.lesson_id IS NULL) OR EXISTS(
+ SELECT 1 FROM teacher_students ts WHERE ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'))
  FOR UPDATE`, id, actor), false)
 	if err != nil {
 		return nil, err
 	}
-	if a.AssignedBy == actor {
+	var inLesson bool
+	if err := tx.QueryRow(ctx, "SELECT lesson_id IS NOT NULL FROM assignments WHERE id=$1", id).Scan(&inLesson); err != nil {
+		return nil, worksheetError(err)
+	}
+	if a.AssignedBy == actor || inLesson {
 		var linked int
-		if err := tx.QueryRow(ctx, "SELECT 1 FROM teacher_students WHERE teacher_id=$1 AND student_id=$2 AND status='active' FOR SHARE", actor, a.StudentID).Scan(&linked); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT 1 FROM teacher_students WHERE teacher_id=$1 AND student_id=$2 AND status='active' FOR SHARE", a.AssignedBy, a.StudentID).Scan(&linked); err != nil {
 			return nil, worksheetError(err)
 		}
 	}
@@ -177,6 +182,13 @@ func (db *DB) distributeWorksheet(ctx context.Context, teacher, worksheet int64,
 			return nil
 		}
 		if w.Status != "published" {
+			return ErrWorksheetLocked
+		}
+		var lessonOnly bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM assignments WHERE worksheet_id=$1 AND lesson_task_id IS NOT NULL)", worksheet).Scan(&lessonOnly); err != nil {
+			return err
+		}
+		if lessonOnly {
 			return ErrWorksheetLocked
 		}
 		students := []int64{}
@@ -289,7 +301,7 @@ func (db *DB) listAssignments(ctx context.Context, actor int64, role string, bef
 				SELECT id AS latest_id, status AS latest_status
 				FROM attempts WHERE assignment_id=assignments.id ORDER BY attempt_no DESC LIMIT 1
 			) latest ON true
-			WHERE `+filter+` AND ($2::bigint=0 OR id<$2)
+			WHERE lesson_id IS NULL AND `+filter+` AND ($2::bigint=0 OR id<$2)
 			AND CASE $4::text
 				WHEN 'active' THEN status='active'
 					AND coalesce(latest.latest_status,'draft')='draft'

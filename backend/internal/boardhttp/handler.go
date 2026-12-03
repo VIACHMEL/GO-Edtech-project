@@ -64,6 +64,7 @@ type solvePage struct {
 	Status    string      `json:"status"`
 	CanAnswer bool        `json:"can_answer"`
 	IsTeacher bool        `json:"is_teacher"`
+	LessonID  *int64      `json:"lesson_id,omitempty"`
 	Tasks     []solveTask `json:"tasks"`
 }
 
@@ -120,7 +121,7 @@ func (h *Handler) solve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result := solvePage{ID: attempt.ID, Title: attempt.Title, Status: attempt.Status,
-		CanAnswer: attempt.CanAnswer, IsTeacher: attempt.IsTeacher, Tasks: make([]solveTask, 0, len(attempt.Tasks))}
+		CanAnswer: attempt.CanAnswer, IsTeacher: attempt.IsTeacher, LessonID: attempt.LessonID, Tasks: make([]solveTask, 0, len(attempt.Tasks))}
 	versions := make([]int64, 0, len(attempt.Tasks))
 	for _, task := range attempt.Tasks {
 		versions = append(versions, task.VersionID)
