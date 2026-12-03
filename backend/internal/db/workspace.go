@@ -117,13 +117,16 @@ func workspaceContent(in WorkspaceInput, update bool) (WorkspaceInput, error) {
 }
 
 func workspaceFileInfo(name string, data []byte) (string, string, error) {
-	if len(data) > WorkspaceFileLimit {
+	return boundedWorkspaceFileInfo(name, data, WorkspaceFileLimit)
+}
+
+func boundedWorkspaceFileInfo(name string, data []byte, limit int) (string, string, error) {
+	if len(data) > limit {
 		return "", "", ErrWorkspaceFileSize
 	}
-	name = strings.TrimSpace(path.Base(strings.ReplaceAll(name, "\\", "/")))
-	if name == "." || name == ".." || name == "/" || name == "" ||
-		!workspaceTextOK(name, 200) || strings.ContainsFunc(name, unicode.IsControl) {
-		return "", "", ErrValidation
+	name, err := workspaceFileName(name)
+	if err != nil {
+		return "", "", err
 	}
 	mime := http.DetectContentType(data)
 	ext := strings.ToLower(path.Ext(name))
@@ -144,6 +147,15 @@ func workspaceFileInfo(name string, data []byte) (string, string, error) {
 		return "", "", ErrWorkspaceFileFormat
 	}
 	return name, mime, nil
+}
+
+func workspaceFileName(name string) (string, error) {
+	name = strings.TrimSpace(path.Base(strings.ReplaceAll(name, "\\", "/")))
+	if name == "." || name == ".." || name == "/" || name == "" ||
+		!workspaceTextOK(name, 200) || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", ErrValidation
+	}
+	return name, nil
 }
 
 func scanWorkspaceItem(row pgx.Row) (*WorkspaceItem, error) {

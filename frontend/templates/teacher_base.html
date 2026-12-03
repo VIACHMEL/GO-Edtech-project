@@ -33,6 +33,9 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12M5 10h2M9 10h2"/></svg>
                     Календарь
                 </a>
+                <a class="nav-link{% if active_page == 'journal' %} active{% endif %}" href="{% url 'teacher-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>
+                    <span class="nav-icon" aria-hidden="true">▤</span>Журнал занятий
+                </a>
                 <a class="nav-link{% if active_page == 'crm' %} active{% endif %}" href="/teacher/crm/"{% if active_page == 'crm' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h12M3 13V7h2v6m2 0V3h2v10m2 0V8h2v5"/></svg>
                     CRM

@@ -35,10 +35,10 @@ def post_private_photo(path, token, content):
     return request_json(path, token, "POST", content, "application/octet-stream")
 
 
-def request_json(path, token, method, body, content_type):
+def request_json(path, token, method, body, content_type, *, extra_headers=None):
     if not path.startswith("/") or path.startswith("//"):
         raise ValueError("Ожидается путь с одним начальным /")
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", **(extra_headers or {})}
     if token:
         headers["Authorization"] = "Bearer " + token
     if body is not None:

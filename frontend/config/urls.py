@@ -16,6 +16,7 @@ from reviews_ui import attempt_photo, create_correction, publish_result, review_
 from statistics_ui import result_history
 from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheet_action, teacher_worksheets
 from workspace_ui import teacher_workspace, teacher_workspace_download
+from journal_ui import journal
 
 
 urlpatterns = [
@@ -71,4 +72,7 @@ urlpatterns = [
     path("solve/attempt/<int:attempt>/answer/<int:item>/", save_answer),
     path("solve/attempt/<int:attempt>/answer/<int:item>/photo/", upload_answer_photo),
     path("solve/attempt/<int:attempt>/submit/", submit_attempt),
+    path("teacher/journal/", journal, {"role": "teacher"}, name="teacher-journal"),
+    path("teacher/journal/<int:student>/", journal, {"role": "teacher"}, name="teacher-journal-student"),
+    path("student/journal/", journal, {"role": "student"}, name="student-journal"),
 ]

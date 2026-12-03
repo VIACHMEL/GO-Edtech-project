@@ -165,8 +165,8 @@ func currentUser(r *http.Request, store *db.DB, sessions *sessions) (*db.User, e
 	return user, err
 }
 
-// Only the board routes accept the HttpOnly session cookie used by Django.
-// Browser WebSockets cannot attach an Authorization header.
+// Browser WebSockets and direct protected downloads cannot attach an
+// Authorization header. Only routes that opt in use the Django session cookie.
 func boardActor(store *db.DB, sessions *sessions) func(*http.Request) (int64, bool) {
 	return func(r *http.Request) (int64, bool) {
 		if r.Header.Get("Authorization") == "" {

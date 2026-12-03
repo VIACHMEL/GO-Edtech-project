@@ -104,6 +104,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/teacher/workspace/items/{id}/download", func(w http.ResponseWriter, r *http.Request) {
 		workspaceDownload(w, r, store, sessionStore)
 	})
+	registerJournal(mux, store, sessionStore)
 	mux.HandleFunc("POST /api/v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		logout(w, r, sessionStore)
 	})
