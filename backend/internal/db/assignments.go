@@ -291,11 +291,11 @@ func (db *DB) listAssignments(ctx context.Context, actor int64, role string, bef
 			) latest ON true
 			WHERE `+filter+` AND ($2::bigint=0 OR id<$2)
 			AND CASE $4::text
-				WHEN 'active' THEN status='active' AND (due_at IS NULL OR due_at>=now())
+				WHEN 'active' THEN status='active'
 					AND coalesce(latest.latest_status,'draft')='draft'
 				WHEN 'pending' THEN latest.latest_status='submitted'
 				WHEN 'completed' THEN latest.latest_status='reviewed' OR (coalesce(latest.latest_status,'draft')='draft'
-					AND (status<>'active' OR due_at<now()))
+					AND status<>'active')
 				ELSE true END
 			ORDER BY id DESC LIMIT $3
 		)

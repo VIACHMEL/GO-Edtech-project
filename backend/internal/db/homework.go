@@ -106,11 +106,11 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter Hom
 				UNION ALL
 				SELECT id, distribution_id FROM visible
 				WHERE ($2=0 OR student_id=$2) AND CASE $5
-					WHEN 'active' THEN status='active' AND (due_at IS NULL OR due_at>=now())
+					WHEN 'active' THEN status='active'
 						AND coalesce(attempt_status,'draft')='draft'
-					WHEN 'lesson' THEN status='active' AND (due_at IS NULL OR due_at>=now())
+					WHEN 'lesson' THEN status='active'
 						AND attempt_id IS NOT NULL AND attempt_status='draft'
-					WHEN 'completed' THEN status<>'active' OR due_at<now() OR attempt_status IN ('submitted','reviewed')
+					WHEN 'completed' THEN status<>'active' OR attempt_status IN ('submitted','reviewed')
 					WHEN 'review' THEN attempt_status='submitted'
 					WHEN 'reviewed' THEN attempt_status='reviewed'
 					ELSE false END

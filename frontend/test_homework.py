@@ -23,6 +23,18 @@ class HomeworkTests(SimpleTestCase):
         ] * 2)
 
     @patch("backend_client.get_json")
+    def test_expired_active_homework_can_still_be_started(self, api):
+        api.side_effect = [
+            {"id": 5, "role": "student"},
+            [{"id": 8, "student_id": 5, "worksheet_title": "Просроченная работа",
+              "status": "active", "due_at": "2025-01-01T10:00:00Z"}],
+            [],
+        ]
+        response = self.client.get("/student/assignments/?assignment=8")
+        self.assertContains(response, 'action="/student/assignments/8/start/"')
+        self.assertContains(response, "Сдача будет отмечена как поздняя")
+
+    @patch("backend_client.get_json")
     def test_review_queue_uses_the_homework_page_without_loading_the_old_list(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},

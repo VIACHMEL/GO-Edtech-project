@@ -96,13 +96,23 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 	if older.Total != 2 || older.NextBeforeID != nil || len(older.Rows) != 1 || older.Rows[0].ID != previous.ID {
 		t.Fatalf("incorrect older page: %+v", older)
 	}
+	past := time.Now().Add(-time.Hour)
+	must(f.db.UpdateAssignmentDeadline(f.ctx, teacher.ID, groupAssignmentID, &past))
+	studentActive, err := f.db.ListStudentAssignmentsByTab(f.ctx, student.ID, 0, 10, "active")
+	must(err)
+	if len(studentActive) != 1 || studentActive[0].ID != groupAssignmentID {
+		t.Fatalf("expired editable homework disappeared from active list: %+v", studentActive)
+	}
 	active, err := f.db.ListTeacherHomework(f.ctx, teacher.ID, student.ID, 0, 1, true)
 	must(err)
 	if active.Total != 1 || active.NextBeforeID != nil || len(active.Rows) != 1 || active.Rows[0].Status != "active" {
 		t.Fatalf("active filter was not applied before pagination: %+v", active)
 	}
-	_, err = f.db.SubmitAttempt(f.ctx, student.ID, firstAttemptID)
+	submission, err := f.db.SubmitAttempt(f.ctx, student.ID, firstAttemptID)
 	must(err)
+	if !submission.IsLate {
+		t.Fatal("late submission was not marked")
+	}
 	checkPending := func(want int) {
 		t.Helper()
 		dashboard, err := f.db.TeacherDashboard(f.ctx, teacher.ID, time.Now())
@@ -127,6 +137,11 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 	checkPending(1)
 	must(f.db.PublishAttemptResult(f.ctx, teacher.ID, reopened.ID))
 	checkPending(0)
+	summary, err := f.db.GetResultSummary(f.ctx, teacher.ID, "teacher", ResultSummaryOptions{StudentID: &student.ID, Limit: 10})
+	must(err)
+	if len(summary.History) != 1 || !summary.History[0].IsLate {
+		t.Fatalf("published late submission missing from analytics: %+v", summary.History)
+	}
 
 	moscow := time.FixedZone("MSK", 3*60*60)
 	today := time.Date(2026, 11, 30, 0, 30, 0, 0, moscow)

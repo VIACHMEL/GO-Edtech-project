@@ -322,7 +322,6 @@ def assignment_list(request, role, review_mode=False):
         "list_url": base + ("?" + urlencode(page_navigation) if page_navigation else ""),
         "progress_positions": range(1, progress["total"] + 1) if progress else [],
         "can_start": selected and selected["status"] == "active" and role == "student"
-        and not selected["deadline_passed"]
         and (any(a["status"] == "draft" for a in attempts) or len(attempts) < selected.get("max_attempts", 1)),
     })
     response["Cache-Control"] = "no-store"

@@ -47,6 +47,7 @@ type ResultHistoryEntry struct {
 	Title       string    `json:"title"`
 	AttemptNo   int       `json:"attempt_no"`
 	SubmittedAt time.Time `json:"submitted_at"`
+	IsLate      bool      `json:"is_late"`
 	Score       string    `json:"score"`
 	Maximum     string    `json:"maximum"`
 	Percent     *int      `json:"percent"`
@@ -130,7 +131,7 @@ WITH actor AS (
 	FROM positions
 	GROUP BY attempt_id
 ), attempt_metrics AS (
-	SELECT p.id, p.student_id, p.student_name, p.title, p.subject, p.attempt_no, p.submitted_at,
+	SELECT p.id, p.student_id, p.student_name, p.title, p.subject, p.attempt_no, p.submitted_at, p.is_late,
 		COALESCE(a.score, 0.00) AS score, COALESCE(a.maximum, 0.00) AS maximum
 	FROM eligible p
 	LEFT JOIN attempt_scores a ON a.attempt_id = p.id
@@ -144,14 +145,14 @@ WITH actor AS (
 	FROM positions
 	GROUP BY subject, exam_type, task_number
 ), history AS (
-	SELECT id, student_id, student_name, title, attempt_no, submitted_at, score::text AS score,
+	SELECT id, student_id, student_name, title, attempt_no, submitted_at, is_late, score::text AS score,
 		maximum::text AS maximum, ROUND(100 * score / NULLIF(maximum, 0))::int AS percent
 	FROM attempt_metrics
 	WHERE $6::timestamptz IS NULL OR (submitted_at, id) < ($6, $7::bigint)
 	ORDER BY submitted_at DESC, id DESC
 	LIMIT $8
 ), recent AS (
-	SELECT id, student_id, student_name, title, attempt_no, submitted_at, score::text AS score,
+	SELECT id, student_id, student_name, title, attempt_no, submitted_at, is_late, score::text AS score,
 		maximum::text AS maximum, ROUND(100 * score / maximum)::int AS percent
 	FROM attempt_metrics
 	WHERE maximum > 0 AND ($2 = 'student' OR $3 IS NOT NULL)

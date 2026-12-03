@@ -115,7 +115,8 @@
                 {% for row in rows %}
                 <tr><th scope="row"><a class="text-link" href="{{ row.url }}">{{ row.title }}</a></th>
                     {% if teacher %}<td>{{ row.student_name }}</td>{% endif %}
-                    <td>{{ row.attempt_no }}</td><td>{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }}</td>
+                    <td>{{ row.attempt_no }}</td><td>{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }}
+                        {% if row.is_late %}<div class="field-hint assignment-overdue">Сдана с опозданием</div>{% endif %}</td>
                     <td>{% if row.percent is not None %}{{ row.score }} из {{ row.maximum }}{% else %}—{% endif %}</td>
                 </tr>
                 {% endfor %}

@@ -1,7 +1,8 @@
 {% if work.status == "cancelled" %}<span class="grading-status is-incorrect">Отозвана</span>
 {% elif work.attempt_status == "reviewed" %}<span class="grading-status is-correct">Опубликована</span>
 {% elif work.attempt_status == "submitted" %}<span class="grading-status is-correct">Сдана</span>
-{% elif work.status == "closed" or work.deadline_passed %}<span class="grading-status">Закрыта</span>
+{% elif work.status == "closed" %}<span class="grading-status">Закрыта</span>
+{% elif work.deadline_passed %}<span class="grading-status assignment-overdue">Просрочена</span>
 {% elif work.attempt_status == "draft" %}<span class="grading-status">В работе</span>
-{% elif work.status == "active" %}<span class="grading-status">Активная</span>
+{% elif work.status == "active" %}<span class="grading-status">Ещё не начато</span>
 {% else %}—{% endif %}

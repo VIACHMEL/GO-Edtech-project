@@ -51,6 +51,7 @@
                 {% if progress.positions %}<ol class="homework-position-list" aria-label="Задания">{% for position in progress_positions %}<li{% if position in progress.positions %} class="is-saved" aria-label="Задание {{ position }}, ответ сохранён"{% else %} aria-label="Задание {{ position }}, без ответа"{% endif %}>{{ position }}</li>{% endfor %}</ol>{% endif %}
             {% else %}<p class="bank-meta">Решение ещё не начато</p>{% endif %}
             {% if can_start %}
+                {% if selected.deadline_passed %}<p class="field-hint">Сдача будет отмечена как поздняя.</p>{% endif %}
                 <form method="post" action="/student/assignments/{{ selected.id }}/start/">
                     {% csrf_token %}<button class="button" type="submit">{% if attempts %}Продолжить решение{% else %}Начать решение{% endif %}</button>
                 </form>
