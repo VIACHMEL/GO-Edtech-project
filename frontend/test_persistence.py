@@ -8,6 +8,33 @@ import backend_client as backend
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class PersistenceViewsTests(SimpleTestCase):
+    def test_builder_bank_loads_only_task_data_without_reopening_the_variant(self):
+        task = {"id": 7, "subject": "informatics", "exam_type": "ege", "task_number": 2}
+        with patch("backend_client.get_json", side_effect=[{"id": 4, "role": "teacher"}, [task]]) as api:
+            response = self.client.get("/teacher/builder/?part=bank&draft=12&subject=informatics&task_number=2")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(response.json()["tasks"][0]["id"], 7)
+        self.assertEqual(api.call_count, 2)
+
+    def test_published_variant_opens_as_editable_copy_of_pinned_tasks(self):
+        task = {"id": 7, "task_version_id": 19, "content_text": "Pinned text",
+                "condition_html": "<p>Pinned condition</p>", "materials": []}
+        worksheet = {"id": 12, "revision": 3, "title": "Ready variant", "status": "published",
+                     "max_attempts": 2, "tasks": [task]}
+        with patch("backend_client.get_json", side_effect=[
+            {"id": 4, "role": "teacher"}, [], worksheet,
+        ]) as api:
+            response = self.client.get("/teacher/builder/?worksheet=12")
+        self.assertEqual(response.status_code, 200)
+        builder = response.context["builder"]
+        self.assertEqual(builder["worksheet_id"], 0)
+        self.assertEqual(builder["revision"], 0)
+        self.assertEqual(builder["source_id"], 12)
+        self.assertEqual(builder["selected_tasks"][0]["task_version_id"], 19)
+        self.assertContains(response, "Сохранить копию")
+        self.assertEqual(api.call_args.args[0], "/api/v1/teacher/worksheets/12/draft?view=editor")
+
     def test_builder_restores_pinned_tasks_without_bank_results(self):
         draft = {"id": 12, "revision": 3, "title": "Saved draft", "max_attempts": 2,
                  "tasks": [{"id": 7, "task_version_id": 19, "content_text": "Pinned text"}]}

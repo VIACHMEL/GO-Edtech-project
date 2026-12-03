@@ -90,7 +90,13 @@ DEFAULT 0 CHECK (revision >= 0)` и BEFORE UPDATE триггер. Любой п�
 - `POST /api/v1/teacher/worksheets/draft` — создать непустой черновик, 201.
 - `GET /api/v1/teacher/worksheets/{id}/draft` — метаданные с `revision` и `tasks`
   по порядку. Задача содержит `id`, `task_version_id`, `subject`, `task_number`,
-  `task_type`, `content_text`, `max_score`, `settings`; ответы и решения не передаются.
+  `task_type`, `content_text`, `max_score`, `settings`. Богатое условие и материалы
+  передаются в `condition_html` и `materials`, когда есть у закреплённой версии.
+  Ответы и решения не передаются.
+- `GET /api/v1/teacher/worksheets/{id}/draft?view=editor` — такой же ответ для
+  варианта владельца в любом статусе. Для готового либо архивного варианта
+  конструктор отправляет новый `POST /draft` с ревизией 0. Исходный ID и
+  закреплённые версии в существующих назначениях сохраняются.
 - `PUT /api/v1/teacher/worksheets/{id}/draft` — заменить полный черновик, 200.
 
 Тело сохранения: `title`, `subject`, `max_attempts`, обязательный `expected_revision`,

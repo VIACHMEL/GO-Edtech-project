@@ -136,7 +136,13 @@ def get_teacher_groups(query="", status="all", token=""):
 
 def get_teacher_builder(filters, token):
     from urllib.parse import urlencode
+    active = {key: value for key, value in filters.items() if value}
+    if active.get("exam_type"):
+        page = get_json("/api/v1/teacher/tasks?" + urlencode({"view": "catalog", **active}), token)
+        tasks = page["tasks"]
+    else:
+        tasks = get_json("/api/v1/teacher/tasks?" + urlencode(active), token)
     return {
-        "tasks": get_json("/api/v1/teacher/tasks?" + urlencode(filters), token),
+        "tasks": tasks,
         "draft_title": "", "selected_ids": [],
     }

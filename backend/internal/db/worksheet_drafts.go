@@ -114,9 +114,18 @@ func (db *DB) SaveWorksheetDraft(ctx context.Context, teacher, id int64, in Save
 
 // GetWorksheetDraft reads the revision and selected task versions under the same lock.
 func (db *DB) GetWorksheetDraft(ctx context.Context, teacher, id int64) (*Worksheet, []DraftTask, error) {
+	return db.getWorksheetTasks(ctx, teacher, id, true)
+}
+
+// GetWorksheetEditor reads the pinned tasks of an owned variant, including published variants.
+func (db *DB) GetWorksheetEditor(ctx context.Context, teacher, id int64) (*Worksheet, []DraftTask, error) {
+	return db.getWorksheetTasks(ctx, teacher, id, false)
+}
+
+func (db *DB) getWorksheetTasks(ctx context.Context, teacher, id int64, draftOnly bool) (*Worksheet, []DraftTask, error) {
 	var result *Worksheet
 	tasks := make([]DraftTask, 0)
-	err := db.mutateWorksheet(ctx, teacher, id, true, func(tx pgx.Tx, w *Worksheet) error {
+	err := db.mutateWorksheet(ctx, teacher, id, draftOnly, func(tx pgx.Tx, w *Worksheet) error {
 		result = w
 		rows, err := tx.Query(ctx, `SELECT i.task_version_id,i.max_score::text,i.settings,t.id,t.subject,t.task_number,t.task_type,v.content_text,t.exam_type,`+taskDifficultySQL+`
 FROM worksheet_items i JOIN task_versions v ON v.id=i.task_version_id JOIN tasks t ON t.id=v.task_id

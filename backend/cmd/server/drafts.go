@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/boardhttp"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/worksheetdata"
 )
@@ -27,15 +29,37 @@ func worksheetDraft(w http.ResponseWriter, r *http.Request, store *db.DB, sessio
 		}
 	}
 	if r.Method == "GET" {
-		ws, tasks, err := store.GetWorksheetDraft(r.Context(), user.ID, id)
+		read := store.GetWorksheetDraft
+		if r.URL.Query().Get("view") == "editor" {
+			read = store.GetWorksheetEditor
+		}
+		ws, tasks, err := read(r.Context(), user.ID, id)
 		if err != nil {
 			sendError(w, err)
 			return
 		}
+		versions := make([]int64, 0, len(tasks))
+		for _, task := range tasks {
+			versions = append(versions, task.TaskVersionID)
+		}
+		conditions, err := store.TaskConditions(r.Context(), versions)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		type editorTask struct {
+			db.DraftTask
+			boardhttp.TaskPresentation
+		}
+		items := make([]editorTask, 0, len(tasks))
+		for _, task := range tasks {
+			prefix := fmt.Sprintf("/api/v1/teacher/task-versions/%d/materials/", task.TaskVersionID)
+			items = append(items, editorTask{task, boardhttp.PresentCondition(conditions[task.TaskVersionID], prefix)})
+		}
 		sendJSON(w, 200, struct {
 			worksheetdata.WorksheetDTO
-			Tasks []db.DraftTask `json:"tasks"`
-		}{worksheetdata.ToWorksheetDTO(ws), tasks})
+			Tasks []editorTask `json:"tasks"`
+		}{worksheetdata.ToWorksheetDTO(ws), items})
 		return
 	}
 	var input db.SaveDraftInput

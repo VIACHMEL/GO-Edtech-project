@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -67,22 +67,32 @@ def teacher_builder(request):
 
     token = request.COOKIES.get("go_session", "")
     filters = {name: request.GET.get(name, "").strip()
-               for name in ("subject", "year", "task_number", "task_type", "limit")}
+               for name in ("subject", "year", "task_number", "task_type", "limit", "exam_type")}
     try:
         profile = backend.get_json("/api/v1/me", token)
         if profile["role"] != "teacher":
             raise backend.BackendError(403, "Требуется роль преподавателя.")
         builder = backend.get_teacher_builder(filters, token)
+        if request.GET.get("part") == "bank":
+            label_tasks(builder["tasks"])
+            response = JsonResponse({"tasks": builder["tasks"]})
+            response["Cache-Control"] = "no-store"
+            return response
         draft_id = request.GET.get("draft", "")
+        worksheet_id = request.GET.get("worksheet", "")
+        selected_id = draft_id or worksheet_id
         builder.update({"worksheet_id": 0, "revision": 0, "selected_tasks": [], "max_attempts": 1})
-        if draft_id:
-            if len(draft_id) > 19 or not draft_id.isascii() or not draft_id.isdecimal() or not 0 < int(draft_id) < 2**63:
-                raise Http404("Черновик не найден")
-            draft = backend.get_json(f"/api/v1/teacher/worksheets/{int(draft_id)}/draft", token)
-            builder.update({"worksheet_id": draft["id"], "revision": draft["revision"],
-                            "draft_title": draft["title"], "selected_tasks": draft["tasks"],
-                            "max_attempts": draft["max_attempts"]})
-        assignment_context = learning_ui.builder_assignment_context(request, token)
+        if selected_id:
+            if len(selected_id) > 19 or not selected_id.isascii() or not selected_id.isdecimal() or not 0 < int(selected_id) < 2**63:
+                raise Http404("Вариант не найден")
+            path = f"/api/v1/teacher/worksheets/{int(selected_id)}/draft"
+            variant = backend.get_json(path if draft_id else path + "?view=editor", token)
+            builder.update(draft_title=variant["title"], selected_tasks=variant["tasks"],
+                           max_attempts=variant["max_attempts"])
+            if not draft_id and variant["status"] != "draft":
+                builder.update(source_id=variant["id"], source_status=variant["status"])
+            else:
+                builder.update(worksheet_id=variant["id"], revision=variant["revision"])
     except backend.BackendError as error:
         return backend_error(request, error)
     builder["user_id"] = profile["id"]
@@ -91,7 +101,6 @@ def teacher_builder(request):
     response = render(request, "teacher_builder.html", {
         "profile": profile, "live": True, "page_title": "Конструктор", "active_page": "builder",
         "builder": builder, "filters": filters,
-        **assignment_context,
     })
     response["Cache-Control"] = "no-store"
     return response

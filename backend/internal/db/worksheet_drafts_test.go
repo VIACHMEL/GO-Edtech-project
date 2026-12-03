@@ -144,6 +144,16 @@ func TestWorksheetDraftPersistence(t *testing.T) {
 		t.Fatalf("publish: %+v %v", published, err)
 	}
 	revision = published.Revision
+	if _, _, err = f.db.GetWorksheetDraft(f.ctx, teacher.ID, published.ID); !errors.Is(err, ErrWorksheetLocked) {
+		t.Fatalf("published draft read: %v", err)
+	}
+	read, items, err = f.db.GetWorksheetEditor(f.ctx, teacher.ID, published.ID)
+	if err != nil || read.Status != "published" || len(items) != 2 || items[0].TaskVersionID != first {
+		t.Fatalf("published editor: %+v %+v %v", read, items, err)
+	}
+	if _, _, err = f.db.GetWorksheetEditor(f.ctx, other.ID, published.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("foreign editor read: %v", err)
+	}
 	if _, err = f.db.SaveWorksheetDraft(f.ctx, teacher.ID, saved.ID, in); !errors.Is(err, ErrWorksheetLocked) {
 		t.Fatalf("published edit: %v", err)
 	}

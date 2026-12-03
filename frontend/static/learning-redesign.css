@@ -22,10 +22,32 @@
 .worksheet-status { display: inline-flex; justify-content: center; padding: .25em .75em; border: 1px solid currentColor; border-radius: 999px; font-weight: 650; white-space: nowrap; }
 .worksheet-status[data-status="published"] { color: var(--success); }
 .worksheet-status[data-status="archived"] { color: var(--text-secondary); }
-.worksheet-actions > summary { cursor: pointer; list-style: none; }
-.worksheet-action-list { display: grid; gap: 3px; padding: 5px; margin-top: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
-.worksheet-action-list button { text-align: left; padding: .35em .6em; border-radius: 5px; }
-.worksheet-action-list button:hover { background: var(--bg-hover); }
+.worksheet-actions > button { font-size: 19px; min-width: 38px; line-height: 1; }
+.worksheet-action-list {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    min-width: 148px;
+    padding: 5px;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(18 23 17 / 18%);
+}
+.worksheet-action-list:popover-open { display: grid; gap: 2px; }
+.worksheet-action-list :is(button, a) {
+    min-height: 34px;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.worksheet-action-list :is(button, a):hover { background: var(--bg-hover); }
 .pick-task-header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .pick-task-level, .pick-replacement-status { color: var(--text-secondary); font-size: .9em; }
 .pick-replacement-status:empty { display: none; }
@@ -44,6 +66,28 @@
 .learning-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .learning-dialog-head h2 { font-size: 18px; }
 .learning-dialog .review-actions { justify-content: space-between; margin-top: 14px; }
+.builder-bank-panel {
+    width: calc(100% - 40px);
+    max-height: calc(100% - 32px);
+}
+.builder-bank-panel .learning-dialog-head {
+    position: sticky;
+    top: -20px;
+    z-index: 1;
+    margin: -20px -20px 14px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.builder-bank-panel .search-field input { width: 100%; }
+.builder-bank-panel .builder-bank-items { list-style: none; padding: 0; margin: 10px 0 0; }
+.builder-bank-task + .builder-bank-task { border-top: 1px solid var(--border); }
+.builder-bank-task { padding: 14px 0; }
+.builder-bank-task-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px; }
+.builder-bank-task-head h3 { margin: 0; font-size: 15px; }
+.builder-bank-task > div:last-child { max-width: 1040px; }
+.builder-bank-task .task-condition { margin: 8px 0; white-space: pre-line; }
+.builder-bank-task .task-material-links { margin-block: 0; }
 .catalog-filters { display: grid; grid-template-columns: minmax(160px, 1fr) repeat(2, minmax(110px, .62fr)) minmax(145px, .95fr) minmax(105px, .62fr) auto auto; align-items: end; }
 .catalog-filters > label { min-width: 0; display: block; }
 .catalog-filters > label :is(input, select) { width: 100%; min-width: 0; }
@@ -72,6 +116,14 @@
 .task-condition .condition-enlarge { display: inline-flex; margin: 5px 0 9px; }
 .task-condition :is(figure, img) { max-width: 100%; }
 .task-condition img { object-fit: contain; }
+.task-condition img, .condition-preview > img { background: #fff; border-radius: 4px; }
+.task-condition { overflow-x: auto; }
+.task-condition .katex {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    vertical-align: middle;
+}
 .task-condition table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: 8px; width: fit-content; max-width: 100%; margin-block: 9px; }
 .task-condition :is(th, td) { border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 7px 10px; }
 .task-condition th { background: var(--bg-main); }
@@ -82,8 +134,22 @@
 .learning-table .data-table :is(th, td):not(:first-child) { text-align: center; }
 .learning-table .data-table td .review-actions { justify-content: center; }
 .learning-table :is(.button, .secondary-button) { justify-content: center; text-align: center; }
-.homework-meter { display: inline-grid; grid-template-columns: minmax(45px, 90px) 4ch; align-items: center; gap: 8px; }
-.homework-meter progress, .homework-card-progress progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.homework-meter { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+.homework-meter progress, .homework-attempt-panel progress {
+    width: 100%; height: 7px; accent-color: var(--accent);
+}
+.homework-meter progress { width: 68px; }
+.homework-meter strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.student-homework-list { display: grid; gap: 10px; }
+.student-homework-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, auto) auto;
+    align-items: center;
+    gap: 12px 20px;
+}
+.student-homework-card h2 { margin: 0 0 3px; overflow-wrap: anywhere; }
+.homework-card-status { display: grid; justify-items: start; gap: 4px; }
+.student-homework-card > a { justify-self: end; }
 .homework-reminder-state { display: inline-grid; justify-items: center; gap: 3px; }
 .homework-reminder-state small { color: var(--text-secondary); }
 .landing-chapter { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); align-items: center; gap: clamp(1rem, 6vw, 5.5rem); padding-block: clamp(2rem, 6vw, 5rem); border-bottom: 1px solid var(--border); }
@@ -112,12 +178,37 @@
 .calendar-free-fields, .calendar-window-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
 .calendar-free-fields label { flex: 1 1 106px; }
 .calendar-free-fields .text-input { width: 100%; min-width: 0; }
-.workspace-tree input { width: 100%; min-width: 0; margin-block: .35rem .7rem; }
-.workspace-document-tabs { margin-block: .8rem 1.4rem; }
-.workspace-material-links { padding-left: 1.25rem; }
 .statistics-period { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: .65rem; }
 .statistics-period :is(.bank-filter-form, .statistics-shortcuts) { margin: 0; }
-.grading-layout .grading-controls { position: sticky; top: 12px; }
+
+.builder-settings { display: grid; gap: 8px; }
+.builder-settings label { display: grid; gap: 4px; }
+.builder-settings .text-input { width: min(100%, 560px); min-width: 0; }
+.builder-composition .selected-task {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 9px 12px;
+    margin: 0;
+    padding: 15px;
+}
+.builder-composition .selected-tasks { margin: 0; padding: 0; list-style: none; }
+.builder-composition .selected-task + .selected-task { border-top: 1px solid var(--border); }
+.builder-composition .selected-task h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.builder-composition .selected-task input { justify-self: start; margin: 4px 0 0; accent-color: var(--focus); }
+.builder-composition .selected-task :is(.task-controls, .review-actions) { display: flex; flex-wrap: wrap; gap: 6px; }
+.builder-composition .selected-task .task-controls { align-items: start; }
+.builder-composition .selected-task .secondary-button { min-height: 34px; }
+.builder-composition .empty-state { margin: 0; padding: 15px; }
+.builder-footer { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 14px 22px; margin-block: 16px; }
+.builder-draft-actions, .builder-publish label { display: grid; gap: 5px; }
+.builder-draft-actions .review-actions { margin: 0; }
+.builder-publish { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.builder-publish .text-input { min-width: 0; width: 110px; }
+.builder-task-condition { min-width: 0; grid-column: 2 / -1; }
+.builder-task-condition summary { width: fit-content; color: var(--text-secondary); font-size: 13px; cursor: pointer; }
+.builder-task-condition .task-condition { margin: 8px 0; white-space: pre-line; }
+.builder-task-condition .task-material-links { margin-bottom: 0; }
 
 @media (max-width: 1160px) {
     .catalog-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -146,6 +237,9 @@
 [hidden] { display: none !important; }
 
 @media (max-width: 760px) {
+    .builder-bank-panel { width: calc(100% - 12px); max-height: calc(100% - 12px); }
+    .builder-bank-panel .learning-toolbar label { min-width: 0; flex: 1 1 130px; }
+    .builder-bank-panel .learning-toolbar .text-input { width: 100%; }
     .learning-split { grid-template-columns: minmax(0, 1fr); }
     .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .catalog-filters .catalog-search { grid-column: 1 / -1; }
@@ -153,7 +247,10 @@
     .catalog-filter-menu > div { right: auto; left: 0; }
     .landing-chapter, .landing-chapter:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); }
     .landing-chapter:nth-of-type(even) .landing-preview { grid-row: auto; grid-column: auto; }
-    .grading-layout .grading-controls { position: static; }
+    .builder-composition .selected-task { grid-template-columns: 20px minmax(0, 1fr); gap: 8px 10px; }
+    .builder-composition .task-controls { grid-column: 2; }
+    .student-homework-card { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .student-homework-card > div:first-child { grid-column: 1 / -1; }
     .worksheets-table .data-table { display: block; min-width: 0; }
     .worksheets-table thead {
         position: absolute;
