@@ -5,7 +5,7 @@ from django.urls import path
 from pages import login, logout, account
 
 from calendar_ui import calendar_page
-from lesson_ui import lesson_room
+from lesson_ui import lesson_answers, lesson_room
 from pages import index, register, teacher_builder, not_connected, solve
 from learning_ui import (
     accept_invitation, assign_worksheet, manage_assignment,
@@ -48,6 +48,7 @@ urlpatterns = [
     path("teacher/builder/save/", save_worksheet),
     path("teacher/calendar/", calendar_page, {"role": "teacher"}),
     path("teacher/lessons/<int:lesson>/", lesson_room, {"role": "teacher"}, name="teacher-lesson-room"),
+    path("teacher/lessons/<int:lesson>/attempts/<int:attempt>/answers/", lesson_answers, name="teacher-lesson-answers"),
     path("teacher/workspace/", teacher_workspace, name="teacher-workspace"),
     path("teacher/workspace/<int:item_id>/", teacher_workspace, name="teacher-workspace-item"),
     path("teacher/workspace/<int:item_id>/download/", teacher_workspace_download, name="teacher-workspace-download"),

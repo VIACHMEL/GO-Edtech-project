@@ -73,12 +73,12 @@
             <ul class="task-materials solve-materials" id="solve-materials" aria-label="Материалы задания" hidden></ul>
             <div class="solve-answer-row">
                 <div class="solve-answer-field">
-                    <label class="field-label" for="solve-answer">Ваш ответ или ход решения</label>
-                    <textarea class="text-input solve-answer" id="solve-answer" rows="2" maxlength="5000" disabled></textarea>
+                    <label class="field-label" for="solve-answer">{% if variant.lesson_id and variant.is_teacher %}Сохранённый ответ ученика{% else %}Ваш ответ или ход решения{% endif %}</label>
+                    <textarea class="text-input solve-answer" id="solve-answer" rows="2" maxlength="5000" disabled{% if variant.lesson_id and variant.is_teacher %} data-live-url="{% url 'teacher-lesson-answers' variant.lesson_id variant.id %}"{% endif %}></textarea>
                 </div>
                 <div class="solve-controls">
                     <button class="secondary-button" id="solve-previous" type="button" disabled>Назад</button>
-                    <button class="secondary-button" id="solve-save" type="button" disabled>Сохранить черновик</button>
+                    <button class="secondary-button" id="solve-save" type="button" disabled{% if variant.lesson_id and variant.is_teacher %} hidden{% endif %}>{% if variant.lesson_id %}Сохранить ответ{% else %}Сохранить черновик{% endif %}</button>
                     <button class="button" id="solve-next" type="button" disabled>Следующее задание</button>
                 </div>
             </div>
@@ -104,7 +104,7 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=3" defer></script>
+    <script src="{% static 'solve.js' %}?v=4" defer></script>
     {% if board_assets_ready %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}"></script>
     {% endif %}

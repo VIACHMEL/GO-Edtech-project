@@ -3,13 +3,14 @@
 import re
 from urllib.parse import urlencode
 
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_datetime
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
 import backend_client as backend
-from learning_ui import request_error
+from learning_ui import answer_photo_urls, request_error
 from task_bank import EXAMS, SUBJECTS
 
 
@@ -17,6 +18,25 @@ def activity_id(value):
     if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) >= 2**63:
         raise backend.BackendError(400, "Выберите вариант или укажите ID задания.")
     return int(value)
+
+
+@require_GET
+def lesson_answers(request, lesson, attempt):
+    token = request.COOKIES.get("go_session", "")
+    try:
+        room = backend.get_json(f"/api/v1/teacher/lessons/{lesson}/room", token)
+        if not room["started_at"] or not any(item["attempt_id"] == attempt for item in room["activities"]):
+            raise backend.BackendError(404, "Попытка не найдена на этом занятии.")
+        saved = backend.get_json(f"/api/v1/attempts/{attempt}/answers", token)
+        response = JsonResponse({"answers": [{
+            "id": answer["worksheet_item_id"],
+            "text": answer["text"],
+            "photo_urls": answer_photo_urls(attempt, answer["worksheet_item_id"], answer.get("data")),
+        } for answer in saved]})
+    except backend.BackendError as error:
+        response = JsonResponse({"error": error.message}, status=error.status)
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @require_http_methods(["GET", "POST"])

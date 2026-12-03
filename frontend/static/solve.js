@@ -147,6 +147,45 @@ function updateNavigator() {
     progressText.textContent = progress.value + " из " + variant.tasks.length;
 }
 
+async function refreshLessonAnswers() {
+    let delay = 2000;
+    try {
+        const response = await fetch(answerInput.dataset.liveUrl, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+        });
+        if ([401, 403, 404].includes(response.status)) {
+            solveStatus.textContent = "Доступ к ответам утрачен. Откройте занятие заново.";
+            return;
+        }
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        const byItem = new Map(data.answers.map(answer => [answer.id, answer]));
+        const currentTask = variant.tasks[currentIndex];
+        const previousPhotos = currentTask.photo_urls || [];
+        for (const task of variant.tasks) {
+            const answer = byItem.get(task.id);
+            answers[task.id] = answer?.text ?? "";
+            savedAnswers.set(task.id, answers[task.id]);
+            task.photo_urls = answer?.photo_urls ?? [];
+        }
+        const currentAnswer = answers[currentTask.id];
+        if (answerInput.value !== currentAnswer) answerInput.value = currentAnswer;
+        if (previousPhotos.length !== currentTask.photo_urls.length ||
+            previousPhotos.some((url, index) => url !== currentTask.photo_urls[index])) {
+            showPhotos(currentTask);
+        }
+        updateNavigator();
+        const status = "Ответы ученика обновляются автоматически";
+        if (solveStatus.textContent !== status) solveStatus.textContent = status;
+    } catch {
+        const status = "Не удалось обновить ответы. Повторяем подключение…";
+        if (solveStatus.textContent !== status) solveStatus.textContent = status;
+        delay = 4000;
+    }
+    window.setTimeout(refreshLessonAnswers, delay);
+}
+
 function showTask(index) {
     const previousBoard = variant.tasks[currentIndex].board;
     const nextBoard = variant.tasks[index].board;
@@ -366,6 +405,7 @@ if (variant.tasks.length) {
     if (boardIndex >= 0) focusedMode = "board";
     showTask(boardIndex >= 0 ? boardIndex : currentIndex);
     updateControls();
+    if (answerInput.dataset.liveUrl) refreshLessonAnswers();
 } else {
     updateView();
 }
