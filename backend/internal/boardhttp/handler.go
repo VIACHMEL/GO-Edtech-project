@@ -14,21 +14,32 @@ import (
 type Actor func(*http.Request) (int64, bool)
 
 type Handler struct {
-	store    *db.DB
-	actor    Actor
-	origin   string
-	dataRoot string
-	rooms    rooms
+	store              *db.DB
+	actor              Actor
+	origin             string
+	dataRoot           string
+	rooms              rooms
+	renderPresentation presentationRenderer
+	presentationSlot   chan struct{}
 }
 
 func Register(mux *http.ServeMux, store *db.DB, actor Actor, origin, dataRoot string) {
-	h := &Handler{store: store, actor: actor, origin: origin, dataRoot: dataRoot}
+	register(mux, store, actor, origin, dataRoot, renderPPTX)
+}
+
+func register(mux *http.ServeMux, store *db.DB, actor Actor, origin, dataRoot string, renderer presentationRenderer) {
+	h := &Handler{store: store, actor: actor, origin: origin, dataRoot: dataRoot,
+		renderPresentation: renderer, presentationSlot: make(chan struct{}, 1)}
 	mux.HandleFunc("GET /api/v1/attempts/{id}/solve", h.solve)
 	mux.HandleFunc("GET /api/v1/attempts/{id}/items/{item_id}/materials/{artifact_id}", h.conditionMaterial)
 	mux.HandleFunc("GET /api/v1/teacher/task-versions/{id}/materials/{artifact_id}", h.conditionMaterial)
 	mux.HandleFunc("GET /ws/boards/{id}", h.upgrade)
 	mux.HandleFunc("GET /api/v1/boards/{id}/files/{file}", h.getFile)
 	mux.HandleFunc("PUT /api/v1/boards/{id}/files/{file}", h.putFile)
+	mux.HandleFunc("GET /api/v1/boards/{id}/presentation", h.getPresentation)
+	mux.HandleFunc("POST /api/v1/boards/{id}/presentation", h.attachPresentation)
+	mux.HandleFunc("PUT /api/v1/boards/{id}/presentation", h.selectPresentationSlide)
+	mux.HandleFunc("GET /api/v1/boards/{id}/presentation/original", h.presentationOriginal)
 }
 
 type boardRef struct {

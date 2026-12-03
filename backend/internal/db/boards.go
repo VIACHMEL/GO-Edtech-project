@@ -149,7 +149,7 @@ WHERE ans.attempt_id=$1 ORDER BY i.position`, a.ID)
 func findOrCreateBoard(ctx context.Context, tx pgx.Tx, a *Attempt, owner int64, itemID *int64) (int64, error) {
 	var boardID int64
 	err := tx.QueryRow(ctx, `SELECT board_id FROM board_links
-WHERE attempt_id=$1 AND worksheet_item_id IS NOT DISTINCT FROM $2::bigint`, a.ID, itemID).Scan(&boardID)
+WHERE attempt_id=$1 AND worksheet_item_id IS NOT DISTINCT FROM $2::bigint AND slide_number IS NULL`, a.ID, itemID).Scan(&boardID)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return boardID, err
 	}
@@ -251,6 +251,16 @@ FROM boards b WHERE b.id=$1 FOR UPDATE OF b`, boardID, actor, operationID, op.Ba
 			return ErrValidation
 		}
 		for _, change := range changes {
+			if change.ID == presentationBackground {
+				var isSlide bool
+				err := tx.QueryRow(ctx, "SELECT presentation_parent_id IS NOT NULL FROM boards WHERE id=$1", boardID).Scan(&isSlide)
+				if err != nil {
+					return err
+				}
+				if isSlide {
+					return ErrValidation
+				}
+			}
 			if versions[change.ID] > op.BaseSeq {
 				result.Conflicts = append(result.Conflicts, change.ID)
 			}

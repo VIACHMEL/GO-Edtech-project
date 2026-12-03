@@ -170,7 +170,7 @@ func (db *DB) ListTeacherBoardCards(ctx context.Context, teacher int64, student,
 		JOIN worksheets w ON w.id=a.worksheet_id LEFT JOIN worksheet_items i ON i.id=l.worksheet_item_id
 		JOIN teacher_students ts ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'
 		WHERE a.assigned_by=$1 AND ($2::bigint IS NULL OR a.student_id=$2)
-		AND ($3::bigint IS NULL OR a.group_id=$3) AND b.snapshot_seq>0
+		AND ($3::bigint IS NULL OR a.group_id=$3) AND b.snapshot_seq>0 AND l.slide_number IS NULL
 		ORDER BY b.updated_at DESC,b.id DESC LIMIT 30`
 	rows, err := db.Pool.Query(ctx, query, teacher, student, group)
 	if err != nil {
