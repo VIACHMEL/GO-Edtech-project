@@ -1,7 +1,7 @@
 {% extends base_template %}
 {% load tz %}
 {% block content %}
-<a class="text-link" href="{% if teacher %}/teacher/calendar/{% else %}/student/calendar/{% endif %}">← К календарю</a>
+<a class="text-link" href="{% if teacher %}{% url 'teacher-lessons' %}{% else %}{% url 'student-lessons' %}{% endif %}?month={{ room.starts|timezone:'Europe/Moscow'|date:'Y-m' }}">← К урокам</a>
 <header class="page-heading assignment-heading">
     <div>
         <h1>{{ room.title }}</h1>

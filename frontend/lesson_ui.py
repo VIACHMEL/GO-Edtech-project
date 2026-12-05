@@ -1,6 +1,7 @@
 """Calendar lesson rooms backed by Go authorization and scheduling."""
 
 import re
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from django.http import JsonResponse
@@ -10,7 +11,9 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods
 
 import backend_client as backend
-from learning_ui import answer_photo_urls, request_error
+from calendar_ui import lesson_events, month_url
+from learning_ui import MOSCOW, answer_photo_urls, request_error
+from reviews_ui import render_private
 from task_bank import EXAMS, SUBJECTS
 
 
@@ -18,6 +21,34 @@ def activity_id(value):
     if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) >= 2**63:
         raise backend.BackendError(400, "Выберите вариант или укажите ID задания.")
     return int(value)
+
+
+@require_GET
+def lesson_list(request, role):
+    today = datetime.now(MOSCOW).date()
+    try:
+        month = request.GET.get("month", "")
+        first = date.fromisoformat(month + "-01") if month else today.replace(day=1)
+        previous = (first - timedelta(days=1)).replace(day=1)
+        following = (first + timedelta(days=32)).replace(day=1)
+    except (ValueError, OverflowError):
+        return request_error(backend.BackendError(400, "Укажите месяц в формате ГГГГ-ММ."))
+    token = request.COOKIES.get("go_session", "")
+    try:
+        profile = backend.get_json("/api/v1/me", token)
+        if profile["role"] != role:
+            raise backend.BackendError(403, "Этот раздел недоступен для вашей роли.")
+        lessons = lesson_events(role, token, first, following)
+    except backend.BackendError as error:
+        return request_error(error)
+    return render_private(request, "lesson_list.html", {
+        "base_template": f"{role}_base.html", "profile": profile, "page_title": "Уроки",
+        "active_page": "lessons", "lessons": lessons, "first": first,
+        "previous": previous.isoformat()[:7], "following": following.isoformat()[:7],
+        "calendar_url": month_url(role, first),
+        "create_url": month_url(role, today if first <= today < following else first, new=1)
+        if role == "teacher" else "",
+    })
 
 
 @require_GET
@@ -81,7 +112,7 @@ def lesson_room(request, role, lesson):
         return request_error(error)
     response = render(request, "lesson_room.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": room["title"],
-        "active_page": "calendar", "room": room, "room_url": room_url, "teacher": teacher, "variants": variants,
+        "active_page": "lessons", "room": room, "room_url": room_url, "teacher": teacher, "variants": variants,
         "tasks": tasks, "filters": filters, "subjects": SUBJECTS, "exams": EXAMS, "error_message": error_message,
     }, status=response_status)
     response["Cache-Control"] = "no-store"

@@ -1,0 +1,32 @@
+{% extends base_template %}
+{% load tz %}
+{% block content %}
+<header class="page-heading">
+    <div><h1>Уроки</h1><p class="page-subtitle">Расписание занятий · МСК</p></div>
+    <div class="review-actions">
+        <a class="secondary-button" href="{{ calendar_url }}">Календарь</a>
+        {% if create_url %}<a class="button" href="{{ create_url }}">Запланировать занятие</a>{% endif %}
+    </div>
+</header>
+<section class="learning-panel" aria-labelledby="lessons-month">
+    <div class="calendar-toolbar">
+        <h2 id="lessons-month">{{ first|date:"F Y" }}</h2>
+        <nav class="calendar-tools" aria-label="Месяц занятий">
+            <a class="secondary-button" href="?month={{ previous }}" aria-label="Предыдущий месяц">‹</a>
+            <a class="secondary-button" href="?month={{ following }}" aria-label="Следующий месяц">›</a>
+        </nav>
+    </div>
+    <ul class="dashboard-list">
+        {% for lesson in lessons %}
+        <li>
+            <div>
+                <strong>{{ lesson.title }}</strong>
+                <p class="page-subtitle">{{ lesson.start|timezone:"Europe/Moscow"|date:"d.m, H:i" }} – {{ lesson.end_time }}{% if lesson.person %} · {{ lesson.person }}{% endif %}</p>
+            </div>
+            {% if lesson.room_url %}<a class="button" href="{{ lesson.room_url }}">Открыть урок</a>
+            {% else %}<span class="page-subtitle">Групповое занятие · по расписанию</span>{% endif %}
+        </li>
+        {% empty %}<li>В этом месяце занятий нет.</li>{% endfor %}
+    </ul>
+</section>
+{% endblock %}

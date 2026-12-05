@@ -1,9 +1,12 @@
 <div class="calendar-event{% if event.end_time %} lesson{% else %} deadline{% endif %}"{% if event.id and not compact %} id="lesson-{{ event.id }}"{% endif %}>
     <time>{{ event.time }}{% if event.end_time %}–{{ event.end_time }}{% endif %}</time>
-    {% if event.room_url %}<a href="{{ event.room_url }}" aria-label="Открыть занятие «{{ event.title }}»">{{ event.title }}</a>
+    {% if event.room_url and compact %}<a href="{{ event.room_url }}" aria-label="Открыть занятие «{{ event.title }}»">{{ event.title }}</a>
+    {% elif event.room_url %}<strong>{{ event.title }}</strong>
     {% elif event.url %}<a href="{{ event.url }}"{% if event.id %} aria-label="Изменить занятие «{{ event.title }}»"{% endif %}>{{ event.title }}</a>
     {% else %}<strong>{{ event.title }}</strong>{% endif %}
     {% if not compact %}<small>{% if event.end_time %}Занятие{% else %}Срок сдачи{% endif %}{% if event.person %} · {{ event.person }}{% endif %}</small>
     {% elif event.person %}<small>{{ event.person }}</small>{% endif %}
+    {% if event.room_url and not compact %}<a class="button" href="{{ event.room_url }}">Открыть урок</a>{% endif %}
+    {% if event.end_time and not event.room_url and not compact %}<small>Групповое занятие · по расписанию</small>{% endif %}
     {% if event.room_url and event.url and not compact %}<a class="text-link" href="{{ event.url }}" aria-label="Изменить занятие «{{ event.title }}»">Изменить расписание</a>{% endif %}
 </div>

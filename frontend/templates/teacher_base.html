@@ -33,6 +33,10 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12M5 10h2M9 10h2"/></svg>
                     Календарь
                 </a>
+                <a class="nav-link{% if active_page == 'lessons' %} active{% endif %}" href="{% url 'teacher-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="m7 6 3 2-3 2Z"/></svg>
+                    Уроки
+                </a>
                 <a class="nav-link{% if active_page == 'journal' %} active{% endif %}" href="{% url 'teacher-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>
                     <span class="nav-icon" aria-hidden="true">▤</span>Журнал занятий
                 </a>
