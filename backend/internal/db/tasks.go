@@ -2,10 +2,10 @@ package db
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"errors"
+	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -90,17 +90,17 @@ func prepareTask(t *Task) {
 	}
 
 	t.ContentHash = generateHash(t)
-}	
+}
 
-//Проделывает валидацию для пачки задач
+// Проделывает валидацию для пачки задач
 func validateAndPrepareAllTasks(tasks []*Task) error {
-    for _, t := range tasks {
-        prepareTask(t)                           
-        if err := validateTask(t); err != nil {
-            return fmt.Errorf("validation failed for task %s: %w", t.SourceURL, err)
-        }
-    }
-    return nil
+	for _, t := range tasks {
+		prepareTask(t)
+		if err := validateTask(t); err != nil {
+			return fmt.Errorf("validation failed for task %s: %w", t.SourceURL, err)
+		}
+	}
+	return nil
 }
 
 func buildTaskArgs(t *Task) []any {
@@ -122,17 +122,20 @@ func buildBatch(tasks []*Task) *pgx.Batch {
 }
 
 // Отправляет пакет заданий в БД
-func executeBatch(ctx context.Context, transaction pgx.Tx, batch *pgx.Batch, count int) error {
+func executeBatch(ctx context.Context, transaction pgx.Tx, batch *pgx.Batch, count int) ([]AddTaskResult, error) {
 	batchResults := transaction.SendBatch(ctx, batch)
 	defer batchResults.Close()
 
+	results := make([]AddTaskResult, 0, count)
 	for i := 0; i < count; i++ {
-		_, err := batchResults.Exec()
+		var res AddTaskResult
+		err := batchResults.QueryRow().Scan(&res.TaskID, &res.VersionID, &res.VersionNum, &res.WasCreated)
 		if err != nil {
-			return fmt.Errorf("failed to execute batch insert: %w", err)
+			return nil, fmt.Errorf("failed to execute batch insert: %w", err)
 		}
+		results = append(results, res)
 	}
-	return nil
+	return results, batchResults.Close()
 }
 
 // Сканирует БД по строке и заполняет структуру Task
@@ -173,103 +176,109 @@ func rowsToTasks(rows pgx.Rows) ([]*Task, error) {
 var artifactKeyRe = regexp.MustCompile(`^[a-zA-Z0-9_\-]{1,64}$`)
 
 func validateArtifactKey(key string) (string, error) {
-    if key == "" {
-        key = "main"
-    }
-    if !artifactKeyRe.MatchString(key) {
-        return key, fmt.Errorf("%w: artifact_key must match [a-zA-Z0-9_-]{1,64}", ErrValidation)
-    }
-    return key, nil
+	if key == "" {
+		key = "main"
+	}
+	if !artifactKeyRe.MatchString(key) {
+		return key, fmt.Errorf("%w: artifact_key must match [a-zA-Z0-9_-]{1,64}", ErrValidation)
+	}
+	return key, nil
 }
 
 var validArtifactTypes = map[string]bool{
-    ArtifactTypeImage: true, ArtifactTypeSVG: true, ArtifactTypeTikZ: true,
-    ArtifactTypeAttachment: true, ArtifactTypePreview: true,
+	ArtifactTypeImage: true, ArtifactTypeSVG: true, ArtifactTypeTikZ: true,
+	ArtifactTypeAttachment: true, ArtifactTypePreview: true,
 }
 
 func validateArtifactType(typ string) error {
-    if !validArtifactTypes[typ] {
-        return fmt.Errorf("%w: unknown artifact type %q", ErrValidation, typ)
-    }
-    return nil
+	if !validArtifactTypes[typ] {
+		return fmt.Errorf("%w: unknown artifact type %q", ErrValidation, typ)
+	}
+	return nil
 }
 
 var validArtifactStatuses = map[string]bool{
-    StatusPending: true, StatusDone: true, StatusFailed: true,
-    StatusAbandoned: true, StatusExternal: true,
+	StatusPending: true, StatusDone: true, StatusFailed: true,
+	StatusAbandoned: true, StatusExternal: true,
 }
 
 func validateArtifactStatus(s string) error {
-    if !validArtifactStatuses[s] {
-        return fmt.Errorf("%w: unknown artifact status %q", ErrValidation, s)
-    }
-    return nil
+	if !validArtifactStatuses[s] {
+		return fmt.Errorf("%w: unknown artifact status %q", ErrValidation, s)
+	}
+	return nil
 }
 
 func isUniqueViolation(err error) bool {
-    var pgErr *pgconn.PgError
-    return errors.As(err, &pgErr) && pgErr.Code == "23505"
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 // Добавляет задание и возвращает ID
 func (db *DB) AddTask(ctx context.Context, t *Task) (*AddTaskResult, error) {
-    prepareTask(t)
-    if err := validateTask(t); err != nil {
-        return nil, err
-    }
+	prepareTask(t)
+	if err := validateTask(t); err != nil {
+		return nil, err
+	}
 
-    var res AddTaskResult
-    err := db.Pool.QueryRow(ctx, upsertTaskQuery, buildTaskArgs(t)...).
-        Scan(&res.TaskID, &res.VersionID, &res.VersionNum, &res.WasCreated)
-    if err != nil {
-        // retry на 23505 (unique_violation от параллельной вставки version_number)
-        if isUniqueViolation(err) {
-            for i := 0; i < 3; i++ {
-                err = db.Pool.QueryRow(ctx, upsertTaskQuery, buildTaskArgs(t)...).
-                    Scan(&res.TaskID, &res.VersionID, &res.VersionNum, &res.WasCreated)
-                if err == nil {
-                    break
-                }
-                if !isUniqueViolation(err) {
-                    break
-                }
-            }
-        }
-        if err != nil {
-            return nil, fmt.Errorf("add task: %w", err)
-        }
-    }
-    return &res, nil
+	var res AddTaskResult
+	err := db.Pool.QueryRow(ctx, upsertTaskQuery, buildTaskArgs(t)...).
+		Scan(&res.TaskID, &res.VersionID, &res.VersionNum, &res.WasCreated)
+	if err != nil {
+		// retry на 23505 (unique_violation от параллельной вставки version_number)
+		if isUniqueViolation(err) {
+			for i := 0; i < 3; i++ {
+				err = db.Pool.QueryRow(ctx, upsertTaskQuery, buildTaskArgs(t)...).
+					Scan(&res.TaskID, &res.VersionID, &res.VersionNum, &res.WasCreated)
+				if err == nil {
+					break
+				}
+				if !isUniqueViolation(err) {
+					break
+				}
+			}
+		}
+		if err != nil {
+			return nil, fmt.Errorf("add task: %w", err)
+		}
+	}
+	return &res, nil
 }
 
 // сохраняет пачку заданий в одной транзакции
 func (db *DB) AddTasks(ctx context.Context, tasks []*Task) error {
+	_, err := db.AddTasksWithResults(ctx, tasks)
+	return err
+}
+
+func (db *DB) AddTasksWithResults(ctx context.Context, tasks []*Task) ([]AddTaskResult, error) {
 	if len(tasks) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	if err := validateAndPrepareAllTasks(tasks); err != nil {
-		return err
+		return nil, err
 	}
 
 	// Начинаем транзакцию
 	transaction, err := db.Pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	defer transaction.Rollback(ctx)
 
 	batch := buildBatch(tasks)
-	if err := executeBatch(ctx, transaction, batch, len(tasks)); err != nil {
-		return err
+	results, err := executeBatch(ctx, transaction, batch, len(tasks))
+	if err != nil {
+		return nil, err
 	}
 
 	// Фиксируем транзакцию
 	if err := transaction.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	return nil
+	return results, nil
 }
 
 // получить задачу по ID
@@ -282,14 +291,14 @@ func (db *DB) GetTask(ctx context.Context, id int64) (*Task, error) {
 	`
 
 	task, err := scanTask(db.Pool.QueryRow(ctx, query, id))
-	
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get task: %w", err)
 	}
-	
+
 	return task, nil
 }
 
@@ -305,7 +314,7 @@ func (db *DB) GetTasksByIDs(ctx context.Context, ids []int64) ([]*Task, error) {
 		JOIN task_versions v ON t.current_version_id = v.id
 		WHERE t.id = ANY($1)
 	`
-	
+
 	rows, err := db.Pool.Query(ctx, query, ids)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tasks by ids: %w", err)
@@ -353,7 +362,7 @@ func (db *DB) CreatePendingArtifact(ctx context.Context,
 	return nil
 }
 
-// Отмечает артефакт готовым 
+// Отмечает артефакт готовым
 // Вызывать ПОСЛЕ атомарного перемещения файла в финальное место
 // Если нужно будет брать ресурс извне, отправлять в MarkExternal
 func (db *DB) CompleteArtifact(ctx context.Context,
@@ -393,6 +402,7 @@ func (db *DB) CompleteArtifact(ctx context.Context,
 	}
 	return nil
 }
+
 // Обновляет статус конкретного артефакта
 func (db *DB) UpdateArtifactStatus(ctx context.Context,
 	versionID int64, typ, key, status string) error {

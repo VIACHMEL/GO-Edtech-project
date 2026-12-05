@@ -262,7 +262,7 @@ func selectBank(ctx context.Context, client *http.Client, root, filename string,
 	return fmt.Errorf("кандидаты закончились до заполнения всех квот")
 }
 
-func importTask(ctx context.Context, store *db.DB, client *http.Client, root string, id int, task *db.Task) error {
+func importTask(ctx context.Context, store *db.DB, client *http.Client, root string, id int, task *db.Task, report *db.ImportReport) error {
 	materials, err := saveTaskMaterials(ctx, client, root, id, task)
 	if err != nil {
 		return err
@@ -271,6 +271,7 @@ func importTask(ctx context.Context, store *db.DB, client *http.Client, root str
 	if err != nil {
 		return err
 	}
+	report.Saved(*saved)
 	if err := storeTaskMaterials(ctx, store, saved.VersionID, materials); err != nil {
 		return fmt.Errorf("версия %d записана, повторите ID %d для сохранения артефактов: %w", saved.VersionID, id, err)
 	}
@@ -279,7 +280,7 @@ func importTask(ctx context.Context, store *db.DB, client *http.Client, root str
 	return nil
 }
 
-func importRange(ctx context.Context, store *db.DB, client *http.Client, root string, start, end int) error {
+func importRange(ctx context.Context, store *db.DB, client *http.Client, root string, start, end int, report *db.ImportReport) error {
 	if start < 1 || end < start {
 		return fmt.Errorf("неверный диапазон %d-%d", start, end)
 	}
@@ -313,6 +314,7 @@ func importRange(ctx context.Context, store *db.DB, client *http.Client, root st
 			loggedProblems[id] = true
 		}
 		problemCount++
+		report.Issue(strconv.Itoa(id), "Неполное или некорректное задание в КЕГЭ")
 		fmt.Printf("ПРОБЛЕМНЫЙ ID %d: %s\n", id, reason)
 		return nil
 	}
@@ -328,6 +330,7 @@ func importRange(ctx context.Context, store *db.DB, client *http.Client, root st
 			}
 		} else if err != nil {
 			// Ограничение API / сбой сервера / сети останавливают обход.
+			report.Issue(strconv.Itoa(id), "Не удалось получить задание из КЕГЭ")
 			return fmt.Errorf("импорт остановлен на ID %d: %w", id, err)
 		} else if missing || (task.Number == 0 && task.Text == "" && task.Key == "") {
 			missingCount++
@@ -353,8 +356,9 @@ func importRange(ctx context.Context, store *db.DB, client *http.Client, root st
 					return err
 				}
 			} else {
-				if err := importTask(ctx, store, client, root, id, prepared); err != nil {
+				if err := importTask(ctx, store, client, root, id, prepared, report); err != nil {
 					// Ошибка БД — критическая, прогресс не продвигаем.
+					report.Issue(strconv.Itoa(id), "Не удалось полностью сохранить задание и материалы")
 					return fmt.Errorf("сохранение ID %d: %w", id, err)
 				}
 				savedCount++

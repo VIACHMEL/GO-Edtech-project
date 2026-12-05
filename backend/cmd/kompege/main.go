@@ -133,7 +133,12 @@ func run(args []string) error {
 		return fmt.Errorf("ошибка подключения к БД: проверьте DATABASE_URL и доступность PostgreSQL")
 	}
 	defer store.Close()
+	return store.TrackImport(ctx, "kompege.ru", func(report *db.ImportReport) error {
+		return runImport(ctx, store, client, root, args, report)
+	})
+}
 
+func runImport(ctx context.Context, store *db.DB, client *http.Client, root string, args []string, report *db.ImportReport) error {
 	if args[0] == "--range" {
 		if len(args) != 3 {
 			return fmt.Errorf("использование: --range START END")
@@ -143,7 +148,7 @@ func run(args []string) error {
 		if err1 != nil || err2 != nil {
 			return fmt.Errorf("START и END должны быть числами")
 		}
-		return importRange(ctx, store, client, root, start, end)
+		return importRange(ctx, store, client, root, start, end, report)
 	}
 
 	type taskRef struct{ id, part int }
@@ -171,10 +176,12 @@ func run(args []string) error {
 		}
 		task, missing, err := fetchWithRetry(client, id)
 		if err != nil {
+			report.Issue(strconv.Itoa(id), "Не удалось получить задание из КЕГЭ")
 			return fmt.Errorf("импорт остановлен на ID %d: %w", id, err)
 		}
 		if missing || task.Number < 1 || task.Number > 27 {
 			fmt.Printf("ID %d: отсутствует или вне ЕГЭ №1–27\n", id)
+			report.Issue(strconv.Itoa(id), "Задание отсутствует или вне ЕГЭ №1–27")
 			rejected++
 			continue
 		}
@@ -185,10 +192,12 @@ func run(args []string) error {
 		prepared, err := prepareExamTask(task, part)
 		if err != nil {
 			fmt.Printf("ID %d: ошибка подготовки: %v\n", id, err)
+			report.Issue(strconv.Itoa(id), "Не удалось подготовить задание")
 			rejected++
 			continue
 		}
-		if err := importTask(ctx, store, client, root, id, prepared); err != nil {
+		if err := importTask(ctx, store, client, root, id, prepared, report); err != nil {
+			report.Issue(strconv.Itoa(id), "Не удалось полностью сохранить задание и материалы")
 			return fmt.Errorf("импорт остановлен на ID %d: %w", id, err)
 		}
 	}

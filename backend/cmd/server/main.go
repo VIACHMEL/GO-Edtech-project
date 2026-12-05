@@ -18,6 +18,7 @@ import (
 
 func main() {
 	hash := flag.Bool("hash-password", false, "read password from stdin and print its hash")
+	adminEmail := flag.String("create-admin", "", "create an administrator by email, reading the password from stdin")
 	flag.Parse()
 	if *hash {
 		raw, err := io.ReadAll(io.LimitReader(os.Stdin, 131))
@@ -43,6 +44,14 @@ func main() {
 	if err != nil {
 		log.Fatal("Не удалось подключиться к БД: ", err)
 	}
+	defer store.Close()
+	if *adminEmail != "" {
+		if err := createAdmin(context.Background(), store, *adminEmail, os.Stdin); err != nil {
+			log.Fatal("Создание администратора: ", err)
+		}
+		fmt.Println("Администратор создан")
+		return
+	}
 	addr := os.Getenv("BACKEND_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -50,6 +59,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	sessionStore := &sessions{values: make(map[string]session)}
+	registerAdmin(mux, store)
 	account := &accountAPI{
 		store: store, sessions: sessionStore, telegram: loadTelegram(), mail: loadResetMailer(),
 		mailSlots: make(chan struct{}, 4),

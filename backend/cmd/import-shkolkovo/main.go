@@ -32,7 +32,26 @@ func run() error {
 	if *file == "" {
 		return fmt.Errorf("укажите --file")
 	}
-	data, err := os.ReadFile(*file)
+	if !*write {
+		return importFile(context.Background(), *file, nil, nil)
+	}
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		return fmt.Errorf("для записи задайте DATABASE_URL")
+	}
+	ctx := context.Background()
+	store, err := db.New(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	return store.TrackImport(ctx, "3.shkolkovo.online", func(report *db.ImportReport) error {
+		return importFile(ctx, *file, store, report)
+	})
+}
+
+func importFile(ctx context.Context, file string, store *db.DB, report *db.ImportReport) error {
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
 	}
@@ -47,35 +66,36 @@ func run() error {
 	for i, r := range records {
 		u, err := url.Parse(r.SourceURL)
 		if err != nil || u.Scheme != "https" || u.Hostname() != "3.shkolkovo.online" || r.SourceSite != "3.shkolkovo.online" || r.Subject != "math" || (r.ExamType != "oge" && r.ExamType != "ege") || r.TaskNumber < 1 || r.TaskNumber > 25 || strings.TrimSpace(r.ContentText) == "" || strings.TrimSpace(r.Answer) == "" {
-			return fmt.Errorf("строка %d: запись не соответствует контракту Школково", i+1)
+			return invalidRecord(report, i+1, "Запись не соответствует контракту Школково")
 		}
-		if _, hasLocal := r.Metadata["local_images"]; hasLocal && *write {
-			return fmt.Errorf("строка %d: локальные изображения нужно сначала сохранить в доступное хранилище", i+1)
+		if _, hasLocal := r.Metadata["local_images"]; hasLocal && store != nil {
+			return invalidRecord(report, i+1, "Сначала загрузите изображения условия в доступное хранилище")
 		}
-		if _, hasLocal := r.Metadata["solution_local_images"]; hasLocal && *write {
-			return fmt.Errorf("строка %d: локальные изображения решения нужно сначала сохранить в доступное хранилище", i+1)
+		if _, hasLocal := r.Metadata["solution_local_images"]; hasLocal && store != nil {
+			return invalidRecord(report, i+1, "Сначала загрузите изображения решения в доступное хранилище")
 		}
 		tasks = append(tasks, &db.Task{SourceURL: r.SourceURL, SourceSite: r.SourceSite, Subject: r.Subject, ExamType: r.ExamType, TaskNumber: r.TaskNumber, TaskType: r.TaskType, ContentText: r.ContentText, Answer: r.Answer, Solution: r.Solution, Metadata: r.Metadata})
 	}
-	if !*write {
+	if store == nil {
 		fmt.Printf("Проверено заданий: %d. В БД ничего не записано.\n", len(tasks))
 		return nil
 	}
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		return fmt.Errorf("для записи задайте DATABASE_URL")
-	}
-	ctx := context.Background()
-	store, err := db.New(ctx, dsn)
+	results, err := store.AddTasksWithResults(ctx, tasks)
 	if err != nil {
-		return err
-	}
-	defer store.Close()
-	if err := store.AddTasks(ctx, tasks); err != nil {
 		return fmt.Errorf("сохранение заданий: %w", err)
+	}
+	for _, result := range results {
+		report.Saved(result)
 	}
 	fmt.Printf("Обработано заданий: %d\n", len(tasks))
 	return nil
+}
+
+func invalidRecord(report *db.ImportReport, row int, reason string) error {
+	if report != nil {
+		report.Issue(fmt.Sprintf("Строка %d", row), reason)
+	}
+	return fmt.Errorf("строка %d: %s", row, reason)
 }
 
 func main() {

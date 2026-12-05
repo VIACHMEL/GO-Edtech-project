@@ -67,6 +67,10 @@ func checkPassword(password, hash string) bool {
 }
 
 func login(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions) {
+	loginForRole(w, r, store, sessions, false)
+}
+
+func loginForRole(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions, admin bool) {
 	var input struct {
 		Email    string `json:"email"`
 		Login    string `json:"login"`
@@ -98,7 +102,11 @@ func login(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessi
 		sendJSON(w, 401, map[string]string{"error": "Неверный логин, email или пароль"})
 		return
 	}
-	if credentials.Role != "teacher" && credentials.Role != "student" {
+	if admin && credentials.Role != "admin" {
+		sendJSON(w, 401, map[string]string{"error": "Неверный логин, email или пароль"})
+		return
+	}
+	if !admin && credentials.Role != "teacher" && credentials.Role != "student" {
 		sendJSON(w, 403, map[string]string{"error": "Доступ запрещён"})
 		return
 	}
