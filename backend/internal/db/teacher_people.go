@@ -12,11 +12,13 @@ import (
 )
 
 type StudentCardSettings struct {
-	Phone       string `json:"phone"`
-	Telegram    string `json:"telegram"`
-	Program     string `json:"program"`
-	Note        string `json:"note"`
-	AvatarColor string `json:"avatar_color"`
+	Phone         string `json:"phone"`
+	Telegram      string `json:"telegram"`
+	Program       string `json:"program"`
+	Note          string `json:"note"`
+	AvatarColor   string `json:"avatar_color"`
+	WeeklyMinutes *int   `json:"weekly_minutes,omitempty"`
+	RateKopecks   *int64 `json:"rate_kopecks,omitempty"`
 }
 
 type StudentCardPatch struct {
@@ -41,8 +43,18 @@ func scanStudentCard(row pgx.Row) (StudentCardSettings, error) {
 }
 
 func (db *DB) GetStudentCard(ctx context.Context, teacher, student int64) (StudentCardSettings, error) {
-	return scanStudentCard(db.Pool.QueryRow(ctx, `SELECT phone,telegram,program,note,avatar_color
-		FROM teacher_students ts WHERE `+activeStudentCard, teacher, student))
+	var card StudentCardSettings
+	err := db.Pool.QueryRow(ctx, `SELECT ts.phone,ts.telegram,ts.program,ts.note,ts.avatar_color,
+		COALESCE(p.weekly_minutes,c.weekly_minutes),COALESCE(p.rate_kopecks,c.rate_minor)
+		FROM teacher_students ts
+		LEFT JOIN journal_student_profiles p ON p.teacher_id=ts.teacher_id AND p.student_id=ts.student_id
+		LEFT JOIN crm_students c ON c.teacher_id=ts.teacher_id AND c.platform_student_id=ts.student_id
+		WHERE `+activeStudentCard, teacher, student).Scan(
+		&card.Phone, &card.Telegram, &card.Program, &card.Note, &card.AvatarColor, &card.WeeklyMinutes, &card.RateKopecks)
+	if err != nil {
+		return StudentCardSettings{}, userDBError("student card", err)
+	}
+	return card, nil
 }
 
 func (db *DB) UpdateStudentCard(ctx context.Context, teacher, student int64, patch StudentCardPatch) (StudentCardSettings, error) {

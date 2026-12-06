@@ -1,6 +1,7 @@
 """Presentation and forms for the Go lesson journal."""
 
 import re
+from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import quote, urlencode
 
 from django.shortcuts import redirect
@@ -14,7 +15,7 @@ from reviews_ui import render_private
 
 
 LESSON_STATUSES = {
-    "planned": "Запланировано", "trial": "Пробный урок",
+    "planned": "По расписанию", "trial": "Пробный урок",
     "completed": "Проведено", "cancelled": "Отменено",
 }
 PAYMENT_STATUSES = {"unmarked": "Без отметки", "paid": "Оплачено", "unpaid": "Не оплачено"}
@@ -36,7 +37,7 @@ def rate_kopecks(raw):
     raw = raw.strip().replace(",", ".")
     if not raw:
         return None
-    if not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,2})?", raw):
+    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", raw):
         raise backend.BackendError(400, "Укажите ставку в рублях с точностью до копеек.")
     rubles, _, kopecks = raw.partition(".")
     return int(rubles) * 100 + int(kopecks.ljust(2, "0"))
@@ -49,6 +50,21 @@ def rate_rubles(kopecks):
     return f"{whole}.{fraction:02d}" if fraction else str(whole)
 
 
+def study_minutes(raw):
+    raw = raw.strip().replace(",", ".")
+    if not raw:
+        return None
+    if not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,2})?", raw) or Decimal(raw) > 168:
+        raise backend.BackendError(400, "Укажите от 0 до 168 часов в неделю.")
+    return int((Decimal(raw) * 60).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def study_hours(minutes):
+    if minutes is None:
+        return ""
+    return f"{Decimal(minutes) / 60:.2f}".rstrip("0").rstrip(".")
+
+
 def save_journal(request, token, path):
     form = request.POST
     action = form.get("action")
@@ -56,6 +72,7 @@ def save_journal(request, token, path):
         backend.get_json(path, token, "PUT", {
             "expected_revision": form_number(form.get("revision", ""), minimum=0),
             "weekly_plan": form.get("weekly_plan", ""),
+            "weekly_minutes": study_minutes(form.get("weekly_hours", "")),
             "rate_kopecks": rate_kopecks(form.get("rate", "")),
         })
         return ""
@@ -87,13 +104,14 @@ def save_journal(request, token, path):
 
 
 @require_http_methods(["GET", "POST"])
-def journal(request, role, student=None):
+def journal(request, role, student=None, embedded=False):
     token = request.COOKIES.get("go_session", "")
     teacher = role == "teacher"
     path = f"/api/v1/{role}/journal"
     if student is not None:
         path += f"/{student}"
-    page_url = reverse("teacher-journal-student", args=[student]) if student is not None else reverse(f"{role}-journal")
+    embedded_url = reverse("teacher-student-detail", args=[student]) + "?tab=journal" if student is not None else ""
+    page_url = embedded_url if embedded else reverse("teacher-journal-student", args=[student]) if student is not None else reverse(f"{role}-journal")
     cursor = request.GET.get("cursor", "")
     query = "?" + urlencode({"cursor": cursor}) if cursor else ""
     error, status = "", 200
@@ -101,12 +119,14 @@ def journal(request, role, student=None):
         profile = backend.get_json("/api/v1/me", token)
         if profile["role"] != role:
             raise backend.BackendError(403, "Этот журнал недоступен для вашей роли.")
+        if not embedded and teacher and request.method == "GET":
+            return redirect(embedded_url + query.replace("?", "&", 1)) if student is not None else redirect("teacher-students")
         if request.method == "POST":
             if not teacher or student is None:
                 raise backend.BackendError(405, "В этом разделе изменения недоступны.")
             try:
                 fragment = save_journal(request, token, path)
-                return redirect(page_url + query + fragment)
+                return redirect(page_url + (query.replace("?", "&", 1) if embedded else query) + fragment)
             except backend.BackendError as failure:
                 if failure.status not in (400, 409, 413, 415):
                     raise
@@ -121,20 +141,35 @@ def journal(request, role, student=None):
     selected = data.get("student")
     if selected:
         selected["rate"] = rate_rubles(selected.get("rate_kopecks"))
+        selected["weekly_hours"] = study_hours(selected.get("weekly_minutes"))
     options = data.get("homework_options", [])
     offered = {item["id"] for item in options}
-    for row in data.get("lessons", []):
+    lessons = data.get("lessons") or []
+    for row in lessons:
         row["start"] = parse_datetime(row["start_at"])
         row["end"] = parse_datetime(row["end_at"])
-        row["status_label"] = LESSON_STATUSES.get(row["status"], "Запланировано")
+        row["status_label"] = {**LESSON_STATUSES, "in_progress": "Идёт урок"}.get(row["status"], "Запланировано")
         row["homework_label"] = HOMEWORK_STATUSES.get(row.get("homework_status"), "Не задано")
         row["payment_label"] = PAYMENT_STATUSES.get(row.get("payment"), "Без отметки")
         row["keep_homework"] = row.get("homework_id") and row["homework_id"] not in offered
     next_cursor = data.get("next_cursor")
+    catalog = [row for row in lessons if row["status"] in {"completed", "trial"}]
+    metrics = [
+        ("Проведено", len(catalog), "done"),
+        ("Часов проведено", study_hours(sum(int((row["end"] - row["start"]).total_seconds() // 60) for row in catalog)), "time"),
+        ("По расписанию", sum(row["status"] == "planned" for row in lessons), "scheduled"),
+    ]
+    if teacher:
+        metrics.append(("Оплачено", sum(row.get("payment") == "paid" for row in lessons), "paid"))
+    tabs = []
+    if embedded:
+        from people_ui import STUDENT_TABS, tabs_for
+        tabs = tabs_for(STUDENT_TABS, "journal")
     return render_private(request, "journal.html", {
-        **data, "teacher": teacher, "overview": teacher and student is None,
+        **data, "teacher": teacher, "embedded": embedded, "tabs": tabs, "metrics": metrics,
         "profile": profile, "base_template": f"{role}_base.html", "page_title": "Журнал занятий",
-        "active_page": "journal", "lesson_statuses": LESSON_STATUSES, "payment_statuses": PAYMENT_STATUSES,
+        "active_page": "students" if embedded else "journal", "lesson_statuses": LESSON_STATUSES, "payment_statuses": PAYMENT_STATUSES,
+        "terms_open": request.GET.get("terms") == "1" or bool(error and request.POST.get("action") == "student"),
         "error": error, "page_url": page_url, "first_url": page_url if cursor else "",
-        "next_url": "?" + urlencode({"cursor": next_cursor}) if next_cursor else "",
+        "next_url": "?" + urlencode({**({"tab": "journal"} if embedded else {}), "cursor": next_cursor}) if next_cursor else "",
     }, status=status)

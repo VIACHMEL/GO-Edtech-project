@@ -1,6 +1,6 @@
 """Кабинет CRM. Данные читаются и сохраняются через Go API."""
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -12,10 +12,14 @@ from django.views.decorators.http import require_http_methods
 import backend_client as backend
 from crm_forms import BILLING, KINDS, LESSON_STATUSES, STATUSES, EntryForm, PeriodForm, SettingsForm, StudentForm, as_rubles
 from pages import backend_error
+from learning_ui import MOSCOW
 
 
 API = "/api/v1/teacher/crm/"
 PAGE = "/teacher/crm/"
+TABS = {"summary": "Обзор", "students": "Ученики", "lessons": "Занятия",
+        "payments": "Оплаты", "expenses": "Расходы", "settings": "Настройки"}
+LEDGER_TABS = {"lessons": "lesson", "payments": "payment", "expenses": "expense"}
 
 
 def query_url(base, **params):
@@ -65,8 +69,7 @@ def monthly_period(request, today):
     return form, params
 
 
-def show_summary(request, ctx, token, dates):
-    summary = backend.get_json(query_url(API + "summary", **dates), token)
+def show_summary(request, ctx, token, summary):
     form = SettingsForm(request.POST if request.method == "POST" else None, initial={
         "goal": as_rubles(summary["monthly_goal_minor"]),
         "weekly_goal_minutes": summary["weekly_goal_minutes"],
@@ -75,21 +78,53 @@ def show_summary(request, ctx, token, dates):
         ctx["status"] = save_form(form, API + "settings", token, "PUT")
         if ctx["status"] is None:
             return redirect(ctx["current_url"])
-    ctx["summary"] = [
-        ("Получено", money(summary["income_minor"])),
+    ctx["settings_form"] = form
+
+
+def dashboard(ctx, summary):
+    cards = {
+        "summary": [("Получено", money(summary["income_minor"]), "green"),
+                    ("Прибыль", money(summary["net_minor"]), "green"),
+                    ("Активные ученики", summary["active_students"], "amber"),
+                    ("Проведено", hours(summary["held_minutes"]), "lilac")],
+        "students": [("Активные ученики", summary["active_students"], "green"),
+                     ("Нагрузка в неделю", hours(summary["weekly_minutes"]), "lilac"),
+                     ("План на четыре недели", money(summary["monthly_plan_minor"]), "amber")],
+        "lessons": [("Проведено занятий", summary["held_lessons"], "green"),
+                    ("Проведено часов", hours(summary["held_minutes"]), "lilac"),
+                    ("Запланировано часов", hours(summary["planned_minutes"]), "amber")],
+        "payments": [("Получено", money(summary["income_minor"]), "green"),
+                     ("Начислено", money(summary["charged_minor"]), "amber"),
+                     ("Долг на конец периода", money(summary["debt_minor"]), "rose"),
+                     ("Аванс на конец периода", money(summary["advance_minor"]), "lilac")],
+        "expenses": [("Расходы", money(summary["expense_minor"]), "rose"),
+                     ("Получено", money(summary["income_minor"]), "green"),
+                     ("Прибыль", money(summary["net_minor"]), "amber")],
+    }
+    tab = ctx["tab"]
+    ctx["metrics"] = cards.get(tab, [])
+    series = {
+        "summary": [("income", "Поступления"), ("expense", "Расходы")],
+        "students": [("held", "Проведённые занятия")],
+        "lessons": [("held", "Проведённые занятия")],
+        "payments": [("income", "Поступления")],
+        "expenses": [("expense", "Расходы")],
+    }.get(tab, [])
+    weeks = summary.get("weeks") or []
+    maximum = max((week[key] for week in weeks for key, _ in series), default=0)
+    if maximum:
+        ctx["chart_legend"] = [label for _, label in series]
+        ctx["chart"] = [
+            {"label": f'{date.fromisoformat(week["from"]):%d.%m}–{date.fromisoformat(week["to"]):%d.%m}',
+             "values": [(label, round(week[key] * 100 / maximum),
+                         week[key] if key == "held" else money(week[key])) for key, label in series]}
+            for week in weeks
+        ]
+    ctx["finance"] = [
+        ("Поступления", money(summary["income_minor"])),
         ("Расходы", money(summary["expense_minor"])),
         ("Прибыль", money(summary["net_minor"])),
-        ("Начислено за занятия", money(summary["charged_minor"])),
-        ("Проведённые занятия", f'{summary["held_lessons"]} · {hours(summary["held_minutes"])}'),
-        ("Запланированные часы", hours(summary["planned_minutes"])),
-        ("Активные ученики", summary["active_students"]),
-        ("Нагрузка в неделю", hours(summary["weekly_minutes"])),
-        ("План на четыре недели", money(summary["monthly_plan_minor"])),
-        ("Прибыль за час", money(summary["effective_rate_minor"])),
-        ("Общий долг учеников", money(summary["debt_minor"])),
-        ("Общий аванс", money(summary["advance_minor"])),
     ]
-    ctx["settings_form"] = form
 
 
 def show_students(request, ctx, token, today):
@@ -99,6 +134,7 @@ def show_students(request, ctx, token, today):
     for student in ctx["students"]:
         student["balance"] = money(abs(student["balance_minor"]))
         student["rate"] = money(student["rate_minor"])
+        student["weekly_label"] = hours(student["weekly_minutes"])
         student["status_label"] = dict(STATUSES)[student["status"]]
         student["billing_label"] = dict(BILLING)[student["billing"]]
         student["card_url"] = query_url(PAGE, tab="students", card=student["id"])
@@ -115,6 +151,8 @@ def show_students(request, ctx, token, today):
                 "paid": money(initial["paid_minor"]), "charged": money(initial["charged_minor"]),
                 "held": hours(initial["held_minutes"]), "last_paid": initial["last_paid_on"],
             }
+            if initial.get("platform_student_id") and (initial.get("profile_rate") or initial.get("profile_hours")):
+                ctx["profile_terms_url"] = f"/teacher/students/{initial['platform_student_id']}/?tab=journal&terms=1"
         initial["rate"] = as_rubles(initial["rate_minor"])
         platform = backend.get_teacher_students(status="active", token=token)["students"]
         form = StudentForm(platform, request.POST if request.method == "POST" else None, initial=initial)
@@ -129,20 +167,21 @@ def show_students(request, ctx, token, today):
 
 def show_journal(request, ctx, token, dates, today):
     student_id = id_or_none(request.GET.get("student"))
-    kind = request.GET.get("kind", "")
+    kind = LEDGER_TABS.get(ctx["tab"], request.GET.get("kind", ""))
     if kind and kind not in KINDS:
         raise Http404
     entry_id = id_or_none(request.GET.get("entry"))
     new_kind = request.GET.get("new")
     entry_path = API + "entries" + (f"/{entry_id}" if entry_id else "")
-    links = {"tab": "journal", "student": student_id, "kind": kind, **ctx["period"]}
+    links = {"tab": ctx["tab"], "student": student_id, "kind": kind, **ctx["period"]}
     header = {"tab": "journal", "student": student_id, **ctx["period"]}
     ctx.update(
         student_id=student_id, kind=kind, journal_links=[
             (label, query_url(PAGE, **header, kind=key), kind == key)
             for key, label in [("", "Все записи"), *KINDS.items()]
         ],
-        add_links=[(label, query_url(PAGE, **links, new=key)) for key, label in KINDS.items()],
+        add_links=[(label, query_url(PAGE, **links, new=key)) for key, label in KINDS.items()
+                   if ctx["tab"] not in LEDGER_TABS or key == kind],
         journal_back=query_url(PAGE, **links),
     )
     if student_id:
@@ -206,15 +245,16 @@ def show_journal(request, ctx, token, dates, today):
 @require_http_methods(["GET", "POST"])
 def teacher_crm(request):
     tab = request.GET.get("tab", "summary")
-    if tab not in ("summary", "students", "journal"):
+    if tab not in TABS and tab != "journal":
         raise Http404
     token = request.COOKIES.get("go_session", "")
-    today = date.today()
+    today = datetime.now(MOSCOW).date()
     period_form, period = monthly_period(request, today)
     ctx = {
         "tab": tab, "page_title": "CRM", "active_page": "crm", "live": True,
         "period_form": period_form, "period": period, "current_url": request.get_full_path(),
         "status": 200,
+        "tabs": [(key, label, query_url(PAGE, tab=key, **period)) for key, label in TABS.items()],
     }
     dates = {"from": period["start"], "to": period["end"]}
     try:
@@ -225,12 +265,14 @@ def teacher_crm(request):
         if period_form.is_bound and not period_form.is_valid():
             ctx["status"] = 400
         else:
+            summary = backend.get_json(query_url(API + "summary", **dates), token)
+            dashboard(ctx, summary)
             if tab == "students":
                 response = show_students(request, ctx, token, today)
-            elif tab == "journal":
+            elif tab == "journal" or tab in LEDGER_TABS:
                 response = show_journal(request, ctx, token, dates, today)
             else:
-                response = show_summary(request, ctx, token, dates)
+                response = show_summary(request, ctx, token, summary)
             if response is not None:
                 return response
     except backend.BackendError as error:

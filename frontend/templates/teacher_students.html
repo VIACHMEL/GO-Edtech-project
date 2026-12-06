@@ -35,6 +35,7 @@
                     {% include "people_icon.html" with icon="group" %}<span>{{ group.name }}</span><small>{{ group.member_count }}</small>
                 </a>{% endfor %}
             </nav>
+            <a class="text-link" href="{% url 'teacher-groups' %}">Управление группами</a>
         </aside>
         {% endif %}
         <section class="people-roster-list" aria-label="Список учеников">
@@ -92,6 +93,7 @@
             <a class="button people-open-person" href="{{ selected_student.full_url }}{% if tab != 'overview' %}?tab={{ tab }}{% endif %}">
                 {% include "people_icon.html" with icon="expand" %} Открыть на весь экран
             </a>
+            <a class="secondary-button people-open-person" href="{{ selected_student.full_url }}?tab=journal">Журнал занятий</a>
         </aside>
         {% endif %}
     </div>

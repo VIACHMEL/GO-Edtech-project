@@ -45,6 +45,17 @@ class JournalTests(SimpleTestCase):
         api.assert_called_once_with("/api/v1/me", "session")
 
     @patch("journal_ui.backend.get_json")
+    def test_journal_tab_saves_fractional_hours_and_hourly_rate(self, api):
+        api.return_value = {"id": 3, "role": "teacher"}
+        response = self.client.post("/teacher/students/9/?tab=journal", {
+            "action": "student", "revision": 0, "weekly_hours": "2,5", "rate": "1800.50",
+        })
+        self.assertRedirects(response, "/teacher/students/9/?tab=journal", fetch_redirect_response=False)
+        api.assert_called_with("/api/v1/teacher/journal/9", "session", "PUT", {
+            "expected_revision": 0, "weekly_minutes": 150, "weekly_plan": "", "rate_kopecks": 180050,
+        })
+
+    @patch("journal_ui.backend.get_json")
     @patch("journal_ui.backend.request_json")
     def test_teacher_uploads_attachment_with_explicit_visibility(self, upload, api):
         api.return_value = {"id": 3, "role": "teacher"}

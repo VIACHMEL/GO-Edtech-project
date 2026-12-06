@@ -15,9 +15,12 @@ type StudentsPage struct {
 
 const studentProjection = `
 SELECT s.id,s.platform_student_id,s.name,s.subject,s.telegram,s.vk,s.phone,s.parent_contact,s.note,
- s.status,s.billing,COALESCE(s.started_on::text,''),COALESCE(s.ended_on::text,''),s.rate_minor,s.weekly_minutes,s.revision,
- balance.paid,balance.charged,balance.paid-balance.charged,balance.last_paid,balance.held
+ s.status,s.billing,COALESCE(s.started_on::text,''),COALESCE(s.ended_on::text,''),
+ COALESCE(p.rate_kopecks,s.rate_minor),COALESCE(p.weekly_minutes,s.weekly_minutes),s.revision,
+ balance.paid,balance.charged,balance.paid-balance.charged,balance.last_paid,balance.held,
+ p.rate_kopecks IS NOT NULL,p.weekly_minutes IS NOT NULL
 FROM selected s
+LEFT JOIN journal_student_profiles p ON p.teacher_id=s.teacher_id AND p.student_id=s.platform_student_id
 CROSS JOIN LATERAL (
  SELECT COALESCE(sum(amount_minor) FILTER(WHERE kind='payment'),0)::bigint AS paid,
         COALESCE(sum(amount_minor) FILTER(WHERE lesson_status='held'),0)::bigint AS charged,
@@ -32,7 +35,8 @@ func readStudent(row pgx.Row) (Student, error) {
 	var s Student
 	err := row.Scan(&s.ID, &s.PlatformStudentID, &s.Name, &s.Subject, &s.Telegram, &s.VK, &s.Phone,
 		&s.ParentContact, &s.Note, &s.Status, &s.Billing, &s.StartedOn, &s.EndedOn, &s.RateMinor, &s.WeeklyMinutes,
-		&s.Revision, &s.PaidMinor, &s.ChargedMinor, &s.BalanceMinor, &s.LastPaidOn, &s.HeldMinutes)
+		&s.Revision, &s.PaidMinor, &s.ChargedMinor, &s.BalanceMinor, &s.LastPaidOn, &s.HeldMinutes,
+		&s.ProfileRate, &s.ProfileHours)
 	return s, storageError(err)
 }
 
@@ -108,7 +112,13 @@ func (s Store) UpdateStudent(ctx context.Context, teacher, id int64, input Stude
 	// An existing link is retained when the teacher closes the platform relationship.
 	tag, err := s.DB.Pool.Exec(ctx, `UPDATE crm_students SET platform_student_id=@platform,name=@name,subject=@subject,
  telegram=@telegram,vk=@vk,phone=@phone,parent_contact=@parent,note=@note,status=@status,billing=@billing,
- started_on=NULLIF(@started,'')::date,ended_on=NULLIF(@ended,'')::date,rate_minor=@rate,weekly_minutes=@weekly,
+ started_on=NULLIF(@started,'')::date,ended_on=NULLIF(@ended,'')::date,
+ rate_minor=CASE WHEN platform_student_id=@platform AND EXISTS (
+    SELECT 1 FROM journal_student_profiles p WHERE p.teacher_id=@teacher AND p.student_id=@platform AND p.rate_kopecks IS NOT NULL
+ ) THEN rate_minor ELSE @rate END,
+ weekly_minutes=CASE WHEN platform_student_id=@platform AND EXISTS (
+    SELECT 1 FROM journal_student_profiles p WHERE p.teacher_id=@teacher AND p.student_id=@platform AND p.weekly_minutes IS NOT NULL
+ ) THEN weekly_minutes ELSE @weekly END,
  revision=revision+1,updated_at=now()
 WHERE teacher_id=@teacher AND id=@id AND revision=@revision
  AND (@platform::bigint IS NULL OR platform_student_id=@platform OR `+activeLink+`)`, args)
@@ -131,7 +141,9 @@ WHERE teacher_id=@teacher AND id=@id AND revision=@revision
 
 func (s Store) studentRate(ctx context.Context, teacher, student int64) (int64, error) {
 	var rate int64
-	err := s.DB.Pool.QueryRow(ctx, "SELECT rate_minor FROM crm_students WHERE teacher_id=$1 AND id=$2", teacher, student).Scan(&rate)
+	err := s.DB.Pool.QueryRow(ctx, `SELECT COALESCE(p.rate_kopecks,s.rate_minor) FROM crm_students s
+ LEFT JOIN journal_student_profiles p ON p.teacher_id=s.teacher_id AND p.student_id=s.platform_student_id
+ WHERE s.teacher_id=$1 AND s.id=$2`, teacher, student).Scan(&rate)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, db.ErrNotFound
 	}

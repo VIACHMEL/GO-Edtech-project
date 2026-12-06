@@ -10,16 +10,18 @@ import (
 )
 
 type JournalStudent struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Program     string `json:"program"`
-	WeeklyPlan  string `json:"weekly_plan"`
-	RateKopecks *int64 `json:"rate_kopecks"`
-	Revision    int64  `json:"revision"`
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	Program       string `json:"program"`
+	WeeklyPlan    string `json:"weekly_plan"`
+	WeeklyMinutes *int   `json:"weekly_minutes"`
+	RateKopecks   *int64 `json:"rate_kopecks"`
+	Revision      int64  `json:"revision"`
 }
 
 type JournalProfileInput struct {
 	WeeklyPlan       string `json:"weekly_plan"`
+	WeeklyMinutes    *int   `json:"weekly_minutes"`
 	RateKopecks      *int64 `json:"rate_kopecks"`
 	ExpectedRevision int64  `json:"expected_revision"`
 }
@@ -65,9 +67,11 @@ type JournalView struct {
 	NextCursor      *int64                   `json:"next_cursor,omitempty"`
 }
 
-const journalStudentsSQL = `SELECT s.id,s.name,ts.program,COALESCE(p.weekly_plan,''),p.rate_kopecks,COALESCE(p.revision,0)
+const journalStudentsSQL = `SELECT s.id,s.name,ts.program,COALESCE(p.weekly_plan,''),
+ COALESCE(p.weekly_minutes,c.weekly_minutes),COALESCE(p.rate_kopecks,c.rate_minor),COALESCE(p.revision,0)
  FROM teacher_students ts JOIN users s ON s.id=ts.student_id AND s.status='active' AND s.role='student'
  LEFT JOIN journal_student_profiles p ON p.teacher_id=ts.teacher_id AND p.student_id=s.id
+ LEFT JOIN crm_students c ON c.teacher_id=ts.teacher_id AND c.platform_student_id=s.id
  WHERE ts.teacher_id=$1 AND ts.status='active'`
 
 func (db *DB) ListJournalStudents(ctx context.Context, teacher int64) ([]JournalStudent, error) {
@@ -91,7 +95,8 @@ func journalRows[T any](ctx context.Context, tx pgx.Tx, query string, args ...an
 func (db *DB) UpdateJournalProfile(ctx context.Context, teacher, student int64, input JournalProfileInput) error {
 	plan := strings.TrimSpace(input.WeeklyPlan)
 	if !utf8.ValidString(plan) || strings.ContainsRune(plan, 0) || utf8.RuneCountInString(plan) > 120 || input.ExpectedRevision < 0 ||
-		(input.RateKopecks != nil && (*input.RateKopecks < 0 || *input.RateKopecks > 99999999)) {
+		(input.WeeklyMinutes != nil && (*input.WeeklyMinutes < 0 || *input.WeeklyMinutes > 10080)) ||
+		(input.RateKopecks != nil && (*input.RateKopecks < 0 || *input.RateKopecks > 10000000000)) {
 		return ErrValidation
 	}
 	return db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
@@ -101,15 +106,15 @@ func (db *DB) UpdateJournalProfile(ctx context.Context, teacher, student int64, 
 			return err
 		}
 		if input.ExpectedRevision == 0 {
-			result, err := tx.Exec(ctx, `INSERT INTO journal_student_profiles(teacher_id,student_id,weekly_plan,rate_kopecks)
- VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, teacher, student, plan, input.RateKopecks)
+			result, err := tx.Exec(ctx, `INSERT INTO journal_student_profiles(teacher_id,student_id,weekly_plan,rate_kopecks,weekly_minutes)
+ VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, teacher, student, plan, input.RateKopecks, input.WeeklyMinutes)
 			if err == nil && result.RowsAffected() == 0 {
 				return ErrRevisionConflict
 			}
 			return err
 		}
-		result, err := tx.Exec(ctx, `UPDATE journal_student_profiles SET weekly_plan=$3,rate_kopecks=$4,revision=revision+1
- WHERE teacher_id=$1 AND student_id=$2 AND revision=$5`, teacher, student, plan, input.RateKopecks, input.ExpectedRevision)
+		result, err := tx.Exec(ctx, `UPDATE journal_student_profiles SET weekly_plan=$3,rate_kopecks=$4,weekly_minutes=$6,revision=revision+1
+ WHERE teacher_id=$1 AND student_id=$2 AND revision=$5`, teacher, student, plan, input.RateKopecks, input.ExpectedRevision, input.WeeklyMinutes)
 		if err == nil && result.RowsAffected() == 0 {
 			return ErrRevisionConflict
 		}
@@ -129,7 +134,9 @@ func journalLockLesson(ctx context.Context, tx pgx.Tx, teacher, student, lesson 
 }
 
 const journalLessonProjection = `SELECT l.id,l.title,l.start_at,l.end_at,l.student_id IS NOT NULL,t.name,
- COALESCE(e.status,'planned'), CASE WHEN $3='teacher' THEN COALESCE(e.payment,'unmarked') ELSE '' END,
+ COALESCE(NULLIF(e.status,'planned'),CASE WHEN l.started_at IS NOT NULL AND l.end_at<=now() THEN 'completed'
+                       WHEN l.started_at IS NOT NULL THEN 'in_progress' ELSE 'planned' END),
+ CASE WHEN $3='teacher' THEN COALESCE(e.payment,'unmarked') ELSE '' END,
  COALESCE(e.revision,0), a.id,COALESCE(w.title,''),
  CASE WHEN a.id IS NULL THEN 'unassigned'
       WHEN last.is_late AND last.status IN ('submitted','reviewed') THEN 'late'

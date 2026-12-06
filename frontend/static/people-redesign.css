@@ -15,11 +15,11 @@
 .people-heading .button { margin-top: 6px; white-space: nowrap; }
 .people-heading .page-subtitle, .people-breadcrumb { margin-top: 9px; color: var(--text-muted); }
 .people-breadcrumb a:hover { color: var(--focus); text-decoration: underline; }
-.roster-page .people-heading h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(33px, 3.5vw, 52px); font-weight: 500; }
+.roster-page .people-heading h1 { font-family: inherit; font-size: clamp(30px, 3vw, 44px); font-weight: 700; }
 .people-count, .people-connected {
     display: inline-flex; align-items: center; justify-content: center;
     border-radius: 7px; background: var(--bg-active); color: var(--text-primary);
-    font-family: "Geist", "Inter", system-ui, sans-serif; font-weight: 650;
+    font-family: inherit; font-weight: 650;
 }
 .people-count { min-width: 35px; padding: 4px 9px; margin-left: 5px; vertical-align: middle; font-size: 12px; }
 .people-connected { min-height: 38px; padding: 5px 16px; min-width: min(100%, 210px); }
@@ -53,6 +53,7 @@
 .people-group-filter a small { color: var(--text-muted); }
 .people-group-filter a:hover { background: var(--bg-hover); }
 .people-group-filter a[aria-current="page"] { background: var(--bg-active); }
+.people-group-filter > a.text-link { display: inline-flex; margin-top: 8px; }
 
 .people-table-frame { overflow-x: auto; }
 .people-table { width: 100%; border-collapse: collapse; table-layout: auto; text-align: left; }
@@ -98,6 +99,9 @@ a.people-identity:hover strong { color: var(--focus); }
 .people-tabs a { flex: none; padding: 7px 13px 8px; color: var(--text-secondary); border-bottom: 2px solid transparent; font-size: 13px; white-space: nowrap; }
 .people-tabs a:hover { background: var(--bg-hover); }
 .people-tabs a[aria-current="page"] { border-color: var(--focus); color: var(--text-primary); font-weight: 650; }
+@media (max-width: 600px) {
+    :is(.person-page > .people-tabs, .journal-heading + .people-tabs) { flex-wrap: wrap; }
+}
 .people-mobile-tabs { display: none; }
 .people-contact-list { margin: 5px 6px 0; }
 .people-contact-list div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 13px 0; border-bottom: 1px solid var(--border); }

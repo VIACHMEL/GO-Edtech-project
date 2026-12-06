@@ -73,6 +73,10 @@ class StudentForm(forms.Form):
         if attached and attached not in choices:
             choices[attached] = f"Сохранённая связь #{attached}"
         self.fields["platform_student_id"].choices = [("", "Внешний ученик"), *choices.items()]
+        for field, source in (("rate", "profile_rate"), ("weekly_minutes", "profile_hours")):
+            if self.initial.get(source):
+                self.fields[field].disabled = True
+                self.fields[field].help_text = "Меняется в учебной карточке ученика."
 
     def payload(self):
         data = self.cleaned_data.copy()

@@ -176,6 +176,25 @@ func TestTeacherCRMPostgres(t *testing.T) {
 	if final.ChargedMinor != 150001 || final.HeldMinutes != 60 || final.AdvanceMinor != 200000 || final.DebtMinor != 0 {
 		t.Fatalf("corrected report: %+v", final)
 	}
+	if len(final.Weeks) != 4 || final.Weeks[0].Held != 1 ||
+		final.Weeks[1].Income != final.IncomeMinor || final.Weeks[1].Expense != final.ExpenseMinor {
+		t.Fatalf("weekly series must use the same ledger as the report: %+v", final.Weeks)
+	}
+	if err := store.UpdateJournalProfile(ctx, teacher, studentUser, db.JournalProfileInput{
+		WeeklyMinutes: crmPtr(180), RateKopecks: crmPtr(int64(200000)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	linked := decodeCRMTest[crm.Student](t, requestCRM(t, mux, "teacher", "GET", cardPath+"?as_of=2026-02-28", nil, 200))
+	if linked.RateMinor != 200000 || linked.WeeklyMinutes != 180 {
+		t.Fatalf("linked CRM card must read the terms from the student profile: %+v", linked)
+	}
+	planned := crm.EntryInput{RequestID: "06e050b5-5321-4051-8001-000000000033", Kind: "lesson", StudentID: &id,
+		OccurredOn: "2026-02-05", DurationMinutes: crmPtr(60), LessonStatus: "planned"}
+	newLesson := decodeCRMTest[crm.Entry](t, requestCRM(t, mux, "teacher", "POST", "entries", planned, 201))
+	if newLesson.AmountMinor != 200000 {
+		t.Fatalf("new lessons must use the updated profile rate: %+v", newLesson)
+	}
 	if _, err := store.Pool.Exec(ctx, "DELETE FROM teacher_students WHERE teacher_id=$1 AND student_id=$2", teacher, studentUser); err != nil {
 		t.Fatal(err)
 	}

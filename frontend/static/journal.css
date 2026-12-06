@@ -1,6 +1,14 @@
-.journal-heading { margin-bottom: 20px; }
+.journal-heading { margin-bottom: 16px; }
 .journal-heading h1 { margin: 4px 0; }
 .journal-heading > .text-link { display: inline-block; margin-bottom: 4px; }
+.journal-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; margin-block: 18px; }
+.journal-metrics > div { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.journal-metrics > div[data-tone="done"] { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.journal-metrics > div[data-tone="paid"] { background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
+.journal-metrics span { color: var(--text-secondary); font-size: .85rem; }
+.journal-metrics strong { font-size: 1.65rem; line-height: 1.1; }
+.journal-table-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }
+.journal-table-heading :is(h2,h3) { margin: 0; }
 .journal-panel {
     min-width: 0;
     margin-bottom: 16px;
@@ -29,13 +37,18 @@
     font-size: .82rem;
 }
 .journal-tag:is([data-state="completed"], [data-state="paid"], [data-state="submitted"], [data-state="reviewed"]) {
-    border-color: var(--success);
+    border-color: transparent;
+    background: color-mix(in srgb, var(--success) 16%, var(--surface));
 }
 .journal-tag:is([data-state="late"], [data-state="overdue"], [data-state="unpaid"], [data-state="cancelled"]) {
-    border-color: var(--attention);
+    border-color: transparent;
+    background: color-mix(in srgb, var(--attention) 17%, var(--surface));
 }
-.journal-actions summary { cursor: pointer; font-weight: 650; }
-.journal-actions[open] { min-width: 0; }
+.journal-tag[data-state="in_progress"] { background: color-mix(in srgb, var(--accent) 21%, var(--surface)); }
+.journal-edit { min-height: 38px; padding: 5px 10px; }
+.journal-edit-panel { width: min(460px, calc(100% - 24px)); max-height: 85dvh; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-primary); }
+.journal-edit-panel::backdrop { background: rgb(15 17 20 / 40%); }
+.journal-edit-panel .journal-table-heading { padding: 0 0 8px; }
 .journal-form { display: grid; gap: 8px; margin-block: 10px; min-width: 0; }
 .journal-profile .journal-form {
     grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));

@@ -11,6 +11,16 @@
     {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
     {% if tab == 'overview' %}
         <section class="people-profile-section">
+            <div><h2>Учебная нагрузка и оплата</h2><p>Часы в неделю и ставка за час</p></div>
+            <div>
+                <dl class="people-fields">
+                    <div><dt>В неделю</dt><dd>{% if weekly_hours %}{{ weekly_hours }} ч{% else %}—{% endif %}</dd></div>
+                    <div><dt>За час</dt><dd>{% if hourly_rate %}{{ hourly_rate }} ₽{% else %}—{% endif %}</dd></div>
+                </dl>
+                <a class="secondary-button" href="?tab=journal&amp;terms=1">Изменить часы и ставку</a>
+            </div>
+        </section>
+        <section class="people-profile-section">
             <div><h2>Доступ к кабинету</h2><p>Приглашение и статус</p></div>
             <div><span class="people-connected">Аккаунт подключён</span><p class="people-access-account">{{ student.email|default:student.username }}</p></div>
         </section>

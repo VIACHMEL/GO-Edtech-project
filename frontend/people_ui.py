@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 import backend_client as backend
 from learning_ui import MOSCOW, request_error, teacher_homework_page, delivery_summary
+from journal_ui import journal, rate_rubles, study_hours
 from reviews_ui import render_private
 from task_bank import EXAMS, SUBJECTS
 from workspace_ui import private, teacher_profile
@@ -19,7 +20,7 @@ STUDENTS_API = "/api/v1/teacher/students"
 GROUPS_API = "/api/v1/teacher/groups"
 COLORS = ("sand", "sage", "lilac", "blue", "rose")
 COLOR_NAMES = ("Песочный", "Зелёный", "Сиреневый", "Голубой", "Розовый")
-STUDENT_TABS = {"overview": "Обзор", "homework": "Домашние работы", "boards": "Доски", "progress": "Прогресс", "notes": "Заметки"}
+STUDENT_TABS = {"overview": "Обзор", "homework": "Домашние работы", "boards": "Доски", "progress": "Прогресс", "notes": "Заметки", "journal": "Журнал занятий"}
 INSPECTOR_TABS = {"overview": "Профиль", "homework": "Работы", "boards": "Доски"}
 GROUP_TABS = {"members": "Участники", "assignments": "Задания", "schedule": "Расписание", "boards": "Доски"}
 ROSTER_PAGE_SIZE = 5
@@ -146,6 +147,8 @@ def teacher_student_detail(request, student_id):
     tab = request.GET.get("tab", "overview")
     if tab not in STUDENT_TABS:
         raise Http404("Раздел карточки не найден")
+    if tab == "journal":
+        return journal(request, "teacher", student_id, embedded=True)
     detail_path = f"{STUDENTS_API}/{student_id}"
     url = reverse("teacher-student-detail", args=[student_id])
     form_error, error_status = "", 200
@@ -172,6 +175,8 @@ def teacher_student_detail(request, student_id):
                 form_error, error_status = error.message, error.status
         if tab in ("overview", "notes"):
             extra["settings"] = backend.get_json(detail_path + "/settings", token)
+            extra["weekly_hours"] = study_hours(extra["settings"].get("weekly_minutes"))
+            extra["hourly_rate"] = rate_rubles(extra["settings"].get("rate_kopecks"))
             if request.method == "POST":
                 extra["settings"].update(values)
         elif tab == "homework":

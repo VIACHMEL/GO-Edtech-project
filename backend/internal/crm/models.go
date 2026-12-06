@@ -51,19 +51,28 @@ type Settings struct {
 type Summary struct {
 	Period
 	Settings
-	IncomeMinor        int64  `json:"income_minor"`
-	ExpenseMinor       int64  `json:"expense_minor"`
-	NetMinor           int64  `json:"net_minor"`
-	ChargedMinor       int64  `json:"charged_minor"`
-	HeldMinutes        int64  `json:"held_minutes"`
-	PlannedMinutes     int64  `json:"planned_minutes"`
-	HeldLessons        int64  `json:"held_lessons"`
-	ActiveStudents     int64  `json:"active_students"`
-	WeeklyMinutes      int64  `json:"weekly_minutes"`
-	MonthlyPlanMinor   int64  `json:"monthly_plan_minor"`
-	EffectiveRateMinor *int64 `json:"effective_rate_minor"`
-	DebtMinor          int64  `json:"debt_minor"`
-	AdvanceMinor       int64  `json:"advance_minor"`
+	IncomeMinor        int64          `json:"income_minor"`
+	ExpenseMinor       int64          `json:"expense_minor"`
+	NetMinor           int64          `json:"net_minor"`
+	ChargedMinor       int64          `json:"charged_minor"`
+	HeldMinutes        int64          `json:"held_minutes"`
+	PlannedMinutes     int64          `json:"planned_minutes"`
+	HeldLessons        int64          `json:"held_lessons"`
+	ActiveStudents     int64          `json:"active_students"`
+	WeeklyMinutes      int64          `json:"weekly_minutes"`
+	MonthlyPlanMinor   int64          `json:"monthly_plan_minor"`
+	EffectiveRateMinor *int64         `json:"effective_rate_minor"`
+	DebtMinor          int64          `json:"debt_minor"`
+	AdvanceMinor       int64          `json:"advance_minor"`
+	Weeks              []WeeklyTotals `json:"weeks"`
+}
+
+type WeeklyTotals struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Income  int64  `json:"income"`
+	Expense int64  `json:"expense"`
+	Held    int64  `json:"held"`
 }
 
 type StudentInput struct {
@@ -92,6 +101,8 @@ type Student struct {
 	BalanceMinor int64  `json:"balance_minor"`
 	LastPaidOn   string `json:"last_paid_on"`
 	HeldMinutes  int64  `json:"held_minutes"`
+	ProfileRate bool `json:"profile_rate"`
+	ProfileHours bool `json:"profile_hours"`
 }
 
 func (s *StudentInput) validate() error {
