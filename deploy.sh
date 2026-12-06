@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Запуск с компьютера разработчика, не из каталога приложения на VPS.
 usage() {
-    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 24|25 --schema-sha256 HASH]'
+    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25 --schema-sha256 HASH]'
     echo 'По умолчанию: текущий локальный HEAD. --plan проверяет коммит без сети; --yes подтверждает выкладку.'
 }
 fail() { echo "STOP: $*" >&2; exit 1; }
@@ -13,7 +13,7 @@ while (($#)); do
         --sha) (($# >= 2)) || fail 'Нужен полный SHA'; requested="$2"; shift ;;
         --yes) yes=true ;;
         --plan) plan=true ;;
-        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 24 или 25'; migrate_from="$2"; shift ;;
+        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24 или 25'; migrate_from="$2"; shift ;;
         --schema-sha256) (($# >= 2)) || fail 'Укажите SHA-256 схемы'; schema_digest="$2"; shift ;;
         --help|-h) usage; exit 0 ;;
         *) usage; fail "Неизвестный аргумент: $1" ;;
@@ -33,7 +33,7 @@ sha="${requested:-$(git rev-parse HEAD)}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Нужен полный SHA'
 [[ "$(git cat-file -t "$sha" 2>/dev/null)" == commit ]] || fail 'Коммит с указанным SHA отсутствует в локальном репозитории'
 if [[ "$migrate_from" != 0 ]]; then
-    [[ "$migrate_from" == 24 || "$migrate_from" == 25 ]] || fail 'Поддерживается подтверждённая схема 24 или 25'
+    [[ "$migrate_from" =~ ^(19|24|25)$ ]] || fail 'Поддерживается подтверждённая схема 19, 24 или 25'
     [[ "$schema_digest" =~ ^[0-9a-f]{64}$ ]] || fail 'Нужен проверенный --schema-sha256'
     last_migration="$(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E '^[0-9]{6}_.*[.]up[.]sql$' | tail -n 1)"
     [[ "$last_migration" == 000032_deleted_accounts.up.sql ]] || fail 'План рассчитан на целевую миграцию 32'
@@ -73,7 +73,7 @@ cd /tmp
 sha="$1"; archive="$2"; digest="$3"
 migrate_from="$4"; schema_digest="$5"
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
-[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^2[45]$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
+[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25)$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
 [[ "$archive" =~ ^/root/edtech-[0-9a-f]{40}-[0-9]+-[0-9]+-[0-9]+\.tar\.gz$ ]]
 app=/opt/go-edtech-stage
 release="$app/releases/$sha"
@@ -160,11 +160,18 @@ SELECT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public'
 if [[ "$migrate_from" != 0 ]]; then
     [[ "$(schema_hash)" == "$schema_digest" ]] || fail 'Схема изменилась после инвентаризации'
     markers="$(runuser -u postgres -- psql -XAt -d "$db" -v ON_ERROR_STOP=1 -c "
-    SELECT to_regclass('public.google_calendar_connections') IS NOT NULL,
+    SELECT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='attempts' AND column_name='had_deadline'),
+      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='lessons' AND column_name='started_at'),
+      to_regclass('public.reminder_operations') IS NOT NULL,
+      to_regclass('public.board_presentations') IS NOT NULL,
+      to_regclass('public.journal_lesson_entries') IS NOT NULL,
+      to_regclass('public.google_calendar_connections') IS NOT NULL,
       to_regclass('public.crm_entries') IS NOT NULL,
       to_regclass('public.task_import_runs') IS NOT NULL;")"
-    [[ "$migrate_from:$markers" == '24:t|f|f' || "$migrate_from:$markers" == '25:t|t|f' ]] ||
-        fail 'Таблицы не соответствуют указанной исходной миграции'
+    case "$migrate_from:$markers" in
+        '19:t|f|f|f|f|f|f|f'|'24:t|t|t|t|t|t|f|f'|'25:t|t|t|t|t|t|t|f') ;;
+        *) fail 'Таблицы и колонки не соответствуют указанной исходной миграции' ;;
+    esac
 fi
 [[ "$(sha256sum "$archive" | cut -d' ' -f1)" == "$digest" ]]
 gzip -t "$archive"
@@ -244,8 +251,14 @@ if [[ "$migrate_from" != 0 ]]; then
     done
     grants='GRANT SELECT, INSERT, UPDATE, DELETE ON task_import_runs, journal_covers TO edtech_stage_app;
             GRANT USAGE ON SEQUENCE task_import_runs_id_seq TO edtech_stage_app;'
-    if [[ "$migrate_from" == 24 ]]; then
+    if ((migrate_from < 25)); then
         grants+='GRANT SELECT, INSERT, UPDATE, DELETE ON crm_settings, crm_students, crm_entries TO edtech_stage_app;'
+    fi
+    if [[ "$migrate_from" == 19 ]]; then
+        grants+='GRANT SELECT, INSERT, UPDATE, DELETE ON reminder_operations, board_presentations,
+            journal_student_profiles, journal_lesson_entries, journal_materials,
+            google_calendar_connections, google_calendar_oauth, google_calendar_exports TO edtech_stage_app;
+            GRANT USAGE ON SEQUENCE journal_materials_id_seq TO edtech_stage_app;'
     fi
     runuser -u postgres -- psql -X -d "$db" -v ON_ERROR_STOP=1 --single-transaction \
         -c 'SET LOCAL search_path = public, pg_catalog;' "${migrations[@]}" -c "$grants"
