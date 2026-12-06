@@ -19,18 +19,19 @@ var (
 )
 
 type Worksheet struct {
-	Revision    int64
-	ID          int64
-	TeacherID   int64
-	Title       string
-	Subject     string
-	MaxAttempts int
-	Status      string
-	CreatedAt   time.Time
-	PublishedAt *time.Time
-	UpdatedAt   time.Time
-	Difficulty  *string
-	TaskCount   *int
+	Revision        int64
+	ID              int64
+	TeacherID       int64
+	Title           string
+	Subject         string
+	MaxAttempts     int
+	Status          string
+	CreatedAt       time.Time
+	PublishedAt     *time.Time
+	UpdatedAt       time.Time
+	Difficulty      *string
+	TaskCount       *int
+	AssignmentCount int
 }
 
 type WorksheetItem struct {
@@ -109,7 +110,7 @@ func (db *DB) GetWorksheet(ctx context.Context, teacherID, id int64) (*Worksheet
 	if err := worksheetIDs(teacherID, id); err != nil {
 		return nil, err
 	}
-	return scanWorksheet(db.Pool.QueryRow(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE id=$1 AND teacher_id=$2 AND EXISTS(SELECT 1 FROM users WHERE id=$2 AND role='teacher' AND status='active')", id, teacherID))
+	return scanWorksheet(db.Pool.QueryRow(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE id=$1 AND teacher_id=$2 AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM users WHERE id=$2 AND role='teacher' AND status='active')", id, teacherID))
 }
 
 // ListWorksheets returns only the teacher's worksheets, newest first, with keyset pagination.
@@ -117,7 +118,7 @@ func (db *DB) ListWorksheets(ctx context.Context, teacherID, beforeID int64, lim
 	return db.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, "", "", "")
 }
 
-func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID int64, limit int, status, subject, search string) ([]*Worksheet, error) {
+func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID int64, limit int, status, subject, search string, levels ...string) ([]*Worksheet, error) {
 	if teacherID <= 0 || beforeID < 0 {
 		return nil, ErrValidation
 	}
@@ -132,12 +133,23 @@ func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID in
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+`, (SELECT count(*) FROM worksheet_items WHERE worksheet_id=w.id),`+worksheetDifficultySQL+`
-		FROM worksheets w WHERE teacher_id=$1 AND ($2::bigint=0 OR id<$2)
+	var level string
+	if len(levels) > 0 {
+		level = levels[0]
+	}
+	switch level {
+	case "", "base", "advanced", "high", "unknown":
+	default:
+		return nil, ErrValidation
+	}
+	rows, err := db.Pool.Query(ctx, "SELECT "+worksheetColumns+`, (SELECT count(*) FROM worksheet_items WHERE worksheet_id=w.id),`+worksheetDifficultySQL+`,
+		(SELECT count(DISTINCT a.distribution_id) FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_id IS NULL)
+		FROM worksheets w WHERE teacher_id=$1 AND deleted_at IS NULL AND ($2::bigint=0 OR id<$2)
 		AND NOT EXISTS(SELECT 1 FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_task_id IS NOT NULL)
 		AND ($4='' OR status=$4) AND ($5='' OR subject=$5) AND ($6='' OR strpos(lower(title), lower($6)) > 0)
+		AND ($7='' OR COALESCE(`+worksheetDifficultySQL+`,'unknown')=$7)
 		AND EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND status='active')
-		ORDER BY id DESC LIMIT $3`, teacherID, beforeID, limit, status, subject, search)
+		ORDER BY id DESC LIMIT $3`, teacherID, beforeID, limit, status, subject, search, level)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +157,7 @@ func (db *DB) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID in
 	result := make([]*Worksheet, 0)
 	for rows.Next() {
 		w := new(Worksheet)
-		if err := rows.Scan(&w.ID, &w.TeacherID, &w.Title, &w.Subject, &w.Status, &w.CreatedAt, &w.PublishedAt, &w.UpdatedAt, &w.MaxAttempts, &w.Revision, &w.TaskCount, &w.Difficulty); err != nil {
+		if err := rows.Scan(&w.ID, &w.TeacherID, &w.Title, &w.Subject, &w.Status, &w.CreatedAt, &w.PublishedAt, &w.UpdatedAt, &w.MaxAttempts, &w.Revision, &w.TaskCount, &w.Difficulty, &w.AssignmentCount); err != nil {
 			return nil, worksheetError(err)
 		}
 		result = append(result, w)
@@ -165,7 +177,7 @@ func (db *DB) mutateWorksheet(ctx context.Context, teacherID, id int64, draftOnl
 	if err := activeLearningUser(ctx, tx, teacherID, "teacher"); err != nil {
 		return err
 	}
-	w, err := scanWorksheet(tx.QueryRow(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE id=$1 AND teacher_id=$2 FOR UPDATE", id, teacherID))
+	w, err := scanWorksheet(tx.QueryRow(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE id=$1 AND teacher_id=$2 AND deleted_at IS NULL FOR UPDATE", id, teacherID))
 	if err != nil {
 		return err
 	}
@@ -176,6 +188,38 @@ func (db *DB) mutateWorksheet(ctx context.Context, teacherID, id int64, draftOnl
 		return worksheetError(err)
 	}
 	return worksheetError(tx.Commit(ctx))
+}
+
+func (db *DB) DeleteWorksheet(ctx context.Context, teacherID, id int64) error {
+	return db.learningTx(ctx, teacherID, "teacher", func(tx pgx.Tx) error {
+		var deleted *time.Time
+		if err := tx.QueryRow(ctx, `SELECT deleted_at FROM worksheets WHERE id=$1 AND teacher_id=$2 FOR UPDATE`, id, teacherID).Scan(&deleted); err != nil {
+			return err
+		}
+		if deleted != nil {
+			return nil
+		}
+		_, err := tx.Exec(ctx, `UPDATE worksheets SET deleted_at=now(),status='archived',updated_at=now() WHERE id=$1`, id)
+		return err
+	})
+}
+
+type WorksheetCounts struct {
+	All       int `json:"all"`
+	Draft     int `json:"draft"`
+	Published int `json:"published"`
+	Archived  int `json:"archived"`
+}
+
+func (db *DB) CountTeacherWorksheets(ctx context.Context, teacher int64) (WorksheetCounts, error) {
+	var result WorksheetCounts
+	err := db.Pool.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE status='draft'),
+ count(*) FILTER(WHERE status='published'),count(*) FILTER(WHERE status='archived') FROM worksheets w
+ WHERE teacher_id=$1 AND deleted_at IS NULL
+ AND EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND status='active')
+ AND NOT EXISTS(SELECT 1 FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_task_id IS NOT NULL)`, teacher).
+		Scan(&result.All, &result.Draft, &result.Published, &result.Archived)
+	return result, err
 }
 
 // UpdateWorksheet changes draft metadata; a subject change must still match all selected tasks.

@@ -41,8 +41,8 @@ func (s *Service) ListWorksheets(ctx context.Context, teacherID, beforeID int64,
 	return s.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, "", "", "")
 }
 
-func (s *Service) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID int64, limit int, status, subject, search string) (WorksheetListResponse, error) {
-	wss, err := s.Store.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, status, subject, search)
+func (s *Service) ListFilteredWorksheets(ctx context.Context, teacherID, beforeID int64, limit int, status, subject, search string, levels ...string) (WorksheetListResponse, error) {
+	wss, err := s.Store.ListFilteredWorksheets(ctx, teacherID, beforeID, limit, status, subject, search, levels...)
 	if err != nil {
 		return WorksheetListResponse{}, err
 	}
@@ -50,7 +50,11 @@ func (s *Service) ListFilteredWorksheets(ctx context.Context, teacherID, beforeI
 	for _, ws := range wss {
 		dtos = append(dtos, ToWorksheetDTO(ws))
 	}
-	return WorksheetListResponse{Worksheets: dtos, Total: len(dtos)}, nil
+	counts, err := s.Store.CountTeacherWorksheets(ctx, teacherID)
+	if err != nil {
+		return WorksheetListResponse{}, err
+	}
+	return WorksheetListResponse{Worksheets: dtos, Total: len(dtos), Counts: counts}, nil
 }
 
 // изменяет название, предмет или лимит попыток черновика
@@ -117,17 +121,18 @@ func (s *Service) ReorderWorksheetItems(ctx context.Context, teacherID, id int64
 // преобразует модель варианта из БД в DTO
 func ToWorksheetDTO(ws *db.Worksheet) WorksheetDTO {
 	return WorksheetDTO{
-		Difficulty:  ws.Difficulty,
-		ID:          ws.ID,
-		Revision:    ws.Revision,
-		Title:       ws.Title,
-		Subject:     ws.Subject,
-		MaxAttempts: ws.MaxAttempts,
-		Status:      ws.Status,
-		CreatedAt:   ws.CreatedAt,
-		UpdatedAt:   ws.UpdatedAt,
-		PublishedAt: ws.PublishedAt,
-		TaskCount:   ws.TaskCount,
+		Difficulty:      ws.Difficulty,
+		ID:              ws.ID,
+		Revision:        ws.Revision,
+		Title:           ws.Title,
+		Subject:         ws.Subject,
+		MaxAttempts:     ws.MaxAttempts,
+		Status:          ws.Status,
+		CreatedAt:       ws.CreatedAt,
+		UpdatedAt:       ws.UpdatedAt,
+		PublishedAt:     ws.PublishedAt,
+		TaskCount:       ws.TaskCount,
+		AssignmentCount: ws.AssignmentCount,
 	}
 }
 

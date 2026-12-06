@@ -1,20 +1,24 @@
 package worksheetdata
 
-import "time"
+import (
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
+	"time"
+)
 
 // краткая информация о варианте (без списка задач)
 type WorksheetDTO struct {
-	Difficulty  *string    `json:"difficulty"`
-	Revision    int64      `json:"revision"`
-	ID          int64      `json:"id"`
-	Title       string     `json:"title"`
-	Subject     string     `json:"subject"`
-	MaxAttempts int        `json:"max_attempts"`
-	Status      string     `json:"status"` //"draft", "published", "archive"
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	PublishedAt *time.Time `json:"published_at"` // null, если вариант еще черновик
-	TaskCount   *int       `json:"task_count,omitempty"`
+	Difficulty      *string    `json:"difficulty"`
+	Revision        int64      `json:"revision"`
+	ID              int64      `json:"id"`
+	Title           string     `json:"title"`
+	Subject         string     `json:"subject"`
+	MaxAttempts     int        `json:"max_attempts"`
+	Status          string     `json:"status"` //"draft", "published", "archive"
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	PublishedAt     *time.Time `json:"published_at"` // null, если вариант еще черновик
+	TaskCount       *int       `json:"task_count,omitempty"`
+	AssignmentCount int        `json:"assignment_count"`
 }
 
 // позиция внутри варианта
@@ -34,8 +38,9 @@ type WorksheetDetailDTO struct {
 
 // ответ для эндпоинта со списком вариантов
 type WorksheetListResponse struct {
-	Worksheets []WorksheetDTO `json:"worksheets"`
-	Total      int            `json:"total"`
+	Worksheets []WorksheetDTO     `json:"worksheets"`
+	Total      int                `json:"total"`
+	Counts     db.WorksheetCounts `json:"counts"`
 }
 
 // тело запроса для создания нового варианта.

@@ -40,7 +40,7 @@ func worksheets(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 			return
 		}
 		query := r.URL.Query()
-		result, err := service.ListFilteredWorksheets(r.Context(), user.ID, before, limit, query.Get("status"), query.Get("subject"), query.Get("q"))
+		result, err := service.ListFilteredWorksheets(r.Context(), user.ID, before, limit, query.Get("status"), query.Get("subject"), query.Get("q"), query.Get("difficulty"))
 		if err != nil {
 			sendError(w, err)
 			return
@@ -97,6 +97,12 @@ func worksheetAction(w http.ResponseWriter, r *http.Request, store *db.DB, sessi
 		sendJSON(w, 200, result)
 	case "archive":
 		if err := service.ArchiveWorksheet(r.Context(), user.ID, id); err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, map[string]bool{"ok": true})
+	case "delete":
+		if err := store.DeleteWorksheet(r.Context(), user.ID, id); err != nil {
 			sendError(w, err)
 			return
 		}

@@ -164,6 +164,28 @@ func TestWorksheetDraftPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err = f.db.DeleteWorksheet(f.ctx, other.ID, published.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("foreign deletion: %v", err)
+	}
+	before, err := f.db.ListWorksheets(f.ctx, teacher.ID, 0, 20)
+	if err != nil || len(before) != 1 || before[0].AssignmentCount != 1 {
+		t.Fatalf("assignment count before deletion: %+v %v", before, err)
+	}
+	for range 2 {
+		if err = f.db.DeleteWorksheet(f.ctx, teacher.ID, published.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	visible, err := f.db.ListWorksheets(f.ctx, teacher.ID, 0, 20)
+	if err != nil || len(visible) != 0 {
+		t.Fatalf("deleted variant in library: %+v %v", visible, err)
+	}
+	if _, _, err = f.db.GetWorksheetEditor(f.ctx, teacher.ID, published.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted variant editor: %v", err)
+	}
+	if _, err = f.db.AssignWorksheet(f.ctx, teacher.ID, published.ID, student.ID, "dc0d2340-3d4c-4d14-bd3f-123456789013", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted variant could be assigned: %v", err)
+	}
 	attempt, err := f.db.StartOrResumeAttempt(f.ctx, student.ID, assignment.ID)
 	if err != nil {
 		t.Fatal(err)

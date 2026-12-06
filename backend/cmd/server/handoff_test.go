@@ -264,6 +264,19 @@ func TestRelatedBlocksUseProvenanceAndNeverExposeAnswersHTTP(t *testing.T) {
 		if block == nil || block.CommonText != common || len(block.Tasks) != 3 {
 			t.Fatal(block)
 		}
+		response := f.json("GET", fmt.Sprintf("/teacher/tasks?view=catalog&id=%d", ids[1]), f.tokens[f.teacher.ID], nil, 200)
+		var nested struct {
+			Tasks []struct {
+				Conditions []struct {
+					Number int    `json:"task_number"`
+					Text   string `json:"content_text"`
+				} `json:"related_conditions"`
+			} `json:"tasks"`
+		}
+		decoded(t, response, &nested)
+		if got := nested.Tasks[0].Conditions; len(got) != 2 || got[0].Number != 19 || got[0].Text != common || got[1].Number != 21 || got[1].Text != "Question 21" {
+			t.Fatalf("unexpected sibling conditions: %+v", got)
+		}
 		for i, task := range block.Tasks {
 			if task.ID != ids[i] || task.TaskNumber != 19+i {
 				t.Fatal(block)

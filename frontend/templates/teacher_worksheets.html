@@ -1,25 +1,37 @@
 {% extends "teacher_base.html" %}
 {% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'worksheets.css' %}?v=1">{% endblock %}
 {% block content %}
-<div class="records-page">
+<div class="records-page worksheet-library">
 <div class="page-heading records-heading">
-    <div><h1>Варианты</h1><p class="page-subtitle">Черновики и собранные наборы заданий</p></div>
+    <div class="worksheet-library-heading">
+        <span class="worksheet-library-icon" aria-hidden="true">▤</span>
+        <div><h1>Варианты</h1><p class="page-subtitle">Черновики и собранные наборы заданий</p></div>
+    </div>
     <div class="review-actions">
-        <a class="button" href="{% url 'teacher-generate' %}">＋ Собрать вариант</a>
+        <a class="button" href="{% url 'teacher-generate' %}">＋ Создать вариант</a>
     </div>
 </div>
 <nav class="filter-tabs records-tabs" aria-label="Статус варианта">
     {% for value, text in tabs %}<a class="filter-tab{% if status == value %} active{% endif %}" href="?status={{ value }}{% if filters_query %}&amp;{{ filters_query }}{% endif %}"{% if status == value %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}
 </nav>
+{% if counts %}<dl class="worksheet-metrics" aria-label="Количество вариантов">
+    <div><dt>Всего вариантов</dt><dd>{{ counts.all }}</dd></div>
+    <div data-status="published"><dt>Готовых</dt><dd>{{ counts.published }}</dd></div>
+    <div data-status="draft"><dt>Черновиков</dt><dd>{{ counts.draft }}</dd></div>
+    <div data-status="archived"><dt>В архиве</dt><dd>{{ counts.archived }}</dd></div>
+</dl>{% endif %}
 <form class="learning-toolbar records-filters" method="get">
     {% if status %}<input name="status" type="hidden" value="{{ status }}">{% endif %}
     <label class="records-search"><span class="visually-hidden">Название варианта</span><input class="text-input" type="search" name="q" value="{{ search }}" maxlength="200" placeholder="Название варианта"></label>
     <label><span class="visually-hidden">Предмет</span><select class="text-input" name="subject"><option value="">Все предметы</option>{% for key, label in subjects.items %}<option value="{{ key }}"{% if key == subject %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span class="visually-hidden">Сложность</span><select class="text-input" name="difficulty"><option value="">Любая сложность</option>{% for key, label in difficulties.items %}<option value="{{ key }}"{% if key == difficulty %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <button class="secondary-button" type="submit">Найти</button>
+    {% if subject or search or difficulty %}<a class="secondary-button" href="{% url 'teacher-worksheets' %}{% if status %}?status={{ status }}{% endif %}">Сбросить</a>{% endif %}
 </form>
 <section class="records-surface table-scroll worksheets-table" aria-label="Мои варианты">
     <table class="data-table">
-        <thead><tr><th scope="col">Вариант</th><th scope="col">Сложность</th><th scope="col">Задания</th><th scope="col">Обновлён</th><th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
+        <thead><tr><th scope="col">Название варианта</th><th scope="col">Сложность</th><th scope="col">Задания</th><th scope="col">Выдачи</th><th scope="col">Обновлён</th><th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
         <tbody>
             {% for item in worksheets %}
             <tr>
@@ -27,6 +39,7 @@
                     {% else %}<a href="/teacher/builder/?worksheet={{ item.id }}">{{ item.title }}</a>{% endif %}<span class="bank-meta">{{ item.subject_label }}</span></td>
                 <td><span class="worksheet-mobile-label">Сложность</span>{% if item.difficulty == 'base' or item.difficulty == 'advanced' or item.difficulty == 'high' %}<span class="record-difficulty" data-level="{{ item.difficulty }}"><i aria-hidden="true"></i>{% if item.difficulty == 'base' %}Базовая{% elif item.difficulty == 'advanced' %}Средняя{% else %}Высокая{% endif %}</span>{% else %}<span class="bank-meta">Не определена</span>{% endif %}</td>
                 <td><span class="worksheet-mobile-label">Задания</span>{{ item.task_count|default_if_none:"—" }}</td>
+                <td><span class="worksheet-mobile-label">Выдачи</span>{{ item.assignment_count|default:"—" }}</td>
                 <td><span class="worksheet-mobile-label">Обновлён, МСК</span>{{ item.updated_label|default:"—" }}</td>
                 <td><span class="worksheet-status" data-status="{{ item.status }}">{% if item.status == "draft" %}Черновик{% elif item.status == "published" %}Готов{% else %}В архиве{% endif %}</span></td>
                 <td>
@@ -39,6 +52,7 @@
                             {% if item.status == 'published' %}<a href="{% url 'teacher-assignments' %}?new=1&amp;worksheet={{ item.id }}">Назначить</a>{% endif %}
                             <button type="button" data-open-dialog="clone-{{ item.id }}">Создать копию</button>
                             {% if item.status != 'archived' %}<button type="button" data-open-dialog="archive-{{ item.id }}">В архив</button>{% endif %}
+                            <button class="worksheet-delete" type="button" data-open-dialog="delete-{{ item.id }}">Удалить</button>
                         </div>
                     </div>
                     <dialog class="learning-dialog" id="clone-{{ item.id }}">
@@ -53,10 +67,18 @@
                             <input type="hidden" name="before_id" value="{{ before_id }}"><p class="field-hint">Вариант можно будет скопировать из архива.</p><button class="button" type="submit">В архив</button>
                         </form>
                     </dialog>{% endif %}
+                    <dialog class="learning-dialog" id="delete-{{ item.id }}">
+                        <div class="learning-dialog-head"><h2>Удалить вариант?</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
+                        <form class="review-form" method="post" action="{% url 'teacher-worksheet-action' item.id 'delete' %}">{% csrf_token %}
+                            <input type="hidden" name="before_id" value="{{ before_id }}">
+                            <p>«{{ item.title }}» исчезнет из списка вариантов. Выданные работы и результаты сохранятся.</p>
+                            <button class="button" type="submit">Удалить вариант</button>
+                        </form>
+                    </dialog>
                     </div>
                 </td>
             </tr>
-            {% empty %}<tr><td colspan="6">Вариантов пока нет. Начните с банка или автоподбора.</td></tr>{% endfor %}
+            {% empty %}<tr><td colspan="7">{% if subject or search or status or difficulty %}По выбранным условиям нет вариантов.{% else %}Вариантов пока нет. Начните с банка или автоподбора.{% endif %}</td></tr>{% endfor %}
         </tbody>
     </table>
 </section>

@@ -62,7 +62,7 @@ func (db *DB) SaveWorksheetDraft(ctx context.Context, teacher, id int64, in Save
 		}
 		w, err = scanWorksheet(tx.QueryRow(ctx, "INSERT INTO worksheets(teacher_id,title,subject,max_attempts) VALUES($1,$2,$3,$4) RETURNING "+worksheetColumns, teacher, title, subject, in.MaxAttempts))
 	} else {
-		w, err = scanWorksheet(tx.QueryRow(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE id=$1 AND teacher_id=$2 FOR UPDATE", id, teacher))
+		w, err = scanWorksheet(tx.QueryRow(ctx, "SELECT "+worksheetColumns+" FROM worksheets WHERE id=$1 AND teacher_id=$2 AND deleted_at IS NULL FOR UPDATE", id, teacher))
 	}
 	if err != nil {
 		return nil, err

@@ -1,0 +1,28 @@
+.worksheet-library-heading { display: flex; align-items: center; gap: 16px; }
+.worksheet-library-icon {
+    display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 23%, var(--surface)); color: var(--text-primary);
+    font-size: 25px;
+}
+.worksheet-library .records-heading { margin-block-end: 20px; }
+.worksheet-library .records-tabs { border-bottom: 1px solid var(--border); margin-block-end: 16px; }
+.worksheet-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.worksheet-metrics > div { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.worksheet-metrics dt { color: var(--text-secondary); font-size: 13px; }
+.worksheet-metrics dd { margin: 4px 0 0; font-size: 24px; font-weight: 720; font-variant-numeric: tabular-nums; }
+.worksheet-metrics [data-status="published"] dd { color: var(--success); }
+.worksheet-library .records-filters { flex-wrap: wrap; }
+.worksheet-library .records-surface { border-radius: 14px; }
+.worksheet-library .records-surface .data-table td { min-height: 48px; }
+.worksheet-library .data-table tr:hover td { background: color-mix(in srgb, var(--bg-hover) 52%, var(--surface)); }
+.worksheet-library .worksheet-action-list .worksheet-delete { color: var(--danger); border-top: 1px solid var(--border); }
+.worksheet-library .worksheet-actions button[popovertarget] { min-width: 36px; }
+@media (max-width: 760px) {
+    .worksheet-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .worksheet-metrics > div { padding: 9px 12px; }
+    .worksheet-metrics dd { font-size: 19px; }
+    .worksheet-library-heading { gap: 9px; }
+    .worksheet-library-icon { flex-basis: 38px; height: 38px; font-size: 20px; }
+    .worksheet-library .records-filters .records-search { max-width: none; flex-basis: 100%; }
+    .worksheet-library .records-surface .data-table td { min-height: 0; }
+}
