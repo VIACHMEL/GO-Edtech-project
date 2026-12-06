@@ -1,0 +1,9 @@
+<form method="post" class="journal-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="student">
+                <input type="hidden" name="revision" value="{{ student.revision }}">
+                <label>Часов в неделю<input class="text-input" name="weekly_hours" inputmode="decimal" maxlength="6" value="{{ student.weekly_hours }}"></label>
+                <label>План занятий<input class="text-input" name="weekly_plan" maxlength="120" value="{{ student.weekly_plan }}"></label>
+                <label>Ставка за час, ₽<input class="text-input" name="rate" inputmode="decimal" maxlength="12" value="{{ student.rate }}"></label>
+                <button class="secondary-button" type="submit">Сохранить</button>
+            </form>

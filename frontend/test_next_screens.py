@@ -1,7 +1,9 @@
 import json
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from django.test import SimpleTestCase, override_settings
+
+from backend_client import BackendError
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -59,6 +61,22 @@ class NextScreenTests(SimpleTestCase):
         response = self.client.post("/teacher/worksheets/12/archive/", {"before_id": "24"})
         self.assertRedirects(response, "/teacher/worksheets/?before_id=24", fetch_redirect_response=False)
         api.assert_called_once_with("/api/v1/teacher/worksheets/12/archive", "session", "POST", None)
+
+    @patch("backend_client.get_json")
+    def test_bulk_archive_reports_partial_failure_and_stops_before_remaining_variants(self, api):
+        self.client.cookies["go_session"] = "session"
+        api.side_effect = [
+            {"id": 5, "role": "teacher"}, {}, BackendError(409, "Вариант недоступен"),
+            {"worksheets": []},
+        ]
+        response = self.client.post("/teacher/worksheets/?subject=math", {"worksheet": ["12", "13", "14"]})
+        self.assertContains(response, "Перенесено в архив 1 из 3 вариантов. Вариант недоступен", status_code=409)
+        self.assertEqual(api.call_args_list, [
+            call("/api/v1/me", "session"),
+            call("/api/v1/teacher/worksheets/12/archive", "session", "POST", None),
+            call("/api/v1/teacher/worksheets/13/archive", "session", "POST", None),
+            call("/api/v1/teacher/worksheets?limit=21&before_id=0&subject=math", "session"),
+        ])
 
     @patch("backend_client.get_json")
     def test_worksheet_actions_require_post_and_allow_only_clone_and_archive(self, api):

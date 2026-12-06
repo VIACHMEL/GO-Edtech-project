@@ -1,0 +1,22 @@
+{% for day, entries in days %}
+<div class="lesson-day">
+    <h4><time datetime="{{ day|date:'Y-m-d' }}">{% if day == today %}Сегодня, {% endif %}{{ day|date:"j E · l" }}</time></h4>
+    <ul class="lesson-day-list">
+        {% for lesson in entries %}
+        <li class="lesson-agenda-row">
+            <span class="lesson-slot"><time datetime="{{ lesson.start|date:'c' }}">{{ lesson.time }}</time><small>до {{ lesson.end_time }}</small></span>
+            <div class="lesson-agenda-info">
+                <a class="lesson-title" href="{{ lesson.room_url }}">{{ lesson.title }}</a>
+                <span>{% if lesson.individual %}Индивидуальный урок{% else %}Групповой урок{% endif %}{% if lesson.person %} · {{ lesson.person }}{% endif %}</span>
+            </div>
+            <div class="lesson-agenda-actions lesson-row-actions">
+                {% if lesson.edit_url %}<a class="secondary-button" href="{{ lesson.edit_url }}" aria-label="Изменить занятие {{ lesson.title }}">Изменить</a>{% endif %}
+                <a class="secondary-button" href="{{ lesson.room_url }}" aria-label="Открыть урок {{ lesson.title }}">Открыть урок</a>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% empty %}
+<p class="lesson-agenda-empty">{{ empty_text }}</p>
+{% endfor %}

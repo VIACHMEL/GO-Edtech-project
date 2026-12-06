@@ -37,6 +37,9 @@ type TaskNumberResultMetrics struct {
 	Subject    string `json:"subject"`
 	ExamType   string `json:"exam_type"`
 	TaskNumber *int   `json:"task_number"`
+	Correct    int    `json:"correct"`
+	Partial    int    `json:"partial"`
+	Incorrect  int    `json:"incorrect"`
 	ResultMetrics
 }
 
@@ -62,6 +65,8 @@ type ResultSummary struct {
 	NextCursor    string                    `json:"next_cursor"`
 	Daily         []ResultDay               `json:"daily"`
 	Weekly        []ResultWeek              `json:"weekly"`
+	Activity      []ResultActivityDay       `json:"activity"`
+	Solved        int                       `json:"solved"`
 	Correct       int                       `json:"correct"`
 	Timed         int                       `json:"timed"`
 	OnTime        int                       `json:"on_time"`
@@ -78,6 +83,11 @@ type ResultWeek struct {
 	Week   string `json:"week"`
 	OnTime int    `json:"on_time"`
 	Late   int    `json:"late"`
+}
+
+type ResultActivityDay struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
 }
 
 // GetResultSummary uses one statement so access, aggregates, and history agree
@@ -119,6 +129,7 @@ WITH actor AS (
 	  AND ($5::date IS NULL OR at.submitted_at < (($5::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
 ), positions AS (
 	SELECT p.id AS attempt_id, aa.score, aa.is_correct, wi.max_score AS maximum,
+		(COALESCE(aa.answer_text, '') <> '' OR (aa.answer_data IS NOT NULL AND aa.answer_data <> 'null'::jsonb)) AS answered,
 		COALESCE(NULLIF(t.subject, ''), p.subject) AS subject, COALESCE(t.exam_type, '') AS exam_type,
 		CASE WHEN t.task_number > 0 THEN t.task_number END AS task_number
 	FROM eligible p
@@ -141,7 +152,10 @@ WITH actor AS (
 	FROM attempt_metrics
 	GROUP BY GROUPING SETS ((), (student_id, student_name))
 ), task_rollups AS (
-	SELECT subject, exam_type, task_number, COUNT(*) AS count, SUM(score) AS score, SUM(maximum) AS maximum
+	SELECT subject, exam_type, task_number, COUNT(*) AS count, SUM(score) AS score, SUM(maximum) AS maximum,
+		COUNT(*) FILTER (WHERE score = maximum) AS correct,
+		COUNT(*) FILTER (WHERE score > 0 AND score < maximum) AS partial,
+		COUNT(*) FILTER (WHERE score = 0 AND maximum > 0) AS incorrect
 	FROM positions
 	GROUP BY subject, exam_type, task_number
 ), history AS (
@@ -164,7 +178,7 @@ WITH actor AS (
 	FROM rollups
 	WHERE student_id IS NOT NULL AND $2 = 'teacher'
 ), by_task_number AS (
-	SELECT subject, exam_type, task_number, count, score::text AS score, maximum::text AS maximum,
+	SELECT subject, exam_type, task_number, count, correct, partial, incorrect, score::text AS score, maximum::text AS maximum,
 		ROUND(100 * score / NULLIF(maximum, 0))::int AS percent
 	FROM task_rollups
 ), overall AS (
@@ -183,6 +197,10 @@ WITH actor AS (
 	SELECT date_trunc('week', submitted_at AT TIME ZONE 'Europe/Moscow')::date AS week,
 		COUNT(*) FILTER (WHERE NOT is_late) AS on_time, COUNT(*) FILTER (WHERE is_late) AS late
 	FROM eligible WHERE had_deadline IS TRUE GROUP BY 1 ORDER BY week DESC LIMIT 8
+), activity AS (
+	SELECT (e.submitted_at AT TIME ZONE 'Europe/Moscow')::date AS day, COUNT(*) AS count
+	FROM eligible e JOIN positions p ON p.attempt_id = e.id AND p.answered
+	GROUP BY 1 ORDER BY day DESC LIMIT 93
 )
 SELECT jsonb_build_object(
 	'summary', (SELECT to_jsonb(overall) FROM overall),
@@ -192,6 +210,8 @@ SELECT jsonb_build_object(
 	'recent', COALESCE((SELECT jsonb_agg(recent ORDER BY submitted_at, id) FROM recent), '[]'),
 	'daily', COALESCE((SELECT jsonb_agg(daily ORDER BY day, subject) FROM daily), '[]'),
 	'weekly', COALESCE((SELECT jsonb_agg(weekly ORDER BY week) FROM weekly), '[]'),
+	'activity', COALESCE((SELECT jsonb_agg(activity ORDER BY day) FROM activity), '[]'),
+	'solved', (SELECT COUNT(*) FROM positions WHERE answered),
 	'correct', (SELECT COUNT(*) FROM positions WHERE is_correct),
 	'timed', (SELECT COUNT(*) FROM eligible WHERE had_deadline IS TRUE),
 	'on_time', (SELECT COUNT(*) FROM eligible WHERE had_deadline IS TRUE AND NOT is_late),

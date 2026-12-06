@@ -14,7 +14,7 @@ class AppearanceTests(SimpleTestCase):
     def test_appearance_is_available_in_cabinet_and_on_login(self):
         self.assert_theme_picker(self.client.get("/login/"))
         with patch("backend_client.get_json", side_effect=[{"id": 4, "role": "teacher", "name": "Лев"},
-                                                           {"total": 0}, {"total": 0}, [], {"pending": 0, "activity": []}]):
+                                                           {"total": 0}, [], {"pending": 0, "activity": []}]):
             self.assert_theme_picker(self.client.get("/teacher/"))
 
     def test_solve_has_one_answer_field_shared_by_both_views(self):

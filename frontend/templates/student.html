@@ -1,37 +1,69 @@
 {% extends "student_base.html" %}
+{% load tz %}
 {% block content %}
-<div class="page-heading dashboard-heading"><div><h1>Привет, {{ profile.name }}!</h1><p class="page-subtitle">{{ today_label }} · твой учебный план</p></div></div>
-<div class="teacher-metrics dashboard-metrics student-metrics" aria-label="Учебная сводка">
-    <a href="/student/assignments/"><span>Задания</span><strong>{{ assignment_count }}</strong><small>Активные назначения</small><b aria-hidden="true">▤</b></a>
-    <a href="/student/statistics/"><span>Средний результат</span><strong>{% if results.percent is not None and results.count %}{{ results.percent }}%{% else %}—{% endif %}</strong><small>По проверенным работам</small><b aria-hidden="true">▥</b></a>
-    <a href="{{ next_lesson.url|default:'/student/calendar/' }}"><span>Ближайший урок</span><strong class="metric-action">{% if next_lesson %}{{ next_lesson.day }}, {{ next_lesson.time }}{% else %}—{% endif %}</strong>{% if next_lesson %}<small>{{ next_lesson.title }} · {{ next_lesson.minutes }} мин</small>{% endif %}<b aria-hidden="true">▦</b></a>
+<div class="study-overview">
+    <header class="study-page-heading">
+        <div><h1>Обзор</h1><p>{{ today_label }}</p></div>
+        <a class="secondary-button" href="/student/calendar/">{% include "reference_icon.html" with icon="calendar" %} Календарь</a>
+    </header>
+    <div class="study-overview-grid">
+        <div class="study-stack">
+            <section class="study-focus" aria-labelledby="study-next">
+                <h2 id="study-next">Что сделать дальше</h2>
+                {% if priority_work %}
+                    <div class="study-focus-content">
+                        <div>
+                            <span class="study-muted{% if priority_work.deadline_passed %} assignment-overdue{% endif %}">{% if priority_work.deadline_passed %}Срок истёк · {% elif priority_work.deadline %}Сдать до {% endif %}{{ priority_work.due_label }}</span>
+                            <h3>{{ priority_work.worksheet_title }}</h3>
+                            {% include "study_progress.html" with progress=priority_work.progress %}
+                        </div>
+                        {% if priority_work.attempt_status == "draft" %}
+                        <a class="button" href="/solve/?attempt={{ priority_work.attempt_id }}">Продолжить</a>
+                        {% else %}<a class="button" href="{{ priority_work.open_url }}">Открыть задание</a>{% endif %}
+                    </div>
+                {% else %}
+                    <div class="study-focus-content"><p>Сейчас нет заданий к выполнению.</p><a class="secondary-button" href="/student/assignments/">Открыть задания</a></div>
+                {% endif %}
+            </section>
+            <section class="study-panel" aria-labelledby="study-other">
+                <header class="study-panel-heading"><h2 id="study-other">Мои задания</h2><a class="text-link" href="/student/assignments/">Все задания</a></header>
+                <ul class="study-rows">
+                {% for work in current_work %}
+                    <li class="study-row">
+                        <div><a class="study-title" href="{{ work.open_url }}">{{ work.worksheet_title }}</a><span class="study-muted{% if work.deadline_passed %} assignment-overdue{% endif %}">{{ work.due_label }}</span></div>
+                        {% include "study_progress.html" with progress=work.progress %}
+                    </li>
+                {% empty %}<li class="study-empty">Других активных заданий сейчас нет.</li>{% endfor %}
+                </ul>
+                {% if pending_work %}<a class="study-queue" href="/student/assignments/?tab=pending">Работы на проверке</a>{% endif %}
+            </section>
+        </div>
+        <div class="study-stack">
+            <section class="study-panel" aria-labelledby="study-lesson">
+                <header class="study-panel-heading"><h2 id="study-lesson">Ближайший урок</h2><a class="text-link" href="{% url 'student-lessons' %}">Все уроки</a></header>
+                {% if next_lesson %}
+                    <div class="study-lesson"><div><strong>{{ next_lesson.day }}, {{ next_lesson.time }}</strong><span>{{ next_lesson.minutes }} мин · МСК</span></div><div><h3>{{ next_lesson.title }}</h3>{% if next_lesson.teacher_name %}<p>{{ next_lesson.teacher_name }}</p>{% endif %}<a class="secondary-button" href="{{ next_lesson.url }}">Открыть комнату</a></div></div>
+                {% else %}<p class="study-empty">В расписании на ближайшие две недели уроков нет.</p>{% endif %}
+            </section>
+            <section class="study-panel" aria-labelledby="study-results">
+                <header class="study-panel-heading"><h2 id="study-results">Последние результаты</h2><a class="text-link" href="{% url 'student-statistics' %}">Статистика</a></header>
+                {% if latest_results %}
+                    <ul class="study-rows">
+                    {% for row in latest_results %}
+                        <li class="study-row"><div><a class="study-title" href="{{ row.url }}">{{ row.title }}</a><time class="study-muted">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y" }}</time></div><strong class="study-score">{{ row.score }} / {{ row.maximum }}</strong></li>
+                    {% endfor %}
+                    </ul>
+                {% else %}<p class="study-empty">Здесь появятся работы с опубликованной оценкой.</p>{% endif %}
+            </section>
+        </div>
+    </div>
+    <details class="study-invite">
+        <summary>Принять приглашение</summary>
+        <form class="review-form" method="post" action="{% url 'student-accept-invitation' %}">
+            {% csrf_token %}
+            <label>Код от преподавателя <input class="text-input" name="token" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+            <div><button class="button" type="submit">Принять</button></div>
+        </form>
+    </details>
 </div>
-<div class="dashboard-grid student-dashboard">
-    <section class="bank-card dashboard-panel" aria-labelledby="student-current-heading">
-        <div class="dashboard-panel-head"><h2 id="student-current-heading">Текущие задания</h2><a href="/student/assignments/" class="secondary-button">Все задания</a></div>
-        <ul class="dashboard-list">
-        {% for work in current_work %}
-            <li><div><strong>{{ work.worksheet_title }}</strong><small>{{ work.due_label }}</small><progress value="{{ work.progress }}" max="100" aria-label="Прогресс">{{ work.progress }}%</progress> <small>{{ work.progress }}%</small></div>
-            {% if work.draft_id %}<a class="button" href="/solve/?attempt={{ work.draft_id }}">Продолжить</a>
-            {% else %}<a class="secondary-button" href="/student/assignments/?assignment={{ work.id }}">Открыть</a>{% endif %}</li>
-        {% empty %}<li class="page-subtitle">Заданий, доступных для решения, пока нет.</li>{% endfor %}
-        </ul>
-    </section>
-    <section class="bank-card dashboard-panel" aria-labelledby="student-progress-heading">
-        <h2 id="student-progress-heading">Мой прогресс</h2>
-        {% if results.count %}
-        <p class="page-subtitle">Доля баллов по опубликованным работам</p>
-        <div class="progress-ring" style="--progress:{{ results.percent|default_if_none:0 }}%"><div><strong>{{ results.percent|default_if_none:"—" }}{% if results.percent is not None %}%{% endif %}</strong><small>от максимума</small></div></div>
-        {% else %}<p class="page-subtitle">Результаты появятся после проверки работ.</p>{% endif %}
-        <a class="secondary-button" href="/student/statistics/">Открыть результаты</a>
-    </section>
-</div>
-<details class="bank-card invite-entry">
-    <summary>Принять приглашение</summary>
-    <form class="review-form" method="post" action="{% url 'student-accept-invitation' %}">
-        {% csrf_token %}
-        <label>Код от преподавателя <input class="text-input" name="token" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-        <div><button class="button" type="submit">Принять</button></div>
-    </form>
-</details>
 {% endblock %}

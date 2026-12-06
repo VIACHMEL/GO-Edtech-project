@@ -189,7 +189,7 @@ func (h crmHandler) entries(w http.ResponseWriter, r *http.Request, teacher int6
 	if err != nil || limit > 100 {
 		return db.ErrValidation
 	}
-	data, err := h.store.Entries(r.Context(), teacher, crmPeriod(r), q.Get("kind"), student, q.Get("before"), int(limit))
+	data, err := h.store.Entries(r.Context(), teacher, crmPeriod(r), q.Get("kind"), student, q.Get("before"), int(limit), q.Get("category"))
 	if err == nil {
 		sendJSON(w, 200, data)
 	}

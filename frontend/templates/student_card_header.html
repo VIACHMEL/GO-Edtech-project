@@ -1,0 +1,8 @@
+<header class="student-card-header">
+    <a class="people-breadcrumb" href="{% url 'teacher-students' %}">← Ученики</a>
+    <div class="student-card-title">
+        <h1>{{ student.name }}</h1>
+        <a class="button" href="/teacher/assignments/?new=1&amp;recipient=student:{{ student.id }}"><span aria-hidden="true">＋</span> Назначить работу</a>
+    </div>
+    {% include "people_tabs.html" with label="Карточка ученика" %}
+</header>

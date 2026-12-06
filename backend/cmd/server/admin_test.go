@@ -79,3 +79,58 @@ func TestAdminSessionIsolationAndImportDiagnostics(t *testing.T) {
 	f.json("POST", adminAPI+"logout", token, nil, 200)
 	f.json("GET", adminAPI+"overview", token, nil, 401)
 }
+
+func TestAdminAccountActionsRevokeSessionsAndKeepHistory(t *testing.T) {
+	f := connectedFixture(t)
+	ctx := context.Background()
+	const password = "admin-action-test-password"
+	registerAdmin(f.mux, f.store)
+	createOperator := func(label string) (int64, string) {
+		t.Helper()
+		address := fmt.Sprintf("%s-%d@example.invalid", label, time.Now().UnixNano())
+		if err := createAdmin(ctx, f.store, address, strings.NewReader(password)); err != nil {
+			t.Fatal(err)
+		}
+		admin, err := f.store.GetUserForLogin(ctx, address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.users = append(f.users, admin.ID)
+		token := decodeCRMTest[map[string]string](t, f.json("POST", "/admin/login", "",
+			map[string]string{"email": address, "password": password}, 200))["token"]
+		return admin.ID, token
+	}
+	adminID, operator := createOperator("operator")
+	change := func(id int64, token, action, confirm string, status int) {
+		t.Helper()
+		f.json("POST", fmt.Sprintf("/admin/users/%d/actions", id), token,
+			map[string]string{"action": action, "confirm_id": confirm}, status)
+	}
+	id := f.student.ID
+	change(id, f.tokens[f.teacher.ID], "freeze", "", 401)
+	change(adminID, operator, "freeze", "", 403)
+	otherID, otherOperator := createOperator("operator-peer")
+	change(otherID, operator, "freeze", "", 200)
+	change(adminID, otherOperator, "freeze", "", 401)
+	change(id, operator, "freeze", "", 200)
+	f.json("POST", "/login", "", map[string]string{"email": f.student.Email, "password": "fixture-password"}, 401)
+	change(id, operator, "activate", "", 200)
+	f.json("GET", "/me/account", f.tokens[id], nil, 401)
+	f.json("POST", "/login", "", map[string]string{"email": f.student.Email, "password": "fixture-password"}, 200)
+	change(id, operator, "delete", "0", 400)
+	change(id, operator, "delete", fmt.Sprint(id), 200)
+	change(id, operator, "activate", "", 404)
+	f.json("GET", fmt.Sprintf("/admin/users/%d", id), operator, nil, 404)
+	f.json("POST", "/login", "", map[string]string{"email": f.student.Email, "password": "fixture-password"}, 401)
+	user, err := f.store.GetUser(ctx, id)
+	if err != nil || user.Name != "Удалённый пользователь" || user.Email == f.student.Email || user.Status != "disabled" {
+		t.Fatalf("historical reference: user=%+v err=%v", user, err)
+	}
+	var links int
+	if err := f.store.Pool.QueryRow(ctx, "SELECT count(*) FROM teacher_students WHERE student_id=$1", id).Scan(&links); err != nil || links != 2 {
+		t.Fatalf("historical links=%d err=%v", links, err)
+	}
+	change(otherID, operator, "activate", "", 200)
+	change(adminID, operator, "freeze", "", 200)
+	f.json("GET", "/admin/overview", operator, nil, 401)
+}

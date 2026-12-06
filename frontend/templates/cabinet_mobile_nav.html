@@ -5,8 +5,8 @@
     <a href="/student/statistics/"{% if active_page == 'statistics' %} aria-current="page"{% endif %}><span aria-hidden="true">▥</span>Итоги</a>
     {% else %}
     <a href="/teacher/"{% if active_page == 'overview' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Главная</a>
-    <a href="/teacher/students/"{% if active_page == 'students' or active_page == 'groups' %} aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Ученики</a>
-    <a href="{% url 'teacher-assignments' %}"{% if active_page == 'assignments' or active_page == 'reviews' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Домашние</a>
+    <a href="/teacher/students/"{% if active_page == 'students' %} aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Ученики</a>
+    <a href="{% url 'teacher-worksheets' %}"{% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %} aria-current="location"{% endif %}><span aria-hidden="true">▤</span>Варианты</a>
     {% endif %}
     <details class="mobile-more">
         <summary><span aria-hidden="true">☰</span>Ещё</summary>
@@ -17,8 +17,7 @@
             <a href="{% url 'student-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>Журнал занятий</a>
             {% else %}
             <a href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>Банк заданий</a>
-            <a href="{% url 'teacher-worksheets' %}"{% if active_page == 'worksheets' or active_page == 'builder' %} aria-current="location"{% endif %}>Варианты</a>
-            <a href="/teacher/statistics/">Статистика</a><a href="/teacher/calendar/">Календарь</a>
+            <a href="/teacher/calendar/">Календарь</a>
             <a href="{% url 'teacher-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>Уроки</a>
             <a href="{% url 'teacher-crm' %}"{% if active_page == 'crm' %} aria-current="page"{% endif %}>CRM</a>
             {% endif %}

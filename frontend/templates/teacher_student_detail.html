@@ -1,12 +1,13 @@
 {% extends "teacher_base.html" %}
 {% load static %}
+{% block extra_head %}{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'statistics.css' %}">{% endif %}{% endblock %}
+{% block reference_head %}{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'student-statistics-reference.css' %}?v=4">{% endif %}{% endblock %}
 {% block content %}
+{% include "student_card_header.html" %}
+{% if embedded_statistics %}
+    {% include "student_statistics_card.html" %}
+{% else %}
 <div class="people-page person-page">
-    <div class="page-heading people-heading">
-        <div><h1>{{ student.name }}</h1><p class="people-breadcrumb"><a href="{% url 'teacher-students' %}">Ученики</a> / Карточка ученика</p></div>
-        <a class="button" href="/teacher/assignments/?new=1&amp;recipient=student:{{ student.id }}"><span aria-hidden="true">＋</span> Назначить работу</a>
-    </div>
-    {% include "people_tabs.html" with label="Карточка ученика" %}
     {% if saved %}<p class="form-notice" role="status">Изменения сохранены</p>{% endif %}
     {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
     {% if tab == 'overview' %}
@@ -52,47 +53,33 @@
                 {% endif %}
             </div>
         </section>
-        <section class="people-profile-section">
-            <div><h2>Заметка</h2><p>Доступна преподавателю</p></div>
-            <div><dl class="people-fields people-fields-single"><div><dt>Заметка</dt><dd>{{ settings.note|default:"—"|linebreaksbr }}</dd></div></dl>
-                <p class="people-field-actions"><a class="text-link" href="?tab=notes">Изменить заметку</a></p></div>
-        </section>
     {% elif tab == 'homework' %}
-        <section class="people-tab-panel">
-            <div class="people-section-heading"><div><h2>Домашние работы</h2><p>Активные назначения ученика</p></div><a class="secondary-button" href="{{ homework_url }}">Открыть домашние работы</a></div>
-            {% include "people_works.html" with works=works %}
-            {% if next_url %}<div class="people-pagination"><a class="secondary-button" href="{{ next_url }}">Следующие работы</a></div>{% endif %}
+        <section class="study-work" aria-labelledby="student-works-title">
+            <header class="study-panel-heading"><h2 id="student-works-title">Домашние работы</h2><a class="text-link" href="{{ homework_url }}">Открыть раздел ДЗ</a></header>
+            <nav class="study-tabs" aria-label="Статус домашних работ">
+                <a href="?tab=homework"{% if work_status == 'active' %} aria-current="page"{% endif %}>Активные</a>
+                <a href="?tab=homework&amp;work_status=completed"{% if work_status == 'completed' %} aria-current="page"{% endif %}>Завершённые</a>
+            </nav>
+            {% include "student_card_works.html" %}
+            {% if first_url or next_url %}<div class="people-pagination">{% if first_url %}<a class="secondary-button" href="{{ first_url }}">К началу</a>{% endif %}{% if next_url %}<a class="secondary-button" href="{{ next_url }}">Следующие работы</a>{% endif %}</div>{% endif %}
         </section>
     {% elif tab == 'boards' %}
         <section class="people-tab-panel">
             <div class="people-section-heading"><div><h2>Доски с занятий</h2><p>Сохранённые доски ученика</p></div></div>
             {% include "people_boards.html" with boards=boards %}
         </section>
-    {% elif tab == 'progress' %}
-        <section class="people-tab-panel">
-            <div class="people-section-heading"><div><h2>Прогресс</h2><p>Опубликованные результаты ученика</p></div><a class="secondary-button" href="{{ history_url }}">Открыть статистику</a></div>
-            <div class="people-metrics">
-                <div class="people-card"><span>Результаты</span><strong>{{ summary.count }}</strong></div>
-                <div class="people-card"><span>Баллы</span><strong>{{ summary.score }} / {{ summary.maximum }}</strong></div>
-                <div class="people-card"><span>Выполнение</span><strong>{{ summary.percent|default_if_none:"—" }}{% if summary.percent != None %}%{% endif %}</strong></div>
-            </div>
-            <div class="people-card people-table-frame">
-                <table class="people-table"><thead><tr><th scope="col">Работа</th><th scope="col">Результат</th></tr></thead><tbody>
-                {% for entry in history %}<tr><td><a class="text-link" href="{% url 'teacher-review' entry.id %}">{{ entry.title }}</a></td><td>{{ entry.score }} / {{ entry.maximum }}</td></tr>
-                {% empty %}<tr><td colspan="2" class="people-empty">Опубликованных результатов пока нет</td></tr>{% endfor %}
-                </tbody></table>
-            </div>
-        </section>
     {% else %}
-        <section class="people-profile-section">
-            <div><h2>Заметка</h2><p>Доступна преподавателю</p></div>
-            <form class="people-fields people-fields-single" method="post">
+        <section class="ref-notebook" aria-labelledby="student-notebook">
+            <div class="ref-notebook-heading"><div><h2 id="student-notebook">Заметки</h2><p>Личные записи преподавателя об ученике</p></div></div>
+            <form method="post" class="ref-notebook-form" action="?tab=notes">
                 {% csrf_token %}<input type="hidden" name="action" value="note">
-                <label>Заметка<textarea name="note" rows="6" maxlength="3000">{{ settings.note }}</textarea></label>
-                <div class="people-field-actions"><button class="button" type="submit">Сохранить заметку</button></div>
+                <label class="visually-hidden" for="student-note">Текст заметки</label>
+                <textarea id="student-note" name="note" rows="12" maxlength="3000" spellcheck="true" placeholder="Например, к чему вернуться на следующем занятии">{{ settings.note }}</textarea>
+                <footer><span>Видно только вам</span><button class="button" type="submit">Сохранить заметку</button></footer>
             </form>
         </section>
     {% endif %}
 </div>
+{% endif %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'people-redesign.js' %}" defer></script>{% endblock %}
+{% block scripts %}{% if series %}<script defer src="{% static 'statistics-chart.js' %}"></script>{% endif %}<script src="{% static 'people-redesign.js' %}" defer></script>{% endblock %}

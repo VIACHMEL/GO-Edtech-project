@@ -20,23 +20,24 @@ type EntriesPage struct {
 const entryProjection = `
 SELECT e.id,e.kind,e.student_id,COALESCE(s.name,''),e.occurred_on::text,e.amount_minor,
  e.duration_minutes,COALESCE(e.lesson_status,''),e.lesson_rate_minor,e.fixed_charge,
- e.category,e.payment_method,e.note,e.revision,e.voided_at IS NOT NULL
+ e.category,e.payment_method,e.note,e.revision,e.voided_at IS NOT NULL,e.expense_type,e.purpose
 FROM crm_entries e LEFT JOIN crm_students s ON s.teacher_id=e.teacher_id AND s.id=e.student_id
 `
 
 func readEntry(row pgx.Row) (Entry, error) {
 	var e Entry
 	err := row.Scan(&e.ID, &e.Kind, &e.StudentID, &e.StudentName, &e.OccurredOn, &e.AmountMinor, &e.DurationMinutes,
-		&e.LessonStatus, &e.LessonRateMinor, &e.FixedCharge, &e.Category, &e.PaymentMethod, &e.Note, &e.Revision, &e.Voided)
+		&e.LessonStatus, &e.LessonRateMinor, &e.FixedCharge, &e.Category, &e.PaymentMethod, &e.Note, &e.Revision, &e.Voided,
+		&e.ExpenseType, &e.Purpose)
 	return e, storageError(err)
 }
 
-func (s Store) Entries(ctx context.Context, teacher int64, period Period, kind string, student int64, before string, limit int) (EntriesPage, error) {
+func (s Store) Entries(ctx context.Context, teacher int64, period Period, kind string, student int64, before string, limit int, category string) (EntriesPage, error) {
 	result := EntriesPage{Entries: make([]Entry, 0)}
 	if err := period.Validate(); err != nil {
 		return result, err
 	}
-	if limit < 1 || limit > 100 || student < 0 ||
+	if limit < 1 || limit > 100 || student < 0 || !clean(&category, 100) || (category != "" && kind != "expense") ||
 		(kind != "" && kind != "lesson" && kind != "payment" && kind != "expense") {
 		return result, invalid("Проверьте фильтры журнала")
 	}
@@ -61,8 +62,8 @@ func (s Store) Entries(ctx context.Context, teacher int64, period Period, kind s
 	rows, err := s.DB.Pool.Query(ctx, entryProjection+`WHERE e.teacher_id=$1 AND e.voided_at IS NULL
  AND e.occurred_on BETWEEN $2::text::date AND $3::text::date
  AND ($4='' OR e.kind=$4) AND ($5=0 OR e.student_id=$5)
- AND ($7=0 OR (e.occurred_on,e.id)<($6::text::date,$7))
-ORDER BY e.occurred_on DESC,e.id DESC LIMIT $8`, teacher, period.From, period.To, kind, student, cursorDay, cursorID, limit+1)
+ AND ($7=0 OR (e.occurred_on,e.id)<($6::text::date,$7)) AND ($9='' OR e.category=$9)
+ORDER BY e.occurred_on DESC,e.id DESC LIMIT $8`, teacher, period.From, period.To, kind, student, cursorDay, cursorID, limit+1, category)
 	if err != nil {
 		return result, storageError(err)
 	}
@@ -109,7 +110,7 @@ func entryArgs(teacher int64, input EntryInput) pgx.NamedArgs {
 	return pgx.NamedArgs{"teacher": teacher, "student": input.StudentID, "kind": input.Kind,
 		"day": input.OccurredOn, "duration": input.DurationMinutes, "status": input.LessonStatus,
 		"category": input.Category, "method": input.PaymentMethod, "note": input.Note,
-		"revision": input.Revision}
+		"revision": input.Revision, "expense_type": input.ExpenseType, "purpose": input.Purpose}
 }
 
 func (s Store) CreateEntry(ctx context.Context, teacher int64, input EntryInput) (Entry, error) {
@@ -143,9 +144,9 @@ func (s Store) CreateEntry(ctx context.Context, teacher int64, input EntryInput)
 	}
 	var id int64
 	err = s.DB.Pool.QueryRow(ctx, `INSERT INTO crm_entries(teacher_id,student_id,request_id,request_digest,kind,
- occurred_on,amount_minor,duration_minutes,lesson_status,lesson_rate_minor,fixed_charge,category,payment_method,note)
+ occurred_on,amount_minor,duration_minutes,lesson_status,lesson_rate_minor,fixed_charge,category,payment_method,note,expense_type,purpose)
 VALUES(@teacher,@student,@request::text::uuid,@digest,@kind,@day::text::date,@amount,@duration,
- NULLIF(@status,''),@rate,@fixed,@category,@method,@note)
+ NULLIF(@status,''),@rate,@fixed,@category,@method,@note,@expense_type,@purpose)
 ON CONFLICT(teacher_id,request_id) DO NOTHING RETURNING id`, args).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		id, err = s.receipt(ctx, teacher, input.RequestID, digest)
@@ -190,7 +191,7 @@ func (s Store) UpdateEntry(ctx context.Context, teacher, id int64, input EntryIn
 	}
 	tag, err := s.DB.Pool.Exec(ctx, `UPDATE crm_entries SET occurred_on=@day::text::date,amount_minor=@amount,
  duration_minutes=@duration,lesson_status=NULLIF(@status,''),fixed_charge=@fixed,category=@category,
- payment_method=@method,note=@note,revision=revision+1,updated_at=now()
+ payment_method=@method,note=@note,expense_type=@expense_type,purpose=@purpose,revision=revision+1,updated_at=now()
 WHERE teacher_id=@teacher AND id=@id AND revision=@revision AND voided_at IS NULL`, args)
 	if err != nil {
 		return Entry{}, storageError(err)

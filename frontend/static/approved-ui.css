@@ -22,7 +22,7 @@
     --board-bg: #f5efdf;
 }
 
-body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px; }
+body { font-size: 15px; }
 h1, h2, h3 { font-weight: 700; }
 h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .page-subtitle { font-size: 14px; line-height: 1.5; }
@@ -98,6 +98,7 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .dashboard-actions a { display: block; padding: 8px 10px; border-radius: 7px; }
 .dashboard-actions a:hover { background: var(--bg-hover); }
 .dashboard-metrics { gap: 14px; margin: 0 0 20px; }
+.teacher-metrics.dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dashboard-metrics a { position: relative; min-height: 111px; justify-content: center; gap: 2px; padding-right: 52px; }
 .dashboard-metrics span, .dashboard-metrics small { color: var(--text-secondary); }
 .dashboard-metrics b { position: absolute; inset: 13px 13px auto auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; font-size: 17px; background: var(--bg-active); }
@@ -182,9 +183,9 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .statistics-weekly li { display: grid; gap: 3px; background: var(--bg-main); padding: 9px 11px; border-radius: 8px; }
 .settings-layout, .workspace-layout { display: grid; grid-template-columns: minmax(176px,244px) minmax(0,1fr); align-items: start; gap: 16px; }
 .settings-nav { display: grid; gap: 4px; padding: 10px; }
-.settings-nav a, .workspace-tree a { display: block; padding: 9px 12px; border-radius: 7px; }
-.settings-nav a[aria-current], .workspace-tree a[aria-current] { background: var(--bg-active); font-weight: 650; }
-.settings-nav a:hover, .workspace-tree a:hover { background: var(--bg-hover); }
+.settings-nav a { display: block; padding: 9px 12px; border-radius: 7px; }
+.settings-nav a[aria-current] { background: var(--bg-active); font-weight: 650; }
+.settings-nav a:hover { background: var(--bg-hover); }
 .settings-panel { min-height: 390px; padding: clamp(16px,2vw,24px); }
 .settings-panel h2 { font-size: 22px; }
 .settings-panel h3 { margin: 16px 0 4px; font-size: 16px; }
@@ -205,16 +206,6 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .theme-swatch.cobalt { background: linear-gradient(90deg,#22354f 23%,#2855c5 23%,#2855c5 42%,#f6f8fc 42%); }
 .theme-swatch.midnight { background: linear-gradient(90deg,#0e1623 23%,#90b5ff 23%,#90b5ff 42%,#1b273a 42%); }
 .telegram-widget-form { margin-top: 14px; }
-.workspace-tree { padding: 10px; }
-.workspace-tree h2 { font-size: 19px; padding: 6px 10px 12px; }
-.workspace-tree a { overflow-wrap: anywhere; }
-.workspace-tree a small { display: block; color: var(--text-secondary); font-size: 12px; }
-.workspace-document { min-height: 445px; padding: clamp(14px,2.2vw,27px); }
-.workspace-document-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 17px; }
-.workspace-document-head h2 { font-size: clamp(22px,2.9vw,36px); line-height: 1.17; }
-.workspace-document .workspace-materials { border-left: 0; border-right: 0; border-radius: 0; }
-.workspace-document textarea, .workspace-document .written-answer { font-size: 16px; line-height: 1.6; }
-.workspace-document .written-answer { background: var(--bg-main); padding: 15px; border-radius: 9px; }
 
 @media (max-width: 1030px) {
     .dashboard-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -255,7 +246,7 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
     .dashboard-metrics a { min-height: 94px; padding: 12px 38px 12px 11px; }
     .dashboard-metrics b { inset: 9px 9px auto auto; width: 24px; height: 24px; font-size: 14px; }
     .dashboard-metrics strong { font-size: 24px; }
-    .dashboard-metrics:not(.student-metrics) a:nth-child(even) { display: none; }
+    .teacher-metrics.dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .student-metrics a:last-child { grid-column: 1 / -1; min-height: 76px; }
     .dashboard-list li { gap: 8px; }
     .lesson-time { min-width: 49px; }
@@ -274,8 +265,4 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
     .settings-facts { grid-template-columns: 1fr; }
     .statistics-metrics > div { flex-basis: 40%; }
     .statistics-metrics > div:nth-child(2n) { border-right: 0; }
-    .workspace-tree { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
-    .workspace-tree h2 { padding: 5px; font-size: 14px; }
-    .workspace-tree a { flex: 0 0 auto; max-width: 13rem; }
-    .workspace-document { min-height: 0; }
 }

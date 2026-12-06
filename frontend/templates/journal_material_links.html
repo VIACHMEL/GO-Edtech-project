@@ -1,0 +1,7 @@
+{% if row.materials %}
+<ul class="journal-materials">
+    {% for material in row.materials %}{% if teacher or material.shared %}<li>
+        <a class="journal-tag journal-file" href="/api/v1/journal/materials/{{ material.id }}"{% if teacher %} title="{% if material.shared %}Открыт ученику{% else %}Только вам{% endif %}"{% endif %}>{% include "reference_icon.html" with icon="file" %}{{ material.name }}</a>
+    </li>{% endif %}{% endfor %}
+</ul>
+{% else %}<span aria-label="Материалов нет">—</span>{% endif %}

@@ -1,0 +1,10 @@
+<details class="homework-row-menu homework-inspector-menu">
+    <summary aria-label="Другие действия">{% include "homework_icon.html" with icon="more" %}</summary>
+    <div class="homework-menu-popup"><button type="button" data-open-dialog="withdraw-{{ work.id }}">Отозвать назначение</button></div>
+</details>
+<dialog class="learning-dialog" id="withdraw-{{ work.id }}" aria-labelledby="withdraw-title-{{ work.id }}">
+    <div class="learning-dialog-head"><h2 id="withdraw-title-{{ work.id }}">Отозвать назначение?</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
+    <p>{{ work.worksheet_title }} · {{ work.student.name }}</p>
+    <p class="field-hint">Ученик потеряет возможность продолжить решение. Сданные попытки сохранятся.</p>
+    <div class="review-actions"><form method="dialog"><button class="secondary-button">Отмена</button></form><form method="post" action="{% url 'teacher-manage-assignment' work.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% csrf_token %}<button class="secondary-button" type="submit" name="action" value="withdraw">Отозвать</button></form></div>
+</dialog>

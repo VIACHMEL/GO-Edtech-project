@@ -1,0 +1,83 @@
+{% if tab == "expenses" %}
+<header class="crm-expense-toolbar">
+    <nav aria-label="Категории расходов">{% for category in category_tabs %}
+        <a class="crm-control" href="{{ category.url }}"{% if category.active %} aria-current="page"{% endif %}>{% include "crm_icon.html" with icon=category.icon %} {{ category.label }} ({{ category.count }})</a>
+    {% endfor %}</nav>
+    <label class="crm-search" data-row-filter="crm-entries">{% include "crm_icon.html" with icon="search" %}<input type="search" data-row-search aria-label="Поиск расходов на странице" placeholder="Поиск по расходам…"></label>
+    <a class="crm-control" href="{{ expense_export_url }}">{% include "crm_icon.html" with icon="download" %} Экспорт</a>
+    {% for kind, url in add_links %}<a class="crm-control is-yellow" href="{{ url }}">{% include "crm_icon.html" with icon="plus" %} Добавить расход</a>{% endfor %}
+</header>
+{% endif %}
+<section class="crm-records">
+    {% if tab != "expenses" %}
+    <header class="crm-records-head">
+        <h2>{% if tab == "payments" %}{% include "crm_icon.html" with icon="card" %} Оплаты ({{ payments_count }}){% elif tab == "lessons" %}{% include "crm_icon.html" with icon="calendar" %} Занятия{% else %}Учёт занятий и оплат{% endif %}</h2>
+        <label class="crm-search" data-row-filter="crm-entries">{% include "crm_icon.html" with icon="search" %}<input type="search" data-row-search aria-label="Поиск в записях на странице" placeholder="{% if tab == 'payments' %}Поиск по ученику, сумме или периоду…{% else %}Поиск записи…{% endif %}"></label>
+        {% if tab == "payments" %}<button class="crm-control" data-crm-reminders>{% include "crm_icon.html" with icon="bell" %} Напомнить</button>{% endif %}
+        {% for kind, url in add_links %}
+            <a class="crm-control is-green" href="{{ url }}">{% include "crm_icon.html" with icon="plus" %} {% if kind == "payment" %}Добавить оплату{% elif kind == "lesson" %}Добавить занятие{% else %}Добавить расход{% endif %}</a>
+        {% endfor %}
+    </header>
+    {% endif %}
+    <div class="crm-table" tabindex="0" role="region" aria-label="Журнал CRM">
+        {% if tab == "payments" and not selected_student %}
+        <table aria-label="Оплаты по ученикам" data-row-table="crm-entries">
+            <thead><tr><th>Ученик</th><th>Формат оплаты</th><th>Период</th><th>Начислено</th><th>Оплачено</th><th title="Аванс на конец периода по действующей ставке">Остаток оплаченных часов</th><th>Дата оплаты</th><th>Действия</th></tr></thead>
+            <tbody>
+            {% for item in payment_rows %}
+                <tr data-filter-row>
+                    <td>{% include "crm_person.html" with person=item %}</td><td><span class="crm-pill" data-tone="amber">{{ item.billing_label }}</span></td>
+                    <td>{{ start|date:"d.m.Y" }} — {{ end|date:"d.m.Y" }}</td><td>{{ item.charge_display }}</td><td class="crm-money">{{ item.paid_display }}</td>
+                    <td><span class="crm-pill" data-tone="{% if item.advance_empty %}rose{% else %}green{% endif %}">{{ item.advance }}</span></td><td>{{ item.last_paid_on }}</td>
+                    <td><details class="crm-row-menu crm-dropdown"><summary aria-label="Действия: {{ item.name }}">{% include "crm_icon.html" with icon="more" %}</summary>
+                        <ul class="crm-popup"><li><a href="{{ item.add_url }}">Добавить оплату</a></li><li><a href="{{ item.journal_url }}">История оплат</a></li></ul></details></td>
+                </tr>
+            {% empty %}<tr><td colspan="8">За выбранный период записей нет.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% elif tab == "expenses" %}
+        <table aria-label="Расходы" data-row-table="crm-entries">
+            <thead><tr><th aria-sort="descending"><button class="crm-sort" data-crm-sort>Дата <span aria-hidden="true">▾</span></button></th><th>Категория</th><th>Описание</th><th>Сумма</th><th>Способ оплаты</th><th>Проект / назначение</th><th>Действия</th></tr></thead>
+            <tbody>
+            {% for entry in entries %}
+                <tr data-filter-row data-crm-date="{{ entry.occurred_on }}">
+                    <td>{{ entry.date_label }}</td><td><span class="crm-pill" data-category="{{ entry.icon }}">{% include "crm_icon.html" with icon=entry.icon %} {{ entry.category }}</span></td>
+                    <td>{{ entry.note|default:"—" }}</td><td class="crm-money">{{ entry.amount }}</td>
+                    <td>{% if entry.payment_method %}{% include "crm_icon.html" with icon="card" %} {{ entry.payment_method }}{% else %}—{% endif %}</td>
+                    <td>{% if entry.purpose %}<span class="crm-pill" data-tone="plain">{{ entry.purpose }}</span>{% else %}—{% endif %}</td>
+                    <td><a class="crm-inline-action" href="{{ entry.edit_url }}" aria-label="Изменить расход за {{ entry.date_label }}">{% include "crm_icon.html" with icon="edit" %}</a>
+                        <details class="crm-row-menu crm-dropdown"><summary aria-label="Действия с расходом за {{ entry.date_label }}">{% include "crm_icon.html" with icon="more" %}</summary>
+                            <ul class="crm-popup"><li><a href="{{ entry.edit_url }}">Изменить или отменить расход</a></li></ul>
+                        </details></td>
+                </tr>
+            {% empty %}<tr><td colspan="7">За выбранный период записей нет.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <table aria-label="Журнал CRM" data-row-table="crm-entries">
+            <thead><tr><th>Дата</th><th>Запись</th><th>Ученик</th><th>Сумма</th><th>Способ оплаты</th><th>Комментарий</th><th>Действия</th></tr></thead>
+            <tbody>
+            {% for entry in entries %}
+                <tr data-filter-row>
+                    <td>{{ entry.date_label }}</td><td>{{ entry.label }}{% if entry.duration_minutes %}<br>{{ entry.status_label }} · {{ entry.duration_minutes }} мин{% endif %}{% if entry.category %}<br>{{ entry.category }}{% endif %}</td>
+                    <td>{{ entry.student_name|default:"—" }}</td><td class="crm-money">{{ entry.amount }}</td><td>{{ entry.payment_method|default:"—" }}</td><td>{{ entry.note|default:"—" }}</td>
+                    <td><a class="crm-inline-action" href="{{ entry.edit_url }}" aria-label="Изменить запись за {{ entry.date_label }}">{% include "crm_icon.html" with icon="edit" %}</a></td>
+                </tr>
+            {% empty %}<tr><td colspan="7">За выбранный период записей нет.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+    <p data-row-empty="crm-entries" class="crm-empty" hidden>На этой странице совпадений нет.</p>
+</section>
+{% if tab == "payments" %}
+<dialog data-crm-reminder-dialog class="crm-dialog" aria-labelledby="crm-reminder-title">
+    <h2 id="crm-reminder-title">Напоминание об оплате</h2>
+    {% for item in reminders %}<div class="crm-reminder">
+        <label for="crm-reminder-{{ item.id }}">{{ item.name }}</label>
+        <textarea id="crm-reminder-{{ item.id }}" readonly rows="3">Здравствуйте! Напоминаю об оплате занятий. Задолженность за проведённые занятия на {{ end|date:"d.m.Y" }} составляет {{ item.amount }}.</textarea>
+        <button type="button" class="crm-control" data-crm-copy>Скопировать текст</button>
+    </div>{% empty %}<p>Задолженности на конец периода нет.</p>{% endfor %}
+    <form method="dialog"><button class="crm-control">Закрыть</button></form>
+</dialog>
+{% endif %}

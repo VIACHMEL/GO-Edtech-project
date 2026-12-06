@@ -223,6 +223,10 @@ def calendar_page(request, role):
                 students=students, groups=groups, lesson=lesson, day=selected,
                 data=request.POST if writing else None,
             )
+            if not writing and lesson is None:
+                recipient = request.GET.get("recipient", "")
+                if recipient and recipient in form.recipient_details:
+                    form.initial["recipient"] = recipient
             if writing:
                 with timezone.override(MOSCOW):
                     valid = form.is_valid()

@@ -1,0 +1,38 @@
+<tr data-filter-row data-title="{{ work.worksheet_title }}" data-deadline="{% if delivery.deadline_mixed or work.local_deadline %}dated{% else %}undated{% endif %}"{% if forloop.first %} class="homework-highlight"{% endif %}>
+    <td>
+        <div class="homework-record"><span class="homework-record-icon">{% include "homework_icon.html" with icon="code" %}</span><div>
+            <a href="{{ work.open_url }}">{{ work.worksheet_title }}</a>{% include "homework_subject.html" %}
+        </div></div>
+    </td>
+    <td data-label="Кому назначена">
+        {% if delivery.recipient_count > 1 %}
+        <details class="homework-recipient-list">
+            <summary aria-label="Получателей: {{ delivery.recipient_count }}">{% include "homework_icon.html" with icon="users" %} {{ delivery.recipient_count }} {{ delivery.recipient_label }}</summary>
+            <ul>{% for recipient in delivery.recipients %}<li data-homework-name="{{ recipient.student.name|default:'Ученик' }}">
+                <a class="text-link" href="{{ recipient.open_url }}">{{ recipient.student.name|default:"Ученик" }}</a>
+                {% include "homework_status.html" with work=recipient %}
+                {% include "homework_progress.html" with work=recipient %}
+            </li>{% endfor %}</ul>
+        </details>
+        {% else %}
+        <a class="homework-person-link" data-homework-name="{{ work.student.name|default:'Ученик' }}" href="{{ work.open_url }}">{% include "homework_student.html" %}</a>
+        {% endif %}
+    </td>
+    <td data-label="Срок сдачи">{% if delivery.deadline_mixed %}Разные сроки{% else %}{{ work.local_deadline|default:"Без срока" }}{% endif %}</td>
+    <td data-label="Статус">
+        {% if delivery.recipient_count > 1 %}<span class="homework-status" data-state="{% if delivery.submitted_count %}submitted{% endif %}">{% include "homework_icon.html" with icon="check" %}Сдали {{ delivery.submitted_count }} из {{ delivery.recipient_count }}</span>
+        {% else %}{% include "homework_status.html" %}{% if homework_tab != 'deliveries' %}{% include "homework_progress.html" %}{% endif %}{% endif %}
+    </td>
+    <td><div class="homework-row-actions">
+        <a class="secondary-button homework-action" href="{{ work.open_url }}"{% if homework_tab != 'deliveries' %} aria-label="Открыть работу"{% endif %}>{% include "homework_icon.html" with icon="open" %}Открыть</a>
+        <details class="homework-row-menu">
+            <summary aria-label="Другие действия">{% include "homework_icon.html" with icon="more" %}</summary>
+            <div class="homework-menu-popup">
+                <a href="{{ work.open_url }}">Получатели</a>
+                <a href="{{ work.open_url }}&amp;section=history">История попыток</a>
+                {% if work.worksheet_id %}<a href="{{ work.open_url }}&amp;section=tasks">Задания варианта</a>{% endif %}
+                {% if work.worksheet_id %}<a href="?new=1&amp;worksheet={{ work.worksheet_id }}">Назначить ещё</a>{% endif %}
+            </div>
+        </details>
+    </div></td>
+</tr>

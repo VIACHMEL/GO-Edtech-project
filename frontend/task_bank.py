@@ -18,6 +18,7 @@ SUBJECTS = {"math": "Математика", "informatics": "Информатик
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
 EXAMS = {"ege": "ЕГЭ", "oge": "ОГЭ"}
 DIFFICULTIES = {"base": "Базовый", "advanced": "Средний", "high": "Сложный", "unknown": "Сложность не указана"}
+WORKSHEET_DIFFICULTIES = {"base": "Базовая", "advanced": "Средняя", "high": "Высокая", "unknown": "Не определена"}
 WORKSHEET_TITLE_LIMIT = 200
 CATALOG_SORTS = {
     "number": "Номер задания",
@@ -281,7 +282,7 @@ def valid_worksheet_cursor(value):
     return len(value) <= 19 and value.isascii() and value.isdecimal() and int(value) < 2**63
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 def teacher_worksheets(request):
     before = request.GET.get("before_id", "0")
     if not valid_worksheet_cursor(before):
@@ -292,28 +293,46 @@ def teacher_worksheets(request):
     search = request.GET.get("q", "").strip()
     difficulty = request.GET.get("difficulty", "")
     options = {key: value for key, value in {"status": status, "subject": subject, "q": search, "difficulty": difficulty}.items() if value}
+    archive_error = ""
+    response_status = 200
     try:
         profile = teacher_profile(token)
+        if request.method == "POST":
+            requested_ids = request.POST.getlist("worksheet")
+            if not requested_ids or len(requested_ids) > 20 or any(not valid_worksheet_cursor(value) or int(value) == 0 for value in requested_ids):
+                raise backend.BackendError(400, "Выберите до 20 вариантов для переноса в архив.")
+            selected = list(dict.fromkeys(map(int, requested_ids)))
+            for completed, worksheet_id in enumerate(selected):
+                try:
+                    backend.get_json(f"/api/v1/teacher/worksheets/{worksheet_id}/archive", token, "POST", None)
+                except backend.BackendError as error:
+                    archive_error = f"Перенесено в архив {completed} из {len(selected)} вариантов. {error.message}"
+                    response_status = error.status
+                    break
+            if not archive_error:
+                page_query = urlencode({**options, **({"before_id": before} if before != "0" else {})})
+                return redirect("/teacher/worksheets/" + ("?" + page_query if page_query else ""))
         result = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "before_id": before, **options}), token)
     except backend.BackendError as error:
+        if archive_error:
+            return request_error(backend.BackendError(response_status, archive_error))
         return request_error(error)
     worksheets = result["worksheets"]
     for worksheet in worksheets:
         worksheet["subject_label"] = SUBJECTS.get(worksheet["subject"], worksheet["subject"])
+        worksheet["difficulty_label"] = WORKSHEET_DIFFICULTIES.get(worksheet.get("difficulty"), WORKSHEET_DIFFICULTIES["unknown"])
         worksheet["clone_title"] = f"Копия · {worksheet['title']}"[:WORKSHEET_TITLE_LIMIT]
         if worksheet.get("updated_at"):
             worksheet["updated_label"] = parse_datetime(worksheet["updated_at"]).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
     response = render(request, "teacher_worksheets.html", {
         "profile": profile, "page_title": "Варианты", "active_page": "worksheets",
         "worksheets": worksheets[:20], "total": result.get("total"),
-        "counts": result.get("counts"), "difficulty": difficulty, "difficulties": DIFFICULTIES,
+        "difficulty": difficulty, "difficulties": WORKSHEET_DIFFICULTIES,
         "first_url": "?" + urlencode(options) if before != "0" else "",
         "next_url": "?" + urlencode({**options, "before_id": worksheets[19]["id"]}) if len(worksheets) > 20 else "",
-        "status": status, "subject": subject, "search": search, "subjects": SUBJECTS,
-        "tabs": (("", "Все варианты"), ("draft", "Черновики"), ("published", "Готовые"), ("archived", "Архив")),
-        "filters_query": urlencode({key: value for key, value in options.items() if key != "status"}),
-        "before_id": before, "title_limit": WORKSHEET_TITLE_LIMIT,
-    })
+        "subject": subject, "search": search, "subjects": SUBJECTS,
+        "before_id": before, "title_limit": WORKSHEET_TITLE_LIMIT, "archive_error": archive_error,
+    }, status=response_status)
     response["Cache-Control"] = "no-store"
     return response
 

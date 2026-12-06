@@ -1,2 +1,0 @@
-<label>Предмет<input name="subject" maxlength="120" value="{{ form_subject|default:'' }}" placeholder="Математика"></label>
-<label>Экзамен<select name="exam"><option value="">Без экзамена</option>{% for key, label in exams.items %}<option value="{{ key }}"{% if form_exam == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

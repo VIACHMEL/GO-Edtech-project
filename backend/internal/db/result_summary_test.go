@@ -125,6 +125,9 @@ func TestPublishedResultSummaryIntegration(t *testing.T) {
 		len(result.History) != 2 || result.History[0].ID != latest || len(result.Recent) != 0 {
 		t.Fatalf("teacher period, aggregate, and latest result: %+v", result)
 	}
+	if result.Solved != 3 || len(result.Activity) != 1 || result.Activity[0] != (ResultActivityDay{Day: "2026-11-29", Count: 3}) {
+		t.Fatalf("submitted activity should count only answered tasks on the Moscow date: %+v", result.Activity)
+	}
 	if len(result.ByTaskNumber) != 3 ||
 		result.ByTaskNumber[0].TaskNumber != nil || result.ByTaskNumber[0].Count != 4 ||
 		result.ByTaskNumber[1].TaskNumber == nil || *result.ByTaskNumber[1].TaskNumber != 5 || result.ByTaskNumber[1].ExamType != "ege" ||

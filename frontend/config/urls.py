@@ -1,6 +1,6 @@
 from account_ui import account_settings, password_request, password_reset, telegram_page
-from admin_ui import admin_cabinet, admin_login, admin_logout
-from people_ui import teacher_group_detail, teacher_groups, teacher_invite, teacher_student_detail, teacher_students
+from admin_ui import admin_account_action, admin_cabinet, admin_login, admin_logout
+from people_ui import teacher_invite, teacher_student_detail, teacher_students
 from django.urls import path
 
 from pages import login, logout, account
@@ -15,10 +15,9 @@ from learning_ui import (
     save_answer, save_worksheet, start_attempt, student_assignments, submit_attempt, teacher_assignment_progress,
     teacher_assignments, upload_answer_photo,
 )
-from reviews_ui import attempt_photo, create_correction, publish_result, review_answer, student_result, teacher_review, teacher_reviews
+from reviews_ui import attempt_photo, create_correction, publish_result, review_answer, review_selection, student_result, teacher_review, teacher_reviews
 from statistics_ui import result_history
 from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheet_action, teacher_worksheets
-from workspace_ui import teacher_workspace, teacher_workspace_download
 from journal_ui import journal
 
 
@@ -28,6 +27,7 @@ urlpatterns = [
     path("admin/", admin_cabinet, name="admin-overview"),
     path("admin/users/", admin_cabinet, {"section": "users"}, name="admin-users"),
     path("admin/users/<int:user_id>/", admin_cabinet, {"section": "users"}, name="admin-user"),
+    path("admin/users/<int:user_id>/actions/", admin_account_action, name="admin-account-action"),
     path("admin/imports/", admin_cabinet, {"section": "imports"}, name="admin-imports"),
     path("login/", login),
     path("login/help/", password_request, name="login-help"),
@@ -41,11 +41,10 @@ urlpatterns = [
     path("teacher/students/", teacher_students, name="teacher-students"),
     path("teacher/students/<int:student_id>/", teacher_student_detail, name="teacher-student-detail"),
     path("teacher/students/invite/", teacher_invite, name="teacher-invite"),
-    path("teacher/groups/", teacher_groups, name="teacher-groups"),
-    path("teacher/groups/<int:group_id>/", teacher_group_detail, name="teacher-group-detail"),
     path("teacher/reviews/", teacher_reviews, name="teacher-reviews"),
     path("teacher/reviews/<int:attempt>/", teacher_review, name="teacher-review"),
     path("teacher/reviews/<int:attempt>/answers/<int:item>/", review_answer, name="teacher-review-answer"),
+    path("teacher/reviews/<int:attempt>/selection/", review_selection, name="teacher-review-selection"),
     path("teacher/reviews/<int:attempt>/publish/", publish_result, name="teacher-publish-result"),
     path("teacher/reviews/<int:attempt>/correction/", create_correction, name="teacher-create-correction"),
     path("teacher/statistics/", result_history, {"role": "teacher"}, name="teacher-statistics"),
@@ -62,9 +61,6 @@ urlpatterns = [
     path("teacher/lessons/", lesson_list, {"role": "teacher"}, name="teacher-lessons"),
     path("teacher/lessons/<int:lesson>/", lesson_room, {"role": "teacher"}, name="teacher-lesson-room"),
     path("teacher/lessons/<int:lesson>/attempts/<int:attempt>/answers/", lesson_answers, name="teacher-lesson-answers"),
-    path("teacher/workspace/", teacher_workspace, name="teacher-workspace"),
-    path("teacher/workspace/<int:item_id>/", teacher_workspace, name="teacher-workspace-item"),
-    path("teacher/workspace/<int:item_id>/download/", teacher_workspace_download, name="teacher-workspace-download"),
     path("teacher/crm/", teacher_crm, name="teacher-crm"),
     path("student/", account),
     path("student/calendar/", calendar_page, {"role": "student"}),

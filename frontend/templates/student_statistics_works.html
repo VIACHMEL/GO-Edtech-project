@@ -1,0 +1,39 @@
+{% load tz %}
+<section class="stats-panel stats-detail" aria-labelledby="stats-works-title">
+    <header>
+        <div><h2 id="stats-works-title">История работ</h2><p>Опубликовано попыток за период · {{ summary.count }}</p></div>
+    </header>
+    {% if rows %}
+    <ul class="stats-result-list">
+        {% for row in rows %}
+        <li class="stats-result-row">
+            <span class="stats-result-mark" aria-hidden="true">{% include "reference_icon.html" with icon="clipboard" %}</span>
+            <div class="stats-result-main">
+                <a class="stats-result-title" href="{{ row.url }}">{{ row.title }}</a>
+                <div class="stats-result-meta">
+                    <time datetime="{{ row.submitted|date:'c' }}">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }}</time>
+                    <span>Попытка {{ row.attempt_no }}</span>
+                    {% if row.is_late %}<span class="stats-result-late">Сдано с опозданием</span>{% endif %}
+                </div>
+            </div>
+            <div class="stats-result-value">
+                <strong>{{ row.score }} / {{ row.maximum }}</strong>
+                <span>баллы</span>
+            </div>
+            {% if row.percent is not None %}
+            <div class="stats-result-meter">
+                <progress class="learning-meter" max="100" value="{{ row.percent }}" aria-label="Доля набранных баллов"></progress>
+                <strong>{{ row.percent }}%</strong>
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}<p class="stats-detail-empty">За выбранный период опубликованных работ нет.</p>{% endif %}
+    {% if first_query or next_query %}
+    <nav class="stats-pagination" aria-label="Страницы истории">
+        {% if first_query %}<a class="secondary-button" href="{{ first_query }}">К новым работам</a>{% endif %}
+        {% if next_query %}<a class="secondary-button" href="{{ next_query }}">Более ранние работы →</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>

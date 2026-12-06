@@ -6,9 +6,6 @@
         <h1>Ученики <span class="people-count">{{ total }}</span></h1>
         <a class="button" href="{% url 'teacher-invite' %}"><span aria-hidden="true">＋</span> Пригласить ученика</a>
     </div>
-    <nav class="people-tabs people-mobile-tabs" aria-label="Ученики и группы">
-        <a aria-current="page" href="{% url 'teacher-students' %}">Ученики</a><a href="{% url 'teacher-groups' %}">Группы</a>
-    </nav>
     <form class="people-filters" method="get" action="{% url 'teacher-students' %}" role="search" data-people-filters>
         {% if group_id %}<input type="hidden" name="group" value="{{ group_id }}">{% endif %}
         <div class="people-search">
@@ -35,7 +32,6 @@
                     {% include "people_icon.html" with icon="group" %}<span>{{ group.name }}</span><small>{{ group.member_count }}</small>
                 </a>{% endfor %}
             </nav>
-            <a class="text-link" href="{% url 'teacher-groups' %}">Управление группами</a>
         </aside>
         {% endif %}
         <section class="people-roster-list" aria-label="Список учеников">

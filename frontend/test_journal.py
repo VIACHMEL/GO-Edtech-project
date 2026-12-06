@@ -45,6 +45,20 @@ class JournalTests(SimpleTestCase):
         api.assert_called_once_with("/api/v1/me", "session")
 
     @patch("journal_ui.backend.get_json")
+    def test_journal_with_a_saved_cover_shows_only_lesson_content(self, api):
+        api.side_effect = [
+            {"id": 3, "role": "teacher"},
+            {"student": {"id": 9, "name": "Анна", "has_cover": True}, "lessons": [self.row]},
+        ]
+        response = self.client.get("/teacher/students/9/?tab=journal")
+        self.assertContains(response, "Дроби")
+        self.assertContains(response, "План и ставка")
+        self.assertTemplateUsed(response, "student_card_header.html")
+        self.assertContains(response, 'aria-current="page">Журнал занятий')
+        self.assertNotContains(response, "journal-cover")
+        self.assertNotContains(response, "/api/v1/teacher/journal/9/cover")
+
+    @patch("journal_ui.backend.get_json")
     def test_journal_tab_saves_fractional_hours_and_hourly_rate(self, api):
         api.return_value = {"id": 3, "role": "teacher"}
         response = self.client.post("/teacher/students/9/?tab=journal", {

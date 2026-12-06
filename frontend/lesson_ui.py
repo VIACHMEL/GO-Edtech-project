@@ -25,7 +25,8 @@ def activity_id(value):
 
 @require_GET
 def lesson_list(request, role):
-    today = datetime.now(MOSCOW).date()
+    now = datetime.now(MOSCOW)
+    today = now.date()
     try:
         month = request.GET.get("month", "")
         first = date.fromisoformat(month + "-01") if month else today.replace(day=1)
@@ -41,9 +42,21 @@ def lesson_list(request, role):
         lessons = lesson_events(role, token, first, following)
     except backend.BackendError as error:
         return request_error(error)
+    upcoming = {}
+    past = {}
+    for event in lessons:
+        day = event["start"].date()
+        if role == "teacher":
+            event["edit_url"] = month_url(role, day, edit=event["id"]) + "#lesson-form"
+        event["in_progress_window"] = event["start"] <= now < event["end"]
+        event_groups = upcoming if event["end"] > now else past
+        event_groups.setdefault(day, []).append(event)
     return render_private(request, "lesson_list.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": "Уроки",
-        "active_page": "lessons", "lessons": lessons, "first": first,
+        "active_page": "lessons", "active_page_url": f"{role}-lessons", "first": first, "today": today,
+        "upcoming_days": upcoming.items(), "past_days": reversed(list(past.items())),
+        "next_lesson": next((event for event in lessons if event["end"] > now), None),
+        "is_current_month": first <= today < following, "teacher": role == "teacher",
         "previous": previous.isoformat()[:7], "following": following.isoformat()[:7],
         "calendar_url": month_url(role, first),
         "create_url": month_url(role, today if first <= today < following else first, new=1)

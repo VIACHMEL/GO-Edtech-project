@@ -14,6 +14,8 @@ LESSON_STATUSES = [
     ("canceled", "Отменено"), ("no_show", "Ученик не пришёл"),
 ]
 KINDS = {"lesson": "Занятие", "payment": "Оплата", "expense": "Расход"}
+EXPENSE_CATEGORIES = ("Сервисы", "Реклама")
+RETIRED_EXPENSE_CATEGORIES = frozenset({"транспорт", "материалы"})
 DATE_WIDGET = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
@@ -93,8 +95,12 @@ class EntryForm(forms.Form):
     amount = rubles_field("Сумма, ₽", "0.01")
     duration_minutes = forms.IntegerField(label="Длительность, мин", min_value=1, max_value=1440)
     lesson_status = forms.ChoiceField(label="Статус занятия", choices=LESSON_STATUSES)
-    category = forms.CharField(label="Категория расхода", max_length=100)
+    category = forms.CharField(label="Категория расхода", max_length=100,
+                               widget=forms.TextInput(attrs={"list": "crm-category-options"}))
     payment_method = forms.CharField(label="Способ оплаты", max_length=100, required=False)
+    expense_type = forms.ChoiceField(label="Тип расхода", required=False,
+                                     choices=[("", "Не указан"), ("recurring", "Постоянный"), ("one_time", "Разовый")])
+    purpose = forms.CharField(label="Проект / назначение", max_length=120, required=False)
     note = forms.CharField(label="Комментарий", max_length=2000, required=False,
                            widget=forms.Textarea(attrs={"rows": 3}))
     request_id = forms.UUIDField(required=False, widget=forms.HiddenInput())
@@ -103,10 +109,16 @@ class EntryForm(forms.Form):
     def __init__(self, kind, students, editing, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.kind = kind
+        self.original_category = self.initial.get("category") if editing else None
         student_field = self.fields["student_id"]
         student_field.choices = [("", "Выберите ученика"), *((s["id"], s["name"]) for s in students)]
         student_field.required = kind != "expense"
         student_field.disabled = editing
+        if kind != "expense":
+            del self.fields["expense_type"]
+            del self.fields["purpose"]
+        else:
+            self.fields["note"].label = "Описание"
         if kind == "lesson":
             self.fields["amount"] = rubles_field("Фиксированная стоимость, ₽", required=False)
             self.fields["amount"].help_text = "Пустое поле даёт расчёт по ставке и длительности."
@@ -124,6 +136,12 @@ class EntryForm(forms.Form):
             del self.fields["revision"]
             self.fields["request_id"].required = True
 
+    def clean_category(self):
+        category = self.cleaned_data["category"]
+        if category.casefold() in RETIRED_EXPENSE_CATEGORIES and category != self.original_category:
+            raise forms.ValidationError("Выберите действующую категорию расхода.")
+        return category
+
     def payload(self):
         data = self.cleaned_data.copy()
         data["kind"] = self.kind
@@ -137,7 +155,9 @@ class EntryForm(forms.Form):
 class SettingsForm(forms.Form):
     goal = rubles_field("Цель по доходу в месяц, ₽")
     weekly_goal_minutes = forms.IntegerField(label="Целевое число минут в неделю", min_value=0, max_value=10080)
+    expense_budget = rubles_field("Месячный бюджет расходов, ₽", required=False)
 
     def payload(self):
         return {"monthly_goal_minor": as_minor(self.cleaned_data["goal"]),
-                "weekly_goal_minutes": self.cleaned_data["weekly_goal_minutes"]}
+                "weekly_goal_minutes": self.cleaned_data["weekly_goal_minutes"],
+                "expense_budget_minor": as_minor(self.cleaned_data["expense_budget"]) or 0}

@@ -1,20 +1,31 @@
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
 
 class LessonListTests(SimpleTestCase):
+    @patch("lesson_ui.datetime")
     @patch("lesson_ui.backend.get_json")
-    def test_lesson_list_opens_individual_and_group_rooms(self, api):
+    def test_lesson_list_opens_individual_and_group_rooms(self, api, clock):
+        clock.now.return_value = datetime(2026, 12, 4, tzinfo=timezone.utc)
         lesson = {"title": "Демо", "start_at": "2026-12-05T13:00:00Z", "end_at": "2026-12-05T14:00:00Z"}
         api.side_effect = [
             {"role": "teacher", "name": "Учитель"},
-            [{**lesson, "id": 3, "individual": True}, {**lesson, "id": 4, "individual": False}],
+            [{"id": 2, "individual": True, "title": "Прошлый урок",
+              "start_at": "2026-12-03T13:00:00Z", "end_at": "2026-12-03T14:00:00Z"},
+             {**lesson, "id": 3, "individual": True}, {**lesson, "id": 4, "individual": False}],
         ]
         response = self.client.get("/teacher/lessons/?month=2026-12")
         self.assertContains(response, 'href="/teacher/lessons/3/"')
         self.assertContains(response, 'href="/teacher/lessons/4/"')
-        self.assertContains(response, "Групповое занятие")
+        self.assertContains(response, "Групповой урок")
+        self.assertContains(response, "Ближайший урок")
+        self.assertContains(response, "Декабрь 2026")
+        self.assertContains(response, "16:00")
+        self.assertContains(response, "?view=month&amp;day=2026-12-05&amp;edit=3#lesson-form")
+        html = response.content.decode()
+        self.assertLess(html.index("Прошедшие по расписанию"), html.index("Прошлый урок"))
         api.assert_called_with("/api/v1/teacher/lessons?from=2026-12-01&to=2027-01-01", "")
 
     @patch("lesson_ui.backend.get_json")

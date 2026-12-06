@@ -1,17 +1,21 @@
 {% load static %}
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="cabinet-document">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ page_title }} · GO</title>
     {% include "appearance_head.html" %}
     {% block extra_head %}{% endblock %}
+    {% if student_card or active_page == 'crm' or active_page == 'assignments' or active_page == 'reviews' or active_page == 'worksheets' or active_page == 'journal' or active_page == 'statistics' and profile.role == 'student' %}
+    <link rel="stylesheet" href="{% static 'reference-screens.css' %}?v=3">
+    {% endif %}
+    {% block reference_head %}{% endblock %}
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к содержимому</a>
     <div class="workspace">
-        <aside class="sidebar">
+        <aside id="cabinet-sidebar" class="sidebar">
             <a class="brand" href="{% if workspace_home %}{{ workspace_home }}{% elif profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}" aria-label="GO — главная кабинета">
                 <span class="brand-symbol">GO</span>
                 <span class="brand-name">GO EdTech</span>
@@ -32,14 +36,14 @@
         <div class="page">
             <header class="topbar">
                 <a class="auth-brand mobile-brand" href="{% if profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
-                <span class="desktop-crumb">{% if profile.role == 'student' %}Кабинет ученика{% else %}{{ workspace_label|default:"Кабинет преподавателя" }}{% endif %} <span class="breadcrumb-separator" aria-hidden="true">/</span> <span class="topbar-current">{{ page_title }}</span></span>
+                <span class="desktop-crumb">{% if profile.role == 'student' %}Кабинет ученика{% else %}{{ workspace_label|default:"Кабинет преподавателя" }}{% endif %} <span class="breadcrumb-separator" aria-hidden="true">/</span> <span class="topbar-current">{% block breadcrumb_current %}{{ page_title }}{% endblock %}</span></span>
                 <div class="topbar-actions">
                     {% include "appearance_picker.html" %}
                     <form method="post" action="/logout/">{% csrf_token %}<button class="secondary-button">Выйти</button></form>
                 </div>
             </header>
 
-            <main id="main" class="main" tabindex="-1">
+            <main id="main" class="main{% if active_page == 'crm' %} ref-shell ref-crm-shell{% elif active_page == 'worksheets' %} ref-shell ref-variants-shell{% elif student_card or active_page == 'reviews' or active_page == 'assignments' or active_page == 'journal' or active_page == 'statistics' and profile.role == 'student' %} ref-shell{% endif %}" tabindex="-1">
                 {% block section_navigation %}{% endblock %}
                 {% block content %}{% endblock %}
             </main>

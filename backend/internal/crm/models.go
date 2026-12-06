@@ -44,35 +44,75 @@ func (p Period) Validate() error {
 }
 
 type Settings struct {
-	MonthlyGoalMinor  int64 `json:"monthly_goal_minor"`
-	WeeklyGoalMinutes int   `json:"weekly_goal_minutes"`
+	MonthlyGoalMinor   int64  `json:"monthly_goal_minor"`
+	WeeklyGoalMinutes  int    `json:"weekly_goal_minutes"`
+	ExpenseBudgetMinor *int64 `json:"expense_budget_minor"`
 }
 
 type Summary struct {
 	Period
 	Settings
-	IncomeMinor        int64          `json:"income_minor"`
-	ExpenseMinor       int64          `json:"expense_minor"`
-	NetMinor           int64          `json:"net_minor"`
-	ChargedMinor       int64          `json:"charged_minor"`
-	HeldMinutes        int64          `json:"held_minutes"`
-	PlannedMinutes     int64          `json:"planned_minutes"`
-	HeldLessons        int64          `json:"held_lessons"`
-	ActiveStudents     int64          `json:"active_students"`
-	WeeklyMinutes      int64          `json:"weekly_minutes"`
-	MonthlyPlanMinor   int64          `json:"monthly_plan_minor"`
-	EffectiveRateMinor *int64         `json:"effective_rate_minor"`
-	DebtMinor          int64          `json:"debt_minor"`
-	AdvanceMinor       int64          `json:"advance_minor"`
-	Weeks              []WeeklyTotals `json:"weeks"`
+	IncomeMinor           int64             `json:"income_minor"`
+	ExpenseMinor          int64             `json:"expense_minor"`
+	NetMinor              int64             `json:"net_minor"`
+	ChargedMinor          int64             `json:"charged_minor"`
+	HeldMinutes           int64             `json:"held_minutes"`
+	PlannedMinutes        int64             `json:"planned_minutes"`
+	HeldLessons           int64             `json:"held_lessons"`
+	ActiveStudents        int64             `json:"active_students"`
+	WeeklyMinutes         int64             `json:"weekly_minutes"`
+	MonthlyPlanMinor      int64             `json:"monthly_plan_minor"`
+	EffectiveRateMinor    *int64            `json:"effective_rate_minor"`
+	DebtMinor             int64             `json:"debt_minor"`
+	AdvanceMinor          int64             `json:"advance_minor"`
+	Weeks                 []WeeklyTotals    `json:"weeks"`
+	Months                []WeeklyTotals    `json:"months"`
+	PlannedLessons        int64             `json:"planned_lessons"`
+	CanceledLessons       int64             `json:"canceled_lessons"`
+	PlannedMinor          int64             `json:"planned_minor"`
+	PaymentCount          int64             `json:"payment_count"`
+	AveragePaymentMinor   int64             `json:"average_payment_minor"`
+	RecurringExpenseMinor int64             `json:"recurring_expense_minor"`
+	OneTimeExpenseMinor   int64             `json:"one_time_expense_minor"`
+	PausedStudents        int64             `json:"paused_students"`
+	NewStudents           int64             `json:"new_students"`
+	TotalStudents         int64             `json:"total_students"`
+	StudentActivity       []StudentActivity `json:"student_activity"`
+	ExpenseCategories     []ExpenseCategory `json:"expense_categories"`
 }
 
 type WeeklyTotals struct {
-	From    string `json:"from"`
-	To      string `json:"to"`
-	Income  int64  `json:"income"`
-	Expense int64  `json:"expense"`
-	Held    int64  `json:"held"`
+	From         string           `json:"from"`
+	To           string           `json:"to"`
+	Income       int64            `json:"income"`
+	Expense      int64            `json:"expense"`
+	Held         int64            `json:"held"`
+	Planned      int64            `json:"planned"`
+	Charged      int64            `json:"charged"`
+	PlannedMinor int64            `json:"planned_minor"`
+	Categories   map[string]int64 `json:"categories"`
+}
+
+type StudentActivity struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	Subject        string `json:"subject"`
+	Billing        string `json:"billing"`
+	Paid           int64  `json:"paid"`
+	Charged        int64  `json:"charged"`
+	Held           int64  `json:"held"`
+	Minutes        int64  `json:"minutes"`
+	Balance        int64  `json:"balance"`
+	AdvanceMinutes *int64 `json:"advance_minutes"`
+	LastPaid       string `json:"last_paid"`
+	PlannedMinor   int64  `json:"planned_minor"`
+	NextPlanned    string `json:"next_planned"`
+}
+
+type ExpenseCategory struct {
+	Name   string `json:"name"`
+	Amount int64  `json:"amount"`
+	Count  int64  `json:"count"`
 }
 
 type StudentInput struct {
@@ -101,8 +141,8 @@ type Student struct {
 	BalanceMinor int64  `json:"balance_minor"`
 	LastPaidOn   string `json:"last_paid_on"`
 	HeldMinutes  int64  `json:"held_minutes"`
-	ProfileRate bool `json:"profile_rate"`
-	ProfileHours bool `json:"profile_hours"`
+	ProfileRate  bool   `json:"profile_rate"`
+	ProfileHours bool   `json:"profile_hours"`
 }
 
 func (s *StudentInput) validate() error {
@@ -151,6 +191,8 @@ type EntryInput struct {
 	LessonStatus    string `json:"lesson_status"`
 	Category        string `json:"category"`
 	PaymentMethod   string `json:"payment_method"`
+	ExpenseType     string `json:"expense_type,omitempty"`
+	Purpose         string `json:"purpose,omitempty"`
 	Note            string `json:"note"`
 	Revision        int    `json:"revision"`
 }
@@ -168,6 +210,8 @@ type Entry struct {
 	FixedCharge     bool   `json:"fixed_charge"`
 	Category        string `json:"category"`
 	PaymentMethod   string `json:"payment_method"`
+	ExpenseType     string `json:"expense_type"`
+	Purpose         string `json:"purpose"`
 	Note            string `json:"note"`
 	Revision        int    `json:"revision"`
 	Voided          bool   `json:"voided"`
@@ -188,6 +232,10 @@ func (e *EntryInput) validate(create bool) error {
 	}
 	if !clean(&e.Category, 100) || !clean(&e.PaymentMethod, 100) || !clean(&e.Note, 2000) {
 		return invalid("Слишком длинное или некорректное поле записи")
+	}
+	if !clean(&e.Purpose, 120) || (e.ExpenseType != "" && e.ExpenseType != "recurring" && e.ExpenseType != "one_time") ||
+		(e.Kind != "expense" && (e.ExpenseType != "" || e.Purpose != "")) {
+		return invalid("Проверьте тип расхода и назначение")
 	}
 	if (e.StudentID != nil && *e.StudentID <= 0) || (e.AmountMinor != nil && !withinMoney(*e.AmountMinor)) {
 		return invalid("Проверьте ученика и сумму")

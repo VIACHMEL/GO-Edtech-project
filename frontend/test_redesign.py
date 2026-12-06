@@ -85,7 +85,7 @@ class RedesignTests(SimpleTestCase):
             [{"worksheet_item_id": 7, "position": 1, "text": "Мой ответ", "answer_revision": 3,
               "grade_status": "auto", "is_correct": False, "score": "0.00"}],
         ]
-        response = self.client.get("/teacher/reviews/13/")
+        response = self.client.get("/teacher/reviews/13/?item=7")
         self.assertContains(response, "Мой ответ")
         self.assertContains(response, "Неверно")
         self.assertContains(response, 'name="revision" value="3"')
@@ -125,7 +125,7 @@ class RedesignTests(SimpleTestCase):
 
     @patch("backend_client.get_json")
     def test_teacher_overview_uses_real_roster_totals(self, api):
-        api.side_effect = [TEACHER, {"total": 24, "active_count": 20}, {"total": 5}, [],
+        api.side_effect = [TEACHER, {"total": 24, "active_count": 20}, [],
                            {"pending": 7, "activity": [{"day": "2026-11-30", "count": 3}]}]
         response = self.client.get("/teacher/")
         self.assertContains(response, "24")
@@ -133,6 +133,7 @@ class RedesignTests(SimpleTestCase):
         self.assertContains(response, "К проверке")
         self.assertContains(response, "Активность учеников")
         self.assertContains(response, "Ближайшие занятия")
+        self.assertNotContains(response, "/teacher/groups/")
 
     @patch("backend_client.get_private_photo", create=True, return_value=(b"image", "image/png"))
     def test_photo_is_relayed_using_the_session_without_public_caching(self, api):
@@ -171,6 +172,6 @@ class RedesignTests(SimpleTestCase):
         answer = {"worksheet_item_id": 7, "position": 1, "text": "Мой ответ", "answer_revision": 3,
                   "expected_answer": "Эталон из снимка", "can_auto_grade": False, "grade_status": "pending"}
         api.side_effect = [TEACHER, ATTEMPT, {"worksheet_title": "Алгебра"}, [answer]]
-        response = self.client.get("/teacher/reviews/13/")
+        response = self.client.get("/teacher/reviews/13/?item=7")
         self.assertContains(response, "Эталон из снимка")
         self.assertNotContains(response, 'value="auto-grade"')

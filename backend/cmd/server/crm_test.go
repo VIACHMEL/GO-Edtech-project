@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -124,8 +125,18 @@ func TestTeacherCRMPostgres(t *testing.T) {
 	payment.RequestID, payment.OccurredOn = "06e050b5-5321-4051-8001-000000000006", "2026-03-01"
 	requestCRM(t, mux, "teacher", "POST", "entries", payment, 201)
 	expense := crm.EntryInput{RequestID: "06e050b5-5321-4051-8001-000000000007", Kind: "expense",
-		OccurredOn: "2026-02-11", AmountMinor: crmPtr(int64(50001)), Category: "Учебные материалы"}
-	requestCRM(t, mux, "teacher", "POST", "entries", expense, 201)
+		OccurredOn: "2026-02-11", AmountMinor: crmPtr(int64(50001)), Category: "Учебные материалы",
+		ExpenseType: "recurring", Purpose: "Подготовка к занятиям"}
+	recorded := decodeCRMTest[crm.Entry](t, requestCRM(t, mux, "teacher", "POST", "entries", expense, 201))
+	if recorded.ExpenseType != expense.ExpenseType || recorded.Purpose != expense.Purpose {
+		t.Fatalf("expense details were lost: %+v", recorded)
+	}
+	requestCRM(t, mux, "teacher", "PUT", "settings", map[string]any{
+		"monthly_goal_minor": 300000, "weekly_goal_minutes": 360, "expense_budget_minor": 100000,
+	}, 200)
+	requestCRM(t, mux, "teacher", "PUT", "settings", map[string]any{
+		"monthly_goal_minor": 300000, "weekly_goal_minutes": 360,
+	}, 200)
 	negative := expense
 	negative.AmountMinor = crmPtr(int64(-1))
 	requestCRM(t, mux, "teacher", "POST", "entries", negative, 400)
@@ -141,8 +152,21 @@ func TestTeacherCRMPostgres(t *testing.T) {
 		teacherSummary.AdvanceMinor != 124999 || teacherSummary.DebtMinor != 50000 {
 		t.Fatalf("period totals: %+v", teacherSummary)
 	}
+	if teacherSummary.ExpenseBudgetMinor == nil || *teacherSummary.ExpenseBudgetMinor != 100000 ||
+		teacherSummary.RecurringExpenseMinor != 50001 || teacherSummary.OneTimeExpenseMinor != 0 ||
+		teacherSummary.PaymentCount != 1 || teacherSummary.AveragePaymentMinor != 350001 ||
+		teacherSummary.PlannedLessons != 1 || teacherSummary.CanceledLessons != 1 || len(teacherSummary.Months) != 1 ||
+		teacherSummary.Months[0].Categories[expense.Category] != 50001 || len(teacherSummary.StudentActivity) != 2 {
+		t.Fatalf("dashboard data differs from the ledger: %+v", teacherSummary)
+	}
+	categorized := decodeCRMTest[crm.EntriesPage](t, requestCRM(t, mux, "teacher", "GET",
+		"entries"+period+"&kind=expense&category="+url.QueryEscape(expense.Category), nil, 200))
+	if len(categorized.Entries) != 1 || categorized.Entries[0].ID != recorded.ID {
+		t.Fatalf("category filter: %+v", categorized)
+	}
 	empty := decodeCRMTest[crm.Summary](t, requestCRM(t, mux, "other", "GET", summaryURL, nil, 200))
-	if empty.IncomeMinor != 0 || empty.ActiveStudents != 0 || empty.ExpenseMinor != 0 {
+	if empty.IncomeMinor != 0 || empty.ActiveStudents != 0 || empty.ExpenseMinor != 0 || empty.ExpenseBudgetMinor != nil ||
+		len(empty.StudentActivity) != 0 || len(empty.ExpenseCategories) != 0 {
 		t.Fatalf("another teacher's report exposed private data: %+v", empty)
 	}
 

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static tz %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -6,13 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ title|default:"Администратор" }} · GO EdTech</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'admin_cabinet.css' %}">
+    <link rel="stylesheet" href="{% static 'admin_cabinet.css' %}?v=4">
 </head>
-<body>
+<body class="admin-body">
     <a class="skip-link" href="#main">Перейти к содержимому</a>
     <header class="admin-header">
-        <a class="brand" href="{% url 'admin-overview' %}"><span class="brand-symbol">GO</span> Администрирование</a>
-        <form method="post" action="{% url 'admin-logout' %}">{% csrf_token %}<button class="secondary-button">Выйти</button></form>
+        <a class="brand" href="{% url 'admin-overview' %}" aria-label="Администрирование · обзор"><span class="brand-symbol">GO</span><span class="admin-brand-name">Администрирование</span></a>
+        <div class="admin-header-actions">
+            {% include "appearance_picker.html" %}
+            <form method="post" action="{% url 'admin-logout' %}">{% csrf_token %}<button class="secondary-button">Выйти</button></form>
+        </div>
     </header>
     <main class="admin-page" id="main">
         <nav class="admin-nav" aria-label="Разделы администратора">
@@ -20,12 +23,22 @@
             <a href="{% url 'admin-users' %}"{% if section == "users" %} aria-current="page"{% endif %}>Пользователи</a>
             <a href="{% url 'admin-imports' %}"{% if section == "imports" %} aria-current="page"{% endif %}>Импорт</a>
         </nav>
-        <h1>{{ title|default:"Кабинет администратора" }}</h1>
+        <header class="admin-title">
+            <h1>{{ title|default:"Кабинет администратора" }}</h1>
+            {% if not error %}
+                {% if section == "overview" %}<p>Доступ к платформе и загрузка банка заданий.</p>
+                {% elif section == "imports" %}<p>История загрузок КЕГЭ и Школково.</p>
+                {% elif section == "users" and not selected %}<p>Поиск учётных записей и управление доступом.</p>{% endif %}
+            {% endif %}
+        </header>
+        {% if notice %}<p class="form-notice" role="status">{{ notice }}</p>{% endif %}
         {% if error %}
             <p class="form-notice is-error" role="alert">{{ error }}</p>
+        {% elif section == "overview" %}
+            {% include "admin_overview.html" %}
         {% elif section == "users" %}
             {% if selected %}
-                <a href="{% url 'admin-users' %}">Все пользователи</a>
+                <a class="admin-back text-link" href="{% url 'admin-users' %}">Все пользователи</a>
                 <section class="admin-panel">
                     <h2>{{ selected.name }}</h2>
                     <dl>
@@ -34,8 +47,37 @@
                         <dt>Логин</dt><dd>{{ selected.username|default:"—" }}</dd>
                         <dt>Роль</dt><dd>{{ selected.role_label }}</dd>
                         <dt>Состояние</dt><dd>{{ selected.status_label }}</dd>
-                        <dt>Регистрация</dt><dd>{{ selected.created_at }}</dd>
+                        <dt>Регистрация</dt><dd>{% if selected.registered %}<time datetime="{{ selected.created_at }}">{{ selected.registered|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }} МСК</time>{% else %}—{% endif %}</dd>
                     </dl>
+                </section>
+                <section class="admin-panel admin-account-actions" aria-labelledby="account-access">
+                    <h2 id="account-access">Управление доступом</h2>
+                    {% if action_error %}<p class="form-notice is-error" role="alert">{{ action_error }}</p>{% endif %}
+                    {% if selected.self and not selected.other_admin %}
+                        <p>Вы единственный активный администратор. Сначала нужен ещё один администратор с доступом.</p>
+                    {% else %}
+                        {% if selected.self %}<p>Действие завершит ваш текущий сеанс администратора.</p>{% endif %}
+                        <form method="post" action="{% url 'admin-account-action' selected.id %}">
+                            {% csrf_token %}
+                            {% if selected.status == "active" %}
+                                <p>После заморозки пользователь выйдет из аккаунта. Доступ можно восстановить.</p>
+                                <button class="secondary-button" name="action" value="freeze">Заморозить доступ</button>
+                            {% else %}
+                                <p>Пользователь снова сможет войти в аккаунт.</p>
+                                <button class="button" name="action" value="activate">Восстановить доступ</button>
+                            {% endif %}
+                        </form>
+                        <details{% if action_error and request.POST.action == "delete" %} open{% endif %}>
+                            <summary>Удалить учётную запись</summary>
+                            <form method="post" action="{% url 'admin-account-action' selected.id %}">
+                                {% csrf_token %}
+                                <p>Имя и данные входа будут удалены без возможности восстановления через кабинет. Учебная история сохранится под обезличенным именем.</p>
+                                <label for="delete-account-id">Введите ID {{ selected.id }} для подтверждения</label>
+                                <input class="text-input" id="delete-account-id" name="confirm_id" inputmode="numeric" autocomplete="off" maxlength="19" required>
+                                <button class="secondary-button admin-delete-button" name="action" value="delete">Удалить аккаунт</button>
+                            </form>
+                        </details>
+                    {% endif %}
                 </section>
             {% else %}
                 <form method="get" class="admin-filters">
@@ -43,6 +85,7 @@
                     <label>Роль<select class="text-input" name="role"><option value="">Все</option>{% for value, label in roles.items %}<option value="{{ value }}"{% if filters.role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
                     <label>Состояние<select class="text-input" name="status"><option value="">Все</option>{% for value, label in statuses.items %}<option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
                     <button class="button">Найти</button>
+                    {% if filters.q or filters.role or filters.status %}<a class="secondary-button" href="{% url 'admin-users' %}">Сбросить</a>{% endif %}
                 </form>
                 {% if accounts %}
                 <div class="admin-table" tabindex="0" role="region" aria-label="Список пользователей">
@@ -50,37 +93,33 @@
                         <thead><tr><th scope="col">Имя</th><th scope="col">Почта</th><th scope="col">Роль</th><th scope="col">Состояние</th></tr></thead>
                         <tbody>{% for user in accounts %}<tr>
                             <th scope="row"><a href="{% url 'admin-user' user.id %}">{{ user.name }}</a></th>
-                            <td>{{ user.email }}</td><td>{{ user.role_label }}</td><td>{{ user.status_label }}</td>
+                            <td>{{ user.email }}</td><td>{{ user.role_label }}</td><td><span class="admin-status" data-status="{{ user.status }}">{{ user.status_label }}</span></td>
                         </tr>{% endfor %}</tbody>
                     </table>
                 </div>
-                {% else %}<p>Пользователи по заданным фильтрам не найдены.</p>{% endif %}
-                {% if next_url %}<a class="secondary-button" href="{{ next_url }}">Следующая страница</a>{% endif %}
+                {% else %}<p class="admin-empty">Пользователи по заданным фильтрам не найдены.</p>{% endif %}
+                {% if next_url %}<a class="secondary-button admin-back" href="{{ next_url }}">Следующая страница</a>{% endif %}
             {% endif %}
         {% else %}
-            {% if section == "overview" %}
-                <section aria-label="Пользователи" class="admin-counts">
-                    {% for label, count in counts %}<div class="admin-panel"><strong>{{ count }}</strong><span>{{ label }}</span></div>{% endfor %}
-                </section>
-                <h2>Последний импорт</h2>
-            {% else %}
                 <form method="get" class="admin-filters">
                     <label>Источник<select class="text-input" name="source"><option value="">Все</option>{% for value, label in sources.items %}<option value="{{ value }}"{% if filters.source == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
                     <label class="admin-check"><input type="checkbox" name="errors" value="1"{% if filters.errors == "1" %} checked{% endif %}> Только с ошибками</label>
                     <button class="button">Применить</button>
+                    {% if filters.source or filters.errors %}<a class="secondary-button" href="{% url 'admin-imports' %}">Сбросить</a>{% endif %}
                 </form>
-            {% endif %}
+            <div class="admin-run-list">
             {% for run in runs %}
                 <article class="admin-panel admin-run">
-                    <h3>{{ run.source_label }} · {{ run.status_label }}</h3>
-                    <p><time datetime="{{ run.started_at }}">{{ run.started_at }}</time> · запуск №{{ run.id }}</p>
+                    <div class="admin-run-heading"><div><h3>{{ run.source_label }}</h3>
+                    <p>{% if run.started %}<time datetime="{{ run.started_at }}">{{ run.started|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }} МСК</time> · {% endif %}запуск №{{ run.id }}</p></div>
+                    <span class="admin-status" data-status="{{ run.status }}">{{ run.status_label }}</span></div>
                     <ul class="admin-run-counts"><li>Добавлено: {{ run.added }}</li><li>Обновлено: {{ run.updated }}</li><li>Ошибок: {{ run.errors }}</li></ul>
-                    {% if section == "overview" and run.errors %}<a href="{% url 'admin-imports' %}?source={{ run.source|urlencode }}&amp;errors=1">Открыть импорты с ошибками</a>{% endif %}
-                    {% if section == "imports" and run.details %}
+                    {% if run.details %}
                         <details><summary>Детали ошибок</summary><ul>{% for issue in run.details %}<li>{% if issue.ref %}{{ issue.ref }} · {% endif %}{{ issue.reason }}</li>{% endfor %}</ul></details>
                     {% endif %}
                 </article>
-            {% empty %}<p>Запуски импорта для этого представления пока не зарегистрированы.</p>{% endfor %}
+            {% empty %}<p class="admin-empty">{% if filters.source or filters.errors %}Импорты по заданным фильтрам не найдены.{% else %}Запуски импорта пока не зарегистрированы.{% endif %}</p>{% endfor %}
+            </div>
         {% endif %}
     </main>
 </body>

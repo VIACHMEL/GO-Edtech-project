@@ -191,15 +191,59 @@ def teacher_homework_page(token, params):
     return backend.get_json("/api/v1/teacher/homework?" + urlencode(params), token)
 
 
+def homework_count_label(count, forms):
+    if 11 <= count % 100 <= 14:
+        return forms[2]
+    return forms[0] if count % 10 == 1 else forms[1] if 2 <= count % 10 <= 4 else forms[2]
+
+
 def delivery_summary(recipients):
     """Only presentation: individual states and deadlines come from Go."""
     deadlines = {parse_datetime(row["due_at"]).astimezone(MOSCOW) if row.get("due_at") else None for row in recipients}
     deadline = next(iter(deadlines)) if len(deadlines) == 1 else None
     return {
         "submitted_count": sum(row.get("attempt_status") in ("submitted", "reviewed") for row in recipients),
-        "recipient_count": len(recipients), "deadline_mixed": len(deadlines) > 1,
+        "overdue_count": sum(bool(row.get("deadline_passed")) and row.get("status") == "active"
+                             and row.get("attempt_status") not in ("submitted", "reviewed") for row in recipients),
+        "task_count": max(((row.get("progress") or {}).get("total", 0) for row in recipients), default=0),
+        "recipient_count": len(recipients),
+        "recipient_label": homework_count_label(len(recipients), ("ученик", "ученика", "учеников")),
+        "deadline_mixed": len(deadlines) > 1,
         "local_deadline": deadline.strftime("%d.%m.%Y, %H:%M") if deadline else "",
     }
+
+
+def homework_timeline(assignment, attempts):
+    events = []
+    for attempt in attempts:
+        for field, label, icon, tone in (
+            ("started_at", "Начата попытка", "check", "green"),
+            ("submitted_at", "Работа сдана", "file", "gold"),
+            ("result_published_at", "Результат опубликован", "check", "green"),
+        ):
+            if attempt.get(field):
+                events.append((parse_datetime(attempt[field]), label, icon, tone, attempt["attempt_no"]))
+    if assignment.get("display_state") == "overdue":
+        events.append((parse_datetime(assignment["due_at"]), "Срок сдачи истёк", "clock", "rose", None))
+    return [
+        {"label": label, "icon": icon, "tone": tone, "attempt_no": number,
+         "time": stamp.astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")}
+        for stamp, label, icon, tone, number in sorted(events, key=lambda event: event[0])
+    ]
+
+
+def homework_row_presentation(row):
+    status = row.get("status")
+    attempt = row.get("attempt_status")
+    row["display_state"] = (
+        "cancelled" if status == "cancelled" else
+        "submitted" if attempt in {"submitted", "reviewed"} else
+        "closed" if status == "closed" else
+        "overdue" if row["deadline_passed"] and status == "active" else "active"
+    )
+    progress = row.get("progress")
+    if progress and progress["total"]:
+        row["progress_percent"] = round(100 * progress["saved"] / progress["total"])
 
 
 def assignment_list(request, role, review_mode=False):
@@ -297,6 +341,8 @@ def assignment_list(request, role, review_mode=False):
             assignment["local_submitted"] = parse_datetime(submitted).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
         assignment["deadline_passed"] = bool(deadline and deadline < now)
         assignment["open_url"] = base + "?" + urlencode({"assignment": assignment["id"], **page_navigation})
+        if teacher_homework:
+            homework_row_presentation(assignment)
     deliveries = {}
     if teacher_homework and tab == "deliveries":
         for a in assignments:
@@ -306,9 +352,60 @@ def assignment_list(request, role, review_mode=False):
                 delivery["primary"] = a
     for delivery in deliveries.values():
         delivery.update(delivery_summary(delivery["recipients"]))
+        delivery["primary"] = next(
+            (row for row in delivery["recipients"] if str(row["student_id"]) == filter_student),
+            next((row for row in delivery["recipients"] if row["display_state"] == "overdue"), delivery["primary"]),
+        )
+    homework_metrics = []
+    if teacher_homework and not selected:
+        # Count each list using the same scope as its destination tab.
+        for key, label, icon, tone in (
+            ("deliveries", "всего работ", "clipboard", "gold"), ("active", "активные", "play", "green"),
+            ("completed", "завершённые", "check", "green"), ("drafts", "черновики", "clock", "amber"),
+        ):
+            target = {"tab": key}
+            if filter_student and key != "drafts":
+                target["student"] = filter_student
+            try:
+                if key == "drafts":
+                    worksheet_page = variants if tab == "drafts" else backend.get_json("/api/v1/teacher/worksheets?limit=1&status=draft", token)
+                    count = worksheet_page["counts"]["draft"]
+                elif key == tab:
+                    count = homework_total
+                else:
+                    filters = {"tab": key, "limit": 1}
+                    if filter_student:
+                        filters["student_id"] = filter_student
+                    count = teacher_homework_page(token, filters)["total"]
+            except (backend.BackendError, KeyError):
+                count = None
+            if key == "drafts" and count is not None:
+                label = homework_count_label(count, ("черновик", "черновика", "черновиков"))
+            homework_metrics.append((label, count, icon, tone, "?" + urlencode(target), key == tab, key))
     title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
     if review_mode:
         attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
+    latest_attempt = None
+    timeline = []
+    if teacher_homework and selected:
+        latest_attempt = max(attempts, key=lambda attempt: attempt["attempt_no"], default=None)
+        timeline = homework_timeline(selected, attempts)
+        for attempt in attempts:
+            stamp = attempt.get("result_published_at") or attempt.get("submitted_at") or attempt.get("started_at")
+            if stamp:
+                date = parse_datetime(stamp).astimezone(MOSCOW)
+                attempt["local_event_time"] = date.strftime("%d.%m.%Y, %H:%M")
+    selected_delivery = delivery_summary(recipients)
+    if teacher_homework and selected and selected.get("worksheet_id") and section != "tasks" and not selected_delivery["task_count"]:
+        try:
+            worksheet = backend.get_json(f"/api/v1/teacher/worksheets/{selected['worksheet_id']}", token)
+            selected_delivery["task_count"] = len(worksheet["items"])
+        except backend.BackendError:
+            pass
+    selected_delivery["task_label"] = homework_count_label(
+        len(variant_tasks) if section == "tasks" else selected_delivery["task_count"],
+        ("задание", "задания", "заданий"),
+    )
     response = render(request, "live_assignments.html", {
         "profile": profile, "live": True, "base_template": f"{role}_base.html",
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
@@ -323,10 +420,12 @@ def assignment_list(request, role, review_mode=False):
         "next_page": base + "?" + urlencode({**navigation, "before_id": next_before}) if next_before else "",
         "is_teacher": role == "teacher", "review_mode": review_mode,
         "queue_mode": queue_mode, "students": students.values(), "recipients": recipients,
-        "selected_delivery": delivery_summary(recipients),
+        "selected_delivery": selected_delivery,
         "reminder_sent": teacher_homework and request.GET.get("reminder") == "sent",
         "assignment_issued": teacher_homework and request.GET.get("issued") == "1",
         "assignment_section": section, "variant_tasks": variant_tasks,
+        "homework_metrics": homework_metrics,
+        "latest_attempt": latest_attempt, "homework_timeline": timeline,
         "draft_rows": draft_rows if teacher_homework and tab == "drafts" else [],
         "list_url": base + ("?" + urlencode(page_navigation) if page_navigation else ""),
         "progress_positions": range(1, progress["total"] + 1) if progress else [],

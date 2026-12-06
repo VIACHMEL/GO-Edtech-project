@@ -1,0 +1,39 @@
+{% load l10n %}
+<section class="crm-panel crm-main-chart" aria-labelledby="crm-chart-title">
+    <header class="crm-chart-heading">
+        <div><h2 id="crm-chart-title">{{ chart.title }}{% if chart.money_axis %}, ₽{% endif %}</h2>
+        {% if tab == "payments" %}<p>Завершённые и запланированные уроки</p>{% endif %}</div>
+        {% if tab == "summary" or tab == "payments" %}
+        <nav class="crm-segment" aria-label="Группировка графика">
+            <a href="{{ weeks_url }}"{% if not month_mode %} aria-current="true"{% endif %}>{% if tab == "payments" %}{% include "crm_icon.html" with icon="calendar" %} По неделям{% else %}Недели{% endif %}</a>
+            <a href="{{ months_url }}"{% if month_mode %} aria-current="true"{% endif %}>{% if tab == "payments" %}По месяцам{% else %}Месяцы{% endif %}</a>
+        </nav>
+        {% endif %}
+    </header>
+    <div class="crm-chart-content">
+        <div class="crm-plot-scroll" role="region" aria-label="{{ chart.title }}" tabindex="0">
+            <div class="crm-plot" style="--group-count:{{ chart.groups|length }};--series-count:{{ chart.legend|length }}">
+                <div class="crm-axis" aria-hidden="true">
+                    {% for tick in chart.ticks %}<span style="--top:{{ tick.top|unlocalize }}%">{{ tick.label }}</span>{% endfor %}
+                </div>
+                <div class="crm-plot-data">
+                    <div class="crm-grid-lines" aria-hidden="true">{% for tick in chart.ticks %}<span style="--top:{{ tick.top|unlocalize }}%"></span>{% endfor %}</div>
+                    <ol class="crm-plot-groups">
+                        {% for group in chart.groups %}
+                        <li>
+                            <span class="crm-bucket">{{ group.label }}</span>
+                            {% for bar in group.bars %}
+                            <span class="crm-plot-bar" title="{{ group.label }} · {{ bar.label }}: {{ bar.display }}"
+                                  style="--series:{{ forloop.counter0 }};--bar-color:{{ bar.color }};--top:{{ bar.top|unlocalize }}%;--height:{{ bar.height|unlocalize }}%">
+                                <span class="visually-hidden">{{ bar.label }}: {{ bar.display }}</span>
+                            </span>
+                            {% endfor %}
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </div>
+            </div>
+        </div>
+        {% include "crm_chart_legend.html" %}
+    </div>
+</section>

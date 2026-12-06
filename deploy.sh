@@ -3,16 +3,18 @@ set -Eeuo pipefail
 
 # Запуск с компьютера разработчика, не из каталога приложения на VPS.
 usage() {
-    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan]'
-    echo 'По умолчанию: проверенный origin/main; --plan только показывает SHA, --yes подтверждает выкладку.'
+    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 24|25 --schema-sha256 HASH]'
+    echo 'По умолчанию: текущий локальный HEAD. --plan проверяет коммит без сети; --yes подтверждает выкладку.'
 }
 fail() { echo "STOP: $*" >&2; exit 1; }
-requested=; yes=false; plan=false
+requested=; yes=false; plan=false; migrate_from=0; schema_digest=
 while (($#)); do
     case "$1" in
         --sha) (($# >= 2)) || fail 'Нужен полный SHA'; requested="$2"; shift ;;
         --yes) yes=true ;;
         --plan) plan=true ;;
+        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 24 или 25'; migrate_from="$2"; shift ;;
+        --schema-sha256) (($# >= 2)) || fail 'Укажите SHA-256 схемы'; schema_digest="$2"; shift ;;
         --help|-h) usage; exit 0 ;;
         *) usage; fail "Неизвестный аргумент: $1" ;;
     esac
@@ -24,10 +26,26 @@ case "$(git remote get-url origin)" in
     https://github.com/VIACHMEL/GO-Edtech-project|https://github.com/VIACHMEL/GO-Edtech-project.git|git@github.com:VIACHMEL/GO-Edtech-project.git|git@github.com:VIACHMEL/GO-Edtech-project|ssh://git@github.com/VIACHMEL/GO-Edtech-project.git) ;;
     *) fail 'origin не указывает на командный репозиторий' ;;
 esac
-git fetch origin
-sha="${requested:-$(git rev-parse origin/main)}"
+if [[ -z "$requested" && -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+    fail 'Есть незакоммиченные файлы. Подготовьте релизный коммит или явно укажите уже проверенный --sha.'
+fi
+sha="${requested:-$(git rev-parse HEAD)}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Нужен полный SHA'
-git merge-base --is-ancestor "$sha" origin/main || fail 'SHA не входит в origin/main'
+[[ "$(git cat-file -t "$sha" 2>/dev/null)" == commit ]] || fail 'Коммит с указанным SHA отсутствует в локальном репозитории'
+if [[ "$migrate_from" != 0 ]]; then
+    [[ "$migrate_from" == 24 || "$migrate_from" == 25 ]] || fail 'Поддерживается подтверждённая схема 24 или 25'
+    [[ "$schema_digest" =~ ^[0-9a-f]{64}$ ]] || fail 'Нужен проверенный --schema-sha256'
+    last_migration="$(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E '^[0-9]{6}_.*[.]up[.]sql$' | tail -n 1)"
+    [[ "$last_migration" == 000032_deleted_accounts.up.sql ]] || fail 'План рассчитан на целевую миграцию 32'
+    for ((version = migrate_from + 1; version <= 32; version++)); do
+        prefix="$(printf '%06d_' "$version")"
+        mapfile -t files < <(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E "^$prefix.*[.]up[.]sql$")
+        ((${#files[@]} == 1)) || fail "В коммите нужна ровно одна up-миграция $prefix"
+        printf 'Миграция: %s\n' "${files[0]}"
+    done
+else
+    [[ -z "$schema_digest" ]] || fail 'Хеш схемы применяется вместе с --migrate-from'
+fi
 git log -1 --oneline "$sha"
 echo "Цель: root@201.8.94.39, SHA=$sha (локальные изменения не входят в архив)"
 $plan && exit 0
@@ -46,14 +64,16 @@ digest="$(sha256sum "$archive" | cut -d' ' -f1)"
 # Уникальное имя исключает перезапись архива параллельным оператором.
 remote="/root/edtech-$sha-$$-$RANDOM-$RANDOM.tar.gz"
 scp "$archive" "root@201.8.94.39:$remote"
-ssh -T root@201.8.94.39 "bash -s -- '$sha' '$remote' '$digest'" <<'REMOTE'
+ssh -T root@201.8.94.39 "bash -s -- '$sha' '$remote' '$digest' '$migrate_from' '$schema_digest'" <<'REMOTE'
 set -Eeuo pipefail
 umask 022
 export SYSTEMD_PAGER=cat
 export PATH="/opt/edtech-toolchain/go/bin:/opt/edtech-toolchain/node/bin:$PATH"
 cd /tmp
 sha="$1"; archive="$2"; digest="$3"
+migrate_from="$4"; schema_digest="$5"
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^2[45]$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
 [[ "$archive" =~ ^/root/edtech-[0-9a-f]{40}-[0-9]+-[0-9]+-[0-9]+\.tar\.gz$ ]]
 app=/opt/go-edtech-stage
 release="$app/releases/$sha"
@@ -64,6 +84,10 @@ url=https://edtech.promodetector.top
 go_service=edtech-stage-go.service; django_service=edtech-stage-django.service
 phase=preflight; backup=
 fail() { echo "STOP: $*" >&2; exit 1; }
+schema_hash() {
+    runuser -u postgres -- pg_dump --schema-only --schema=public --no-owner --no-acl "$db" |
+        sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d' ' -f1
+}
 on_exit() {
     rc=$?
     if ((rc != 0)); then
@@ -133,6 +157,15 @@ SELECT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public'
  to_regclass('public.board_files') IS NOT NULL,
  EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='board_operations' AND column_name='payload_digest');")"
 [[ "$schema" == 't|t|t|t' ]] || fail 'Стенд ещё не после миграций 12/13 или схема отличается'
+if [[ "$migrate_from" != 0 ]]; then
+    [[ "$(schema_hash)" == "$schema_digest" ]] || fail 'Схема изменилась после инвентаризации'
+    markers="$(runuser -u postgres -- psql -XAt -d "$db" -v ON_ERROR_STOP=1 -c "
+    SELECT to_regclass('public.google_calendar_connections') IS NOT NULL,
+      to_regclass('public.crm_entries') IS NOT NULL,
+      to_regclass('public.task_import_runs') IS NOT NULL;")"
+    [[ "$migrate_from:$markers" == '24:t|f|f' || "$migrate_from:$markers" == '25:t|t|f' ]] ||
+        fail 'Таблицы не соответствуют указанной исходной миграции'
+fi
 [[ "$(sha256sum "$archive" | cut -d' ' -f1)" == "$digest" ]]
 gzip -t "$archive"
 [[ "$(git get-tar-commit-id < <(gzip -dc "$archive"))" == "$sha" ]]
@@ -147,7 +180,9 @@ free -h
 phase=build
 install -d -m 0755 "$release/bin"
 tar --no-same-owner -xzf "$archive" -C "$release"
-diff -qr "$old_release/backend/internal/db/migrations" "$release/backend/internal/db/migrations" || fail 'Изменились миграции; нужен отдельный план, сайт не остановлен'
+if [[ "$migrate_from" == 0 ]]; then
+    diff -qr "$old_release/backend/internal/db/migrations" "$release/backend/internal/db/migrations" || fail 'Изменились миграции; сверяйте схему по docs/quick-vps-release.md'
+fi
 install -m 0644 "$old_front/config/edtech_vps_settings.py" "$release/frontend/config/edtech_vps_settings.py"
 chown -R edtechstage:edtechstage "$release"
 runuser -u edtechstage -- env PATH="$PATH" bash -ec '
@@ -185,6 +220,10 @@ printf '%s\n' "$sha" > "$backup/target-sha.txt"
 printf '%s\n' "$schema" > "$backup/schema-before.txt"
 echo "Backup: $backup"
 systemctl stop "$go_service" "$django_service"
+if [[ "$migrate_from" != 0 ]]; then
+    [[ "$(schema_hash)" == "$schema_digest" ]] || fail 'Схема изменилась во время сборки'
+    printf '%s\n' "$schema_digest" > "$backup/schema-before.sha256"
+fi
 runuser -u postgres -- pg_dump -Fc -d "$db" > "$backup/db.dump"
 pg_restore -l "$backup/db.dump" > "$backup/db.list"
 test -s "$backup/db.list"
@@ -193,7 +232,25 @@ cp -a "$envfile" "$backup/app.env"
 tar -cpf "$backup/files.tar" -C /var/lib/edtech-stage uploads task-data
 tar -tf "$backup/files.tar" > "$backup/files.list"
 test -s "$backup/files.list"
-# Никаких миграций, импорта или изменения конфигурации systemd.
+if [[ "$migrate_from" != 0 ]]; then
+    phase=migration
+    migrations=()
+    for ((version = migrate_from + 1; version <= 32; version++)); do
+        prefix="$(printf '%06d_' "$version")"
+        files=("$release/backend/internal/db/migrations/$prefix"*.up.sql)
+        ((${#files[@]} == 1)) && [[ -f "${files[0]}" ]] || fail "Нет однозначной миграции $prefix"
+        printf '%s\n' "${files[0]##*/}" >> "$backup/migrations.txt"
+        migrations+=(-f "${files[0]}")
+    done
+    grants='GRANT SELECT, INSERT, UPDATE, DELETE ON task_import_runs, journal_covers TO edtech_stage_app;
+            GRANT USAGE ON SEQUENCE task_import_runs_id_seq TO edtech_stage_app;'
+    if [[ "$migrate_from" == 24 ]]; then
+        grants+='GRANT SELECT, INSERT, UPDATE, DELETE ON crm_settings, crm_students, crm_entries TO edtech_stage_app;'
+    fi
+    runuser -u postgres -- psql -X -d "$db" -v ON_ERROR_STOP=1 --single-transaction \
+        -c 'SET LOCAL search_path = public, pg_catalog;' "${migrations[@]}" -c "$grants"
+    schema_hash > "$backup/schema-after.sha256"
+fi
 phase=switch
 umask 022
 ln -sT "$release/frontend" "$front.next-$sha"

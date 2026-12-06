@@ -1,0 +1,34 @@
+{% load tz %}
+<div class="admin-operations">
+    <section class="admin-operation" aria-labelledby="admin-access-title">
+        <header><span class="admin-operation-icon">{% include "reference_icon.html" with icon="users" %}</span><div><h2 id="admin-access-title">Доступ пользователей</h2><p>Найдите учётную запись и проверьте её роль и состояние.</p></div></header>
+        <form action="{% url 'admin-users' %}" method="get" class="admin-lookup">
+            <label class="visually-hidden" for="admin-lookup">Имя, почта или логин</label>
+            <input id="admin-lookup" class="text-input" name="q" type="search" maxlength="160" placeholder="Имя, почта или логин">
+            <button type="submit" class="button">Найти</button>
+        </form>
+        <ul class="admin-role-list">
+        {% for role, label, count, disabled in counts %}
+            <li><a href="{% url 'admin-users' %}?role={{ role }}">{{ label }}</a>
+                {% if disabled %}<a class="admin-disabled-link" href="{% url 'admin-users' %}?role={{ role }}&amp;status=disabled">Заморожено · {{ disabled }}</a>{% endif %}
+                <strong aria-label="Всего {{ count }}">{{ count }}</strong>
+            </li>
+        {% endfor %}
+        </ul>
+        <footer><a class="text-link" href="{% url 'admin-users' %}">Все пользователи</a></footer>
+    </section>
+    <section class="admin-operation" aria-labelledby="admin-source-title">
+        <header><span class="admin-operation-icon">{% include "reference_icon.html" with icon="layers" %}</span><div><h2 id="admin-source-title">Импорт банка заданий</h2><p>Последний импорт для каждого источника.</p></div></header>
+        <ul class="admin-source-list">
+            {% for source, label, run in import_sources %}
+            <li>
+                <div><h3>{{ label }}</h3>{% if run %}<p>{{ run.started|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }} МСК · №{{ run.id }}</p>{% else %}<p>Запуски ещё не зарегистрированы</p>{% endif %}</div>
+                {% if run %}<span class="admin-status" data-status="{{ run.status }}">{{ run.status_label }}</span>{% endif %}
+                {% if run %}<p class="admin-source-counts">Добавлено {{ run.added }} · обновлено {{ run.updated }} · ошибок {{ run.errors }}</p>{% endif %}
+                <a class="text-link" href="{% url 'admin-imports' %}?source={{ source|urlencode }}{% if run.errors %}&amp;errors=1{% endif %}">{% if run.errors %}Детали ошибок{% else %}История источника{% endif %}</a>
+            </li>
+            {% endfor %}
+        </ul>
+        <footer><a class="text-link" href="{% url 'admin-imports' %}">Все импорты</a><a class="text-link" href="{% url 'admin-imports' %}?errors=1">Импорты с ошибками</a></footer>
+    </section>
+</div>

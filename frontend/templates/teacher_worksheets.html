@@ -1,47 +1,55 @@
 {% extends "teacher_base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'worksheets.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'worksheets.css' %}?v=3">{% endblock %}
 {% block content %}
 <div class="records-page worksheet-library">
-<div class="page-heading records-heading">
-    <div class="worksheet-library-heading">
-        <span class="worksheet-library-icon" aria-hidden="true">▤</span>
-        <div><h1>Варианты</h1><p class="page-subtitle">Черновики и собранные наборы заданий</p></div>
-    </div>
+<div class="page-heading records-heading work-section-heading">
+    <h1>Варианты</h1>
     <div class="review-actions">
-        <a class="button" href="{% url 'teacher-generate' %}">＋ Создать вариант</a>
+        <a class="button" href="{% url 'teacher-generate' %}"><span aria-hidden="true">＋</span> Создать вариант</a>
     </div>
 </div>
-<nav class="filter-tabs records-tabs" aria-label="Статус варианта">
-    {% for value, text in tabs %}<a class="filter-tab{% if status == value %} active{% endif %}" href="?status={{ value }}{% if filters_query %}&amp;{{ filters_query }}{% endif %}"{% if status == value %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}
-</nav>
-{% if counts %}<dl class="worksheet-metrics" aria-label="Количество вариантов">
-    <div><dt>Всего вариантов</dt><dd>{{ counts.all }}</dd></div>
-    <div data-status="published"><dt>Готовых</dt><dd>{{ counts.published }}</dd></div>
-    <div data-status="draft"><dt>Черновиков</dt><dd>{{ counts.draft }}</dd></div>
-    <div data-status="archived"><dt>В архиве</dt><dd>{{ counts.archived }}</dd></div>
-</dl>{% endif %}
-<form class="learning-toolbar records-filters" method="get">
-    {% if status %}<input name="status" type="hidden" value="{{ status }}">{% endif %}
-    <label class="records-search"><span class="visually-hidden">Название варианта</span><input class="text-input" type="search" name="q" value="{{ search }}" maxlength="200" placeholder="Название варианта"></label>
-    <label><span class="visually-hidden">Предмет</span><select class="text-input" name="subject"><option value="">Все предметы</option>{% for key, label in subjects.items %}<option value="{{ key }}"{% if key == subject %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    <label><span class="visually-hidden">Сложность</span><select class="text-input" name="difficulty"><option value="">Любая сложность</option>{% for key, label in difficulties.items %}<option value="{{ key }}"{% if key == difficulty %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    <button class="secondary-button" type="submit">Найти</button>
-    {% if subject or search or difficulty %}<a class="secondary-button" href="{% url 'teacher-worksheets' %}{% if status %}?status={{ status }}{% endif %}">Сбросить</a>{% endif %}
+{% if archive_error %}<p class="form-notice is-error" role="alert">{{ archive_error }}</p>{% endif %}
+<div class="ref-table-tools"><form class="learning-toolbar records-filters" method="get" data-worksheet-filters>
+    <div class="records-search ref-search"><button type="submit" class="worksheet-search-submit" aria-label="Найти">{% include "reference_icon.html" with icon="search" %}</button><input class="text-input" type="search" name="q" value="{{ search }}" maxlength="200" aria-label="Название варианта" placeholder="Поиск по названию..."></div>
+    <label class="worksheet-filter"><span>Предмет:</span><select class="text-input" name="subject"><option value="">Все</option>{% for key, label in subjects.items %}<option value="{{ key }}"{% if key == subject %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label class="worksheet-filter"><span>Сложность:</span><select class="text-input" name="difficulty"><option value="">Все</option>{% for key, label in difficulties.items %}<option value="{{ key }}"{% if key == difficulty %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <a class="secondary-button worksheet-reset" href="{% url 'teacher-worksheets' %}">{% include "worksheet_icon.html" with icon="reset" %}Сбросить</a>
 </form>
+<div class="ref-view-switch" aria-label="Вид вариантов" data-row-filter="variants">
+    <button class="secondary-button" type="button" data-record-view="table" aria-pressed="true" aria-label="Таблица">{% include "reference_icon.html" with icon="list" %}</button>
+    <button class="secondary-button" type="button" data-record-view="list" aria-pressed="false" aria-label="Карточки">{% include "reference_icon.html" with icon="grid" %}</button>
+</div></div>
+<div class="worksheet-selection-bar" data-worksheet-selection-bar hidden>
+    <span data-worksheet-selection-count aria-live="polite"></span>
+    <button class="secondary-button" type="button" data-open-dialog="worksheet-bulk-archive">{% include "reference_icon.html" with icon="archive" %}В архив</button>
+</div>
+<dialog class="learning-dialog" id="worksheet-bulk-archive" aria-labelledby="worksheet-bulk-archive-title">
+    <div class="learning-dialog-head"><h2 id="worksheet-bulk-archive-title">Перенести выбранные варианты в архив?</h2><form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form></div>
+    <form class="review-form" method="post" id="worksheet-archive-selection">{% csrf_token %}
+        <p>Выданные работы и результаты сохранятся.</p>
+        <button class="button" type="submit">В архив</button>
+    </form>
+</dialog>
 <section class="records-surface table-scroll worksheets-table" aria-label="Мои варианты">
-    <table class="data-table">
-        <thead><tr><th scope="col">Название варианта</th><th scope="col">Сложность</th><th scope="col">Задания</th><th scope="col">Выдачи</th><th scope="col">Обновлён</th><th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
+    <table class="data-table" data-row-table="variants">
+        <thead><tr>
+            <th scope="col" class="worksheet-select"><input type="checkbox" data-worksheet-select-all aria-label="Выбрать все доступные варианты на странице" disabled></th>
+            <th scope="col">Название варианта</th><th scope="col">Сложность</th><th scope="col">Задания</th><th scope="col">Назначения</th>
+            <th scope="col"><button class="worksheet-sort" type="button" data-worksheet-sort title="Сортировать варианты на этой странице по дате обновления">Обновлён <span aria-hidden="true">↓</span></button></th>
+            <th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Действия</span></th>
+        </tr></thead>
         <tbody>
             {% for item in worksheets %}
-            <tr>
-                <td>{% if item.status == "draft" %}<a href="/teacher/builder/?draft={{ item.id }}">{{ item.title }}</a>
-                    {% else %}<a href="/teacher/builder/?worksheet={{ item.id }}">{{ item.title }}</a>{% endif %}<span class="bank-meta">{{ item.subject_label }}</span></td>
-                <td><span class="worksheet-mobile-label">Сложность</span>{% if item.difficulty == 'base' or item.difficulty == 'advanced' or item.difficulty == 'high' %}<span class="record-difficulty" data-level="{{ item.difficulty }}"><i aria-hidden="true"></i>{% if item.difficulty == 'base' %}Базовая{% elif item.difficulty == 'advanced' %}Средняя{% else %}Высокая{% endif %}</span>{% else %}<span class="bank-meta">Не определена</span>{% endif %}</td>
-                <td><span class="worksheet-mobile-label">Задания</span>{{ item.task_count|default_if_none:"—" }}</td>
-                <td><span class="worksheet-mobile-label">Выдачи</span>{{ item.assignment_count|default:"—" }}</td>
+            <tr data-updated="{{ item.updated_at }}">
+                <td class="worksheet-select"><input type="checkbox" form="worksheet-archive-selection" name="worksheet" value="{{ item.id }}" aria-label="Выбрать вариант «{{ item.title }}»"{% if item.status == "archived" %} disabled{% endif %}></td>
+                <td><div class="ref-record-title"><span>{% include "reference_icon.html" with icon="file" %}</span><div>{% if item.status == "draft" %}<a href="/teacher/builder/?draft={{ item.id }}">{{ item.title }}</a>
+                    {% else %}<a href="/teacher/builder/?worksheet={{ item.id }}">{{ item.title }}</a>{% endif %}<span class="bank-meta">{{ item.subject_label }}</span></div></div></td>
+                <td><span class="worksheet-mobile-label">Сложность</span>{% if item.difficulty == 'base' or item.difficulty == 'advanced' or item.difficulty == 'high' %}<span class="record-difficulty" data-level="{{ item.difficulty }}"><i aria-hidden="true"></i>{{ item.difficulty_label }}</span>{% else %}<span class="bank-meta">{{ item.difficulty_label }}</span>{% endif %}</td>
+                <td><span class="worksheet-mobile-label">Задания</span><span class="worksheet-count">{% include "reference_icon.html" with icon="list" %}{{ item.task_count|default_if_none:"—" }}</span></td>
+                <td><span class="worksheet-mobile-label">Назначения</span><span class="worksheet-count">{% include "reference_icon.html" with icon="users" %}{{ item.assignment_count|default:"—" }}</span></td>
                 <td><span class="worksheet-mobile-label">Обновлён, МСК</span>{{ item.updated_label|default:"—" }}</td>
-                <td><span class="worksheet-status" data-status="{{ item.status }}">{% if item.status == "draft" %}Черновик{% elif item.status == "published" %}Готов{% else %}В архиве{% endif %}</span></td>
+                <td><span class="worksheet-status" data-status="{{ item.status }}">{% if item.status == "draft" %}{% include "reference_icon.html" with icon="edit" %}Черновик{% elif item.status == "published" %}{% include "reference_icon.html" with icon="check" %}Готов{% else %}{% include "reference_icon.html" with icon="archive" %}В архиве{% endif %}</span></td>
                 <td>
                     <div class="records-actions">
                     {% if item.status == 'draft' %}<a class="secondary-button" href="/teacher/builder/?draft={{ item.id }}">Открыть</a>{% endif %}
@@ -49,10 +57,11 @@
                     <div class="worksheet-actions">
                         <button class="secondary-button" type="button" popovertarget="worksheet-actions-{{ item.id }}" aria-label="Действия с вариантом «{{ item.title }}»">⋯</button>
                         <div class="worksheet-action-list" id="worksheet-actions-{{ item.id }}" popover>
-                            {% if item.status == 'published' %}<a href="{% url 'teacher-assignments' %}?new=1&amp;worksheet={{ item.id }}">Назначить</a>{% endif %}
-                            <button type="button" data-open-dialog="clone-{{ item.id }}">Создать копию</button>
-                            {% if item.status != 'archived' %}<button type="button" data-open-dialog="archive-{{ item.id }}">В архив</button>{% endif %}
-                            <button class="worksheet-delete" type="button" data-open-dialog="delete-{{ item.id }}">Удалить</button>
+                            {% if item.status == 'draft' %}<a href="/teacher/builder/?draft={{ item.id }}">{% include "reference_icon.html" with icon="edit" %}Редактировать</a>{% endif %}
+                            <button type="button" data-open-dialog="clone-{{ item.id }}">{% include "worksheet_icon.html" with icon="copy" %}Создать копию</button>
+                            {% if item.status == 'published' %}<a href="{% url 'teacher-assignments' %}?new=1&amp;worksheet={{ item.id }}">{% include "reference_icon.html" with icon="users" %}Назначить</a>{% endif %}
+                            {% if item.status != 'archived' %}<button type="button" data-open-dialog="archive-{{ item.id }}">{% include "reference_icon.html" with icon="archive" %}В архив</button>{% endif %}
+                            <button class="worksheet-delete" type="button" data-open-dialog="delete-{{ item.id }}">{% include "worksheet_icon.html" with icon="delete" %}Удалить</button>
                         </div>
                     </div>
                     <dialog class="learning-dialog" id="clone-{{ item.id }}">
@@ -78,7 +87,7 @@
                     </div>
                 </td>
             </tr>
-            {% empty %}<tr><td colspan="7">{% if subject or search or status or difficulty %}По выбранным условиям нет вариантов.{% else %}Вариантов пока нет. Начните с банка или автоподбора.{% endif %}</td></tr>{% endfor %}
+            {% empty %}<tr><td colspan="8">{% if subject or search or status or difficulty %}По выбранным условиям нет вариантов.{% else %}Вариантов пока нет. Начните с банка или автоподбора.{% endif %}</td></tr>{% endfor %}
         </tbody>
     </table>
 </section>
@@ -88,4 +97,4 @@
 </nav>{% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'learning-dialogs.js' %}?v=2" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'learning-dialogs.js' %}?v=2" defer></script><script defer src="{% static 'reference-records.js' %}"></script><script src="{% static 'worksheets.js' %}" defer></script>{% endblock %}

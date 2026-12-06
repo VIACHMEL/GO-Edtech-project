@@ -1,0 +1,108 @@
+<header class="page-heading homework-detail-heading">
+    <div><h1>{{ selected.worksheet_title }}</h1>{% include "homework_subject.html" with work=selected %}</div>
+</header>
+{% if assignment_issued %}<p class="form-notice" role="status">Домашняя работа назначена.</p>{% endif %}
+{% if reminder_sent %}<p class="form-notice" role="status">Напоминание отправлено.</p>{% endif %}
+<div class="homework-detail-overview">
+    <div class="homework-detail-metrics" aria-label="Итоги назначения">
+        <div data-tone="gold"><span class="homework-detail-metric-icon">{% include "homework_icon.html" with icon="users" %}</span><span><strong>{{ selected_delivery.recipient_count }}</strong> {{ selected_delivery.recipient_label }}</span></div>
+        <div data-tone="green" aria-label="Сдано {{ selected_delivery.submitted_count }} из {{ selected_delivery.recipient_count }}"><span class="homework-detail-metric-icon">{% include "homework_icon.html" with icon="check" %}</span><span><strong>{{ selected_delivery.submitted_count }}</strong> сдали</span></div>
+        <div data-tone="rose"><span class="homework-detail-metric-icon">{% include "homework_icon.html" with icon="clock" %}</span><span><strong>{{ selected_delivery.overdue_count }}</strong> просрочено</span></div>
+        <div><span class="homework-detail-metric-icon is-plain">{% include "homework_icon.html" with icon="list" %}</span><span><strong>{% if assignment_section == 'tasks' %}{{ variant_tasks|length }}{% else %}{{ selected_delivery.task_count|default:"—" }}{% endif %}</strong> {{ selected_delivery.task_label }}</span></div>
+    </div>
+    {% if selected.worksheet_id %}<a class="button homework-primary" href="?new=1&amp;worksheet={{ selected.worksheet_id }}">{% include "homework_icon.html" with icon="plus" %}Назначить ещё</a>{% endif %}
+</div>
+<nav class="homework-detail-tabs" aria-label="Сведения о работе">
+    <a href="{{ selected.open_url }}"{% if assignment_section == 'recipients' %} aria-current="page"{% endif %}>Получатели</a>
+    {% if selected.worksheet_id %}<a href="{{ selected.open_url }}&amp;section=tasks"{% if assignment_section == 'tasks' %} aria-current="page"{% endif %}>Задания</a>{% endif %}
+    <a href="{{ selected.open_url }}&amp;section=history"{% if assignment_section == 'history' %} aria-current="page"{% endif %}>История</a>
+</nav>
+{% if assignment_section == 'tasks' %}
+    <section class="learning-panel homework-original" aria-labelledby="original-variant-heading">
+        <header class="assignment-heading"><h2 id="original-variant-heading">Задания исходного варианта</h2>{% if selected.worksheet_id %}<a class="secondary-button" href="/teacher/builder/?worksheet={{ selected.worksheet_id }}">Открыть вариант в конструкторе</a>{% endif %}</header>
+        <ol class="homework-variant-list">
+            {% for task in variant_tasks %}
+            <li><details{% if forloop.first %} open{% endif %}>
+                <summary><strong>Задание {{ forloop.counter }}</strong>{% if task.task_number %}<span class="bank-meta">№ {{ task.task_number }} в экзамене</span>{% endif %}</summary>
+                {% include "task_condition.html" %}
+            </details></li>
+            {% empty %}<li>В варианте пока нет заданий.</li>{% endfor %}
+        </ol>
+    </section>
+{% elif assignment_section == 'history' %}
+    <section class="homework-surface homework-inspector" id="attempts">
+        <h2>История попыток · {{ selected.student.name|default:"Ученик" }}</h2>
+        {% include "homework_attempts.html" %}
+        {% include "homework_timeline.html" %}
+    </section>
+{% else %}
+<div class="ref-delivery-layout homework-detail-layout">
+    <section class="homework-surface homework-recipients" id="recipients" aria-label="Получатели">
+        <div class="homework-tools homework-recipient-tools" data-homework-tools="recipients">
+            <label class="homework-search">{% include "homework_icon.html" with icon="search" %}<span class="visually-hidden">Поиск ученика</span><input data-row-search type="search" placeholder="Поиск ученика"></label>
+            <div class="homework-recipient-filters" aria-label="Статус получателей">
+                <button type="button" data-homework-state="" aria-pressed="true">Все</button>
+                <button type="button" data-homework-state="submitted" data-tone="green" aria-pressed="false">{% include "homework_icon.html" with icon="check" %}Сдано</button>
+                <button type="button" data-homework-state="overdue" data-tone="rose" aria-pressed="false">{% include "homework_icon.html" with icon="clock" %}Просрочено</button>
+            </div>
+            {% if selected_delivery.deadline_mixed %}<span class="homework-status">Разные сроки</span>{% endif %}
+        </div>
+        <table class="homework-table homework-table-recipients" data-row-table="recipients">
+            <thead><tr><th scope="col">Ученик</th><th scope="col">Прогресс</th><th scope="col">Срок сдачи, МСК</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+            <tbody>{% for work in recipients %}
+                <tr data-filter-row data-state="{% if work.attempt_status == 'submitted' or work.attempt_status == 'reviewed' %}submitted{% else %}{{ work.display_state }}{% endif %}"{% if work.id == selected.id %} class="homework-highlight"{% endif %}>
+                    <td><a class="homework-person-link" data-homework-name="{{ work.student.name|default:'Ученик' }}" href="{{ work.open_url }}"{% if work.id == selected.id %} aria-current="true"{% endif %}>{% include "homework_student.html" %}</a></td>
+                    <td data-label="Прогресс">
+                        {% if work.progress.total %}{% include "homework_recipient_progress.html" %}{% else %}—{% endif %}
+                    </td>
+                    <td data-label="Срок сдачи, МСК">{{ work.local_deadline|default:"Без срока" }}</td>
+                    <td data-label="Статус">{% include "homework_status.html" with compact_status=True %}</td>
+                    <td><div class="homework-recipient-actions">
+                        <a class="secondary-button homework-action" href="{{ work.open_url }}#attempts">{% include "homework_icon.html" with icon="open" %}Открыть</a>
+                        {% if work.attempt_id and work.attempt_status == 'submitted' or work.attempt_id and work.attempt_status == 'reviewed' %}<a class="secondary-button homework-action" href="{% url 'teacher-review' work.attempt_id %}">{% include "homework_icon.html" with icon="file" %}Решение</a>{% else %}<button class="secondary-button homework-action" type="button" disabled title="Решение доступно после сдачи">{% include "homework_icon.html" with icon="file" %}Решение</button>{% endif %}
+                    </div></td>
+                </tr>
+            {% endfor %}</tbody>
+        </table>
+        <p data-row-empty="recipients" class="homework-empty" hidden>Подходящих получателей нет.</p>
+    </section>
+    <section class="homework-surface homework-inspector" id="attempts" aria-label="Сведения о получателе">
+        <header class="homework-inspector-heading">
+            <span class="homework-inspector-avatar" aria-hidden="true">{{ selected.student.name|slice:":1"|default:"У" }}</span>
+            <h2>{{ selected.student.name|default:"Ученик" }}</h2>
+            {% include "homework_status.html" with work=selected compact_status=True %}
+        </header>
+        {% if latest_attempt %}
+            <div class="homework-inspector-progress">
+                <p><strong>Попытка №{{ latest_attempt.attempt_no }}</strong> · {% if latest_attempt.status == 'draft' %}В работе{% elif latest_attempt.status == 'submitted' %}Сдана{% else %}Опубликована{% endif %}</p>
+                {% if selected.progress.total %}{% include "homework_recipient_progress.html" with work=selected %}{% endif %}
+            </div>
+        {% else %}<p class="homework-no-attempt">Ученик ещё не начал работу.</p>{% endif %}
+        {% if selected.status == 'active' %}
+            <form class="homework-deadline-form" method="post" action="{% url 'teacher-manage-assignment' selected.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">
+                {% csrf_token %}<label>Срок сдачи, МСК<input name="due_at" type="datetime-local" value="{{ selected.deadline_input|default:'' }}"></label>
+                <button class="secondary-button" type="submit" name="action" value="deadline">Сохранить срок</button>
+            </form>
+        {% endif %}
+        <div class="homework-inspector-actions">
+            {% if latest_attempt %}
+                <a class="button homework-primary" href="/solve/?attempt={{ latest_attempt.id }}">{% include "homework_icon.html" with icon="open" %}Открыть попытку</a>
+            {% else %}
+                <button class="button homework-primary" type="button" disabled>{% include "homework_icon.html" with icon="open" %}Открыть попытку</button>
+            {% endif %}
+            {% if latest_attempt and latest_attempt.status != 'draft' %}
+                <a class="secondary-button homework-action" href="{% url 'teacher-review' latest_attempt.id %}">{% include "homework_icon.html" with icon="file" %}Открыть решение</a>
+            {% else %}
+                <button class="secondary-button homework-action" type="button" disabled title="Решение доступно после сдачи">{% include "homework_icon.html" with icon="file" %}Открыть решение</button>
+            {% endif %}
+            {% if selected.display_state == 'active' or selected.display_state == 'overdue' %}
+                {% include "homework_reminder.html" with work=selected inspector=True %}
+            {% endif %}
+            {% if selected.display_state == 'active' %}
+                {% include "homework_withdraw.html" with work=selected %}
+            {% endif %}
+        </div>
+        {% include "homework_timeline.html" %}
+    </section>
+</div>
+{% endif %}

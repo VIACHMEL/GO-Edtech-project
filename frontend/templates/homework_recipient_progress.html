@@ -1,0 +1,5 @@
+<div class="homework-recipient-progress" data-state="{{ work.display_state }}">
+    <progress value="{{ work.progress.saved }}" max="{{ work.progress.total }}" aria-label="Сохранено ответов: {{ work.progress.saved }} из {{ work.progress.total }}"></progress>
+    <strong>{{ work.progress.saved }} из {{ work.progress.total }}</strong>
+    <span>{{ work.progress_percent }}%</span>
+</div>

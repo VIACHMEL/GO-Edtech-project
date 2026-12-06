@@ -20,6 +20,10 @@ func registerJournal(mux *http.ServeMux, store *db.DB, sessions *sessions) {
 		"GET /api/v1/teacher/journal/{student}",
 		"PUT /api/v1/teacher/journal/{student}",
 		"PUT /api/v1/teacher/journal/{student}/lessons/{lesson}",
+		"PATCH /api/v1/teacher/journal/{student}/lessons",
+		"GET /api/v1/teacher/journal/{student}/cover",
+		"POST /api/v1/teacher/journal/{student}/cover",
+		"DELETE /api/v1/teacher/journal/{student}/cover",
 		"POST /api/v1/teacher/journal/{student}/lessons/{lesson}/materials",
 		"PUT /api/v1/teacher/journal/{student}/lessons/{lesson}/materials/{material}",
 		"GET /api/v1/student/journal",
@@ -51,6 +55,26 @@ func serveJournal(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
 		http.ServeContent(w, r, file.Name, time.Time{}, bytes.NewReader(data))
+		return
+	}
+	if r.Pattern == "GET /api/v1/teacher/journal/{student}/cover" {
+		actor, authenticated := boardActor(store, sessions)(r)
+		if !authenticated {
+			sendError(w, errUnauthorized)
+			return
+		}
+		student, ok := pathID(w, r, "student")
+		if !ok {
+			return
+		}
+		mediaType, data, err := store.ReadJournalCover(ctx, actor, student)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", mediaType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.ServeContent(w, r, "journal-cover", time.Time{}, bytes.NewReader(data))
 		return
 	}
 	user, err := currentUser(r, store, sessions)
@@ -108,6 +132,20 @@ func serveJournal(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		journalMutation(w, store.UpdateJournalProfile(ctx, user.ID, student, input))
 		return
 	}
+	switch r.Pattern {
+	case "PATCH /api/v1/teacher/journal/{student}/lessons":
+		var input db.JournalLessonPatch
+		if readJSON(w, r, &input) {
+			journalMutation(w, store.PatchJournalLessons(ctx, user.ID, student, input))
+		}
+		return
+	case "POST /api/v1/teacher/journal/{student}/cover":
+		journalUploadCover(w, r, store, user.ID, student)
+		return
+	case "DELETE /api/v1/teacher/journal/{student}/cover":
+		journalMutation(w, store.ResetJournalCover(ctx, user.ID, student))
+		return
+	}
 	lesson, ok := pathID(w, r, "lesson")
 	if !ok {
 		return
@@ -137,6 +175,27 @@ func serveJournal(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 			return
 		}
 		journalMutation(w, store.ShareJournalMaterial(ctx, user.ID, student, lesson, id, *input.Shared))
+	}
+}
+
+func journalUploadCover(w http.ResponseWriter, r *http.Request, store *db.DB, teacher, student int64) {
+	name, err := url.PathUnescape(r.Header.Get("X-Journal-Filename"))
+	if err != nil || name == "" {
+		sendError(w, db.ErrValidation)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, db.JournalCoverLimit))
+	if err == nil {
+		err = store.SetJournalCover(r.Context(), teacher, student, name, data)
+	}
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge), errors.Is(err, db.ErrWorkspaceFileSize):
+		sendJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "Обложка должна быть не больше 5 МиБ"})
+	case errors.Is(err, db.ErrWorkspaceFileFormat):
+		sendJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "Для обложки выберите PNG или JPEG"})
+	default:
+		journalMutation(w, err)
 	}
 }
 

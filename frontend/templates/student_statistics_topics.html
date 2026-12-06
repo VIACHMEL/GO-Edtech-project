@@ -1,0 +1,37 @@
+<section class="stats-panel stats-detail" aria-labelledby="stats-topics-title">
+    <header>
+        <div><h2 id="stats-topics-title">Результаты по номерам</h2><p>Баллы по заданиям из опубликованных работ</p></div>
+        <form class="stats-number-filter" method="get">
+            {% for name, value in card_navigation.items %}{% if name != "number" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+            <label><span class="visually-hidden">Номер задания</span>
+                <select class="text-input" name="number">
+                    <option value="">Все номера</option>
+                    {% for number in task_numbers %}<option value="{{ number }}"{% if selected_number == number %} selected{% endif %}>Задание №{{ number }}</option>{% endfor %}
+                </select>
+            </label>
+            <button class="secondary-button" type="submit">Показать</button>
+        </form>
+    </header>
+    {% if task_number_results %}
+    <ul class="stats-result-list">
+        {% for row in task_number_results %}
+        <li class="stats-result-row">
+            <span class="stats-result-mark stats-result-number">{% if row.task_number %}{{ row.task_number }}{% else %}—{% endif %}</span>
+            <div class="stats-result-main">
+                <strong class="stats-result-title">{% firstof row.topic row.subject_label row.exam_label %}</strong>
+                <div class="stats-result-meta"><span>{{ row.exam_label }}{% if row.topic and row.subject_label %} · {{ row.subject_label }}{% endif %}</span><span>Проверено · {{ row.count }}</span></div>
+            </div>
+            <div class="stats-result-value"><strong>{{ row.score }} / {{ row.maximum }}</strong><span>баллы</span></div>
+            {% if row.percent is not None %}
+            <div class="stats-result-meter">
+                <progress class="learning-meter" max="100" value="{{ row.percent }}" aria-label="Доля набранных баллов"></progress>
+                <strong>{{ row.percent }}%</strong>
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+        <p class="stats-detail-empty">{% if selected_number %}По этому номеру за выбранный период результатов нет.{% else %}За выбранный период нет результатов.{% endif %}</p>
+    {% endif %}
+</section>

@@ -1,28 +1,145 @@
-.worksheet-library-heading { display: flex; align-items: center; gap: 16px; }
-.worksheet-library-icon {
-    display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 12px;
-    background: color-mix(in srgb, var(--accent) 23%, var(--surface)); color: var(--text-primary);
-    font-size: 25px;
+.worksheet-library {
+    --worksheet-neutral: color-mix(in srgb, var(--bg-hover) 84%, var(--surface));
+    --worksheet-panel-radius: 12px;
 }
-.worksheet-library .records-heading { margin-block-end: 20px; }
-.worksheet-library .records-tabs { border-bottom: 1px solid var(--border); margin-block-end: 16px; }
-.worksheet-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
-.worksheet-metrics > div { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.worksheet-metrics dt { color: var(--text-secondary); font-size: 13px; }
-.worksheet-metrics dd { margin: 4px 0 0; font-size: 24px; font-weight: 720; font-variant-numeric: tabular-nums; }
-.worksheet-metrics [data-status="published"] dd { color: var(--success); }
-.worksheet-library .records-filters { flex-wrap: wrap; }
-.worksheet-library .records-surface { border-radius: 14px; }
-.worksheet-library .records-surface .data-table td { min-height: 48px; }
-.worksheet-library .data-table tr:hover td { background: color-mix(in srgb, var(--bg-hover) 52%, var(--surface)); }
+.worksheet-library .ref-table-tools { gap: 8px; margin-bottom: 20px; }
+.worksheet-library .ref-table-tools .records-filters { gap: 8px clamp(8px, 1vw, 16px); align-items: center; }
+.worksheet-library .records-filters .records-search { flex: 1 1 165px; max-width: 310px; }
+.worksheet-library .records-filters .worksheet-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding-inline-start: 10px;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 1px solid var(--control-border);
+    border-radius: 7px;
+    font-size: 13px;
+}
+.worksheet-library .worksheet-filter .text-input {
+    min-height: 34px;
+    padding-inline-start: 5px;
+    background: transparent;
+    border: 0;
+    font-weight: 650;
+    cursor: pointer;
+    max-width: 141px;
+}
+.worksheet-library .worksheet-search-submit {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+.worksheet-library .worksheet-search-submit .ref-icon { position: static; transform: none; }
+.worksheet-library .worksheet-reset { display: inline-flex; gap: 7px; align-items: center; padding-inline: 11px; }
+.worksheet-library .ref-view-switch { gap: 5px; }
+.worksheet-library .ref-view-switch .secondary-button { min-width: 38px; min-height: 36px; border-radius: 8px; }
+.worksheet-library .ref-view-switch [aria-pressed="true"] { border-color: var(--accent); color: var(--text-primary); }
+.worksheet-library .worksheet-selection-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 13px;
+}
+.worksheet-library .worksheet-selection-bar .secondary-button { display: inline-flex; align-items: center; gap: 7px; }
+.ref-variants-shell .worksheet-library .records-surface {
+    border-radius: var(--worksheet-panel-radius);
+    box-shadow: 0 3px 15px color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+.worksheet-library .records-surface .data-table :is(td, th) { padding-inline: clamp(6px, .7vw, 12px); }
+.worksheet-library .records-surface .data-table thead th {
+    height: 36px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    text-align: left;
+}
+.worksheet-library .records-surface .data-table thead th:nth-child(2) { padding-inline-start: clamp(35px, 2.7vw, 44px); }
+.worksheet-library .records-surface .data-table td { height: 47px; padding-block: 5px; font-size: 13px; }
+.worksheet-library .records-surface .data-table td:nth-child(2) { width: 31%; }
+.worksheet-library .records-surface .data-table td:nth-child(2) a { font-size: 14px; }
+.worksheet-library .records-surface .data-table .bank-meta { margin-top: 1px; font-size: 12px; }
+.worksheet-library .records-surface .data-table .worksheet-select { width: 5%; min-width: 31px; text-align: center; }
+.worksheet-select input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); vertical-align: middle; }
+.worksheet-library .data-table tbody tr:not(.ref-selected-row):hover td { background: color-mix(in srgb, var(--bg-hover) 52%, var(--surface)); }
+.worksheet-library .ref-record-title { gap: clamp(8px, 1vw, 16px); }
+.worksheet-library .ref-record-title > div { min-width: 0; }
+.worksheet-library .ref-record-title > span { width: 25px; height: 25px; flex-basis: 25px; background: transparent; color: var(--text-primary); }
+.worksheet-library .ref-record-title > span > .ref-icon { width: 16px; height: 16px; }
+.worksheet-library .record-difficulty { gap: 5px; padding: 1px 5px; border-radius: 6px; background: var(--ref-sage); }
+.worksheet-library .record-difficulty[data-level="advanced"] { background: var(--ref-yellow); }
+.worksheet-library .record-difficulty[data-level="high"] { background: var(--ref-pink); }
+.worksheet-library .record-difficulty i { line-height: 1; }
+.worksheet-library .worksheet-count { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.worksheet-library .worksheet-count .ref-icon { width: 16px; height: 16px; }
+.worksheet-library .data-table .worksheet-status { align-items: center; gap: 5px; font-size: 12px; line-height: 1.12; }
+.worksheet-library .worksheet-status .ref-icon { width: 14px; height: 14px; }
+.worksheet-library .worksheet-status[data-status="published"] { background: var(--ref-sage); color: var(--ref-green); }
+.worksheet-library .worksheet-status[data-status="draft"] { background: var(--ref-yellow); }
+.worksheet-library .worksheet-status[data-status="archived"] { background: var(--worksheet-neutral); }
+.worksheet-library .worksheet-sort { border: 0; background: transparent; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.worksheet-library .worksheet-sort span { padding-inline-start: 3px; font-size: 16px; }
+.worksheet-library .worksheet-sort:disabled { cursor: default; }
+.worksheet-library .worksheet-sort:disabled span { visibility: hidden; }
+.worksheet-library .data-table .records-actions { flex-wrap: nowrap; }
+.worksheet-library .data-table .records-actions > a { min-height: 30px; border-radius: 7px; padding: 4px 12px; }
+.worksheet-library .worksheet-actions button[popovertarget] { min-width: 34px; min-height: 30px; padding: 3px 6px; border-radius: 7px; }
+.worksheet-library .worksheet-action-list { min-width: 155px; padding: 6px; border-radius: 11px; font-size: 13px; }
+.worksheet-library .worksheet-action-list :is(button, a) { display: flex; align-items: center; gap: 8px; }
 .worksheet-library .worksheet-action-list .worksheet-delete { color: var(--danger); border-top: 1px solid var(--border); }
-.worksheet-library .worksheet-actions button[popovertarget] { min-width: 36px; }
+.worksheet-library .data-table.ref-list-view td:nth-child(2) { width: 100%; }
+.worksheet-library .data-table.ref-list-view tbody td { height: auto; }
+.worksheet-library .data-table.ref-list-view .records-actions { justify-content: flex-start; }
+
+@media (min-width: 1161px) {
+    .worksheet-library .ref-table-tools { margin-bottom: 27px; }
+    .worksheet-library .records-filters .records-search { max-width: 352px; }
+    .worksheet-library .records-filters .worksheet-filter :is(span, select) { flex-shrink: 0; }
+    .worksheet-library .records-filters .worksheet-filter select { flex: 1; max-width: none; min-width: 0; }
+    .worksheet-library .worksheet-filter:has(select[name="subject"]) { width: clamp(183px, 13.35vw, 226px); }
+    .worksheet-library .worksheet-filter:has(select[name="difficulty"]) { width: clamp(178px, 11.6vw, 197px); }
+    .worksheet-library .worksheet-filter .text-input { min-height: 36px; font-size: 14px; }
+    .worksheet-library .worksheet-reset { min-width: 115px; }
+    .worksheet-library .data-table .records-actions > a { min-width: 95px; }
+    .worksheet-library .worksheet-actions button[popovertarget] { min-width: 40px; }
+    .worksheet-library .worksheet-action-list { min-width: 176px; }
+    .worksheet-library .worksheet-action-list :is(button, a) { min-height: 36px; }
+}
+@media (min-width: 761px) {
+    .worksheet-library .data-table:not(.ref-list-view) { table-layout: fixed; }
+    .worksheet-library .data-table:not(.ref-list-view) th:nth-child(2) { width: 30%; }
+    .worksheet-library .data-table:not(.ref-list-view) th:nth-child(3) { width: 10%; }
+    .worksheet-library .data-table:not(.ref-list-view) th:nth-child(4) { width: 8.5%; }
+    .worksheet-library .data-table:not(.ref-list-view) th:nth-child(5) { width: 10.5%; }
+    .worksheet-library .data-table:not(.ref-list-view) th:nth-child(6) { width: 12.5%; }
+    .worksheet-library .data-table:not(.ref-list-view) th:nth-child(7) { width: 11%; }
+    .worksheet-library .data-table:not(.ref-list-view) .ref-record-title a { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+@media (max-width: 1100px) {
+    .worksheet-library .ref-table-tools .records-filters { flex-wrap: wrap; }
+}
+@media (min-width: 761px) and (max-width: 1160px) {
+    .worksheet-library .data-table:not(.ref-list-view) { min-width: 900px; }
+}
 @media (max-width: 760px) {
-    .worksheet-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .worksheet-metrics > div { padding: 9px 12px; }
-    .worksheet-metrics dd { font-size: 19px; }
-    .worksheet-library-heading { gap: 9px; }
-    .worksheet-library-icon { flex-basis: 38px; height: 38px; font-size: 20px; }
     .worksheet-library .records-filters .records-search { max-width: none; flex-basis: 100%; }
-    .worksheet-library .records-surface .data-table td { min-height: 0; }
+    .worksheet-library .records-filters .worksheet-filter { justify-content: space-between; flex: 1 1 140px; min-width: 0; }
+    .worksheet-library .worksheet-filter .text-input { max-width: min(120px, 66%); }
+    .worksheet-library .records-surface .data-table td { height: auto; }
+    .worksheet-library .records-surface .data-table td:nth-child(2) { width: 100%; min-width: 0; }
+    .worksheet-library .worksheets-table .data-table .worksheet-select { grid-area: 1 / 1; width: auto; text-align: start; align-self: start; padding-top: 6px; }
+    .worksheet-library .worksheets-table .data-table td:nth-child(2) { grid-area: 1 / 1 / 2 / -1; padding-inline-start: 28px; }
+    .worksheet-library .worksheets-table .data-table .worksheet-select input { position: relative; z-index: 1; }
+    .worksheet-library .data-table .records-actions { flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+    .worksheet-library .records-filters .worksheet-filter:has(select[name="subject"]) { flex-basis: 100%; }
 }

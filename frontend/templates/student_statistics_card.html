@@ -1,0 +1,63 @@
+{% load l10n tz %}
+<div class="ref-statistics">
+    <header class="stats-head{% if student %} stats-card-controls{% endif %}">
+        {% if not student %}
+        <div class="stats-identity">
+            <h1>Мои результаты</h1>
+        </div>
+        {% elif statistics_subtitle %}<p>{{ statistics_subtitle }}</p>{% endif %}
+        <div class="stats-head-actions">
+            <details class="stats-period">
+                <summary class="secondary-button">{% include "reference_icon.html" with icon="calendar" %} {{ period_title }} <span class="stats-chevron" aria-hidden="true"></span></summary>
+                <div class="stats-period-menu">
+                    {% for label, url in date_links %}<a href="{{ url }}"{% if label == period_title %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+                    <form method="get">
+                        {% for name, value in date_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                        <label>С <input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
+                        <label>По <input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label>
+                        <button class="secondary-button" type="submit">Применить</button>
+                    </form>
+                </div>
+            </details>
+            {% if student %}
+            <a class="secondary-button" href="{{ export_url }}">{% include "reference_icon.html" with icon="download" %} Экспорт отчёта</a>
+            {% endif %}
+        </div>
+    </header>
+    <nav class="stats-tabs" aria-label="Статистика ученика">
+        {% for item in statistics_tabs %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+    </nav>
+    {% if timing_unknown and statistics_view == 'summary' or timing_unknown and statistics_view == 'trend' %}<p class="form-notice" role="status">Для {{ timing_unknown }} старых попыток наличие срока при сдаче не зафиксировано. Они не включены в показатели своевременности.</p>{% endif %}
+    {% if statistics_view == 'summary' %}
+        <div class="stats-cards" aria-label="Результаты за выбранный период">
+            {% for card in cards %}
+            <div class="stats-metric">{% include "reference_icon.html" with icon=card.icon %}
+                <div><strong>{{ card.value }}</strong><span>{{ card.label }}</span></div>
+                {% if card.delta %}<small data-direction="{{ card.direction }}" title="К предыдущему периоду">{% if card.direction == 'up' %}↑{% else %}↓{% endif %} {{ card.delta }}</small>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="stats-mid">
+            {% include "student_statistics_trend.html" %}
+            <section class="stats-panel stats-by-number" aria-labelledby="stats-by-number-title">
+                <header><div><h2 id="stats-by-number-title">Результаты по номерам</h2><p>Доля верных ответов и количество попыток</p></div><a class="secondary-button" href="{{ statistics_tabs.2.url }}">Все номера →</a></header>
+                <ol>{% for row in overview_topics %}
+                <li title="{{ row.exam_label }} · {{ row.subject_label }}{% if row.topic %} · {{ row.topic }}{% endif %}">
+                    <b>№{{ row.task_number }}</b>
+                    <div class="stats-segments" aria-label="{% for segment in row.segments %}{{ segment.label }}: {{ segment.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+                        {% for segment in row.segments %}<span data-result="{{ segment.status }}" style="--width: {{ segment.width|unlocalize }}%"></span>{% endfor %}
+                    </div>
+                    <strong>{% if row.correct_rate is not None %}{{ row.correct_rate }}%{% elif row.percent is not None %}{{ row.percent }}%{% else %}—{% endif %}</strong><span>({{ row.count }})</span>
+                </li>{% empty %}<li class="stats-no-topics">Результаты появятся после публикации проверенных работ.</li>{% endfor %}</ol>
+                {% if overview_topics %}<ul class="stats-segment-key"><li data-result="correct">Верно</li><li data-result="partial">Частично</li><li data-result="incorrect">С ошибкой</li></ul>{% endif %}
+            </section>
+        </div>
+        {% include "student_statistics_activity.html" %}
+    {% elif statistics_view == 'works' %}
+        {% include "student_statistics_works.html" %}
+    {% elif statistics_view == 'topics' %}
+        {% include "student_statistics_topics.html" %}
+    {% else %}
+        {% include "student_statistics_dynamics.html" %}
+    {% endif %}
+</div>

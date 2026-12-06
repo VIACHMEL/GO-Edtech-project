@@ -50,6 +50,7 @@ def attempt_context(request, attempt_id, role, *, selected_item=None):
             answer["mark"], answer["mark_label"] = "pending", "Без ответа" if answer.get("live_state") == -1 else "В работе"
         else:
             answer["mark"], answer["mark_label"] = "pending", "Не проверено"
+        answer["can_select_auto_grade"] = bool(is_teacher and answer.get("can_auto_grade") and answer.get("grade_status") != "manual")
     selected_item = request.GET.get("item", "") if selected_item is None else str(selected_item)
     active = next((answer for answer in answers if str(answer.get("worksheet_item_id")) == selected_item), None)
     return {
@@ -101,13 +102,22 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
     queue = review_queue_filters(request, {"draft": "lesson", "reviewed": "reviewed"}.get(status, "review"))
     summary = score_summary(context["answers"], teacher=True)
     summary["reviewed_percent"] = round(100 * summary["graded"] / len(context["answers"])) if context["answers"] else 0
+    summary["auto_graded"] = sum(answer.get("grade_status") == "auto" for answer in context["answers"])
+    if status == "reviewed" and summary["percentage"] is not None:
+        summary["segments"] = [min(100, max(0, (summary["percentage"] - threshold) * 5)) for threshold in range(0, 100, 20)]
     current = context["active_answer"]
     if current:
         index = context["answers"].index(current)
         context["previous_answer"] = context["answers"][index - 1] if index else None
         context["next_answer"] = context["answers"][index + 1] if index + 1 < len(context["answers"]) else None
     incorrect_answers = [answer for answer in context["answers"] if answer.get("is_correct") is False]
+    title = context["assignment"].get("worksheet_title") or "Проверка работы"
+    suffix = {"submitted": "проверка", "reviewed": "история результатов"}.get(status)
+    if suffix and not title.casefold().endswith(suffix):
+        title += f" · {suffix}"
     context.update({
+        "review_title": title,
+        "show_review_editor": status != "submitted" or bool(error or selected_item or request.GET.get("item")),
         "can_create_correction": status == "reviewed"
         and bool(context["attempt"].get("result_published_at"))
         and bool(incorrect_answers),
@@ -181,6 +191,34 @@ def review_answer(request, attempt, item):
         return render_teacher_review(request, attempt, error, selected_item=item, form_values=form_values)
     query = urlencode({"item": item, **review_queue_filters(request)})
     return redirect(reverse("teacher-review", args=[attempt]) + f"?{query}#answer-{item}")
+
+
+@require_POST
+def review_selection(request, attempt):
+    try:
+        context = attempt_context(request, attempt, "teacher")
+    except backend.BackendError as error:
+        return request_error(error)
+    chosen = set(request.POST.getlist("item"))
+    candidates = {f"{answer['worksheet_item_id']}:{answer['answer_revision']}": answer
+                  for answer in context["answers"] if answer["can_select_auto_grade"]}
+    if context["attempt"]["status"] != "submitted" or not chosen or not chosen <= candidates.keys():
+        return render_teacher_review(request, attempt, backend.BackendError(
+            409, "Выберите задания, доступные для автопроверки. Если ответы изменились, обновите страницу."), context=context)
+    token = request.COOKIES.get("go_session", "")
+    completed = 0
+    for key, answer in candidates.items():
+        if key not in chosen:
+            continue
+        item = answer["worksheet_item_id"]
+        try:
+            backend.get_json(f"/api/v1/attempts/{attempt}/answers/{item}/auto-grade",
+                             token, "POST", {"revision": answer["answer_revision"]})
+        except backend.BackendError as error:
+            return render_teacher_review(request, attempt, backend.BackendError(
+                error.status, f"Проверено {completed} из {len(chosen)} выбранных. {error.message}"))
+        completed += 1
+    return redirect(reverse("teacher-review", args=[attempt]) + "?" + urlencode(review_queue_filters(request)))
 
 
 @require_POST

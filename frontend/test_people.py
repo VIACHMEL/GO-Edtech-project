@@ -1,8 +1,6 @@
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
-
-
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class TeacherPeopleTests(SimpleTestCase):
     def setUp(self):
@@ -19,6 +17,8 @@ class TeacherPeopleTests(SimpleTestCase):
         response = self.client.get("/teacher/students/?group=3")
         for value in ("Анна Крылова", "anna.kr", "@anna_demo", "11 класс", "ЕГЭ · Математика"):
             self.assertContains(response, value)
+        self.assertContains(response, 'href="?group=3" aria-current="page"')
+        self.assertNotContains(response, 'href="/teacher/groups/')
         self.assertNotContains(response, "private@example.test")
         self.assertEqual(response["Cache-Control"], "no-store")
 
@@ -30,26 +30,20 @@ class TeacherPeopleTests(SimpleTestCase):
         api.assert_called_with("/api/v1/teacher/students/4/settings", "session", "PUT", {"note": "Повторить функции"})
 
     @patch("backend_client.get_json")
-    def test_group_create_submits_members_in_the_same_request(self, api):
-        api.side_effect = [self.profile, {"id": 3}]
-        response = self.client.post("/teacher/groups/", {"action": "create", "name": "ЕГЭ · Математика",
-                                    "subject": "Математика", "exam": "ege", "members": ["4", "7"]})
-        self.assertRedirects(response, "/teacher/groups/3/", fetch_redirect_response=False)
-        api.assert_called_with("/api/v1/teacher/groups", "session", "POST", {
-            "name": "ЕГЭ · Математика", "subject": "Математика", "exam": "ege", "member_ids": [4, 7],
-        })
+    def test_statistics_is_scoped_to_the_open_student_card(self, api):
+        api.side_effect = [
+            self.profile, {"students": [self.student]},
+            {"summary": {"count": 0, "score": "0", "maximum": "0", "percent": None},
+             "history": [], "recent": [], "by_student": [], "by_task_number": [], "next_cursor": "older"},
+        ]
+        response = self.client.get("/teacher/students/4/?tab=statistics&stat_view=works&student=19&from=2026-12-01")
+        self.assertTemplateUsed(response, "student_card_header.html")
+        self.assertContains(response, 'href="?tab=statistics" aria-current="page">Статистика')
+        self.assertNotContains(response, "Прогресс")
+        self.assertContains(response, "?from=2026-12-01&amp;tab=statistics&amp;stat_view=works&amp;cursor=older")
+        api.assert_called_with("/api/v1/results/summary?from=2026-12-01&student_id=4", "session")
 
-    @patch("backend_client.get_json")
-    def test_group_work_uses_all_recipients_instead_of_one_students_status(self, api):
-        api.side_effect = [self.profile, {"groups": [self.group]}, {"total": 1, "rows": [{
-            "id": 8, "worksheet_title": "Групповые графики", "distribution_id": "delivery",
-            "recipients": [
-                {"id": 8, "student_id": 4, "attempt_status": "reviewed", "due_at": "2030-12-20T15:00:00Z"},
-                {"id": 9, "student_id": 5, "attempt_status": "draft", "due_at": None},
-            ],
-        }]}]
-        response = self.client.get("/teacher/groups/3/?tab=assignments")
-        self.assertContains(response, "Сдано 1 из 2")
-        self.assertContains(response, "Разные сроки")
-        self.assertContains(response, "/teacher/assignments/?tab=deliveries&amp;assignment=8")
-        self.assertNotContains(response, "Опубликована")
+    def test_retired_sections_are_unavailable(self):
+        for path in ("/teacher/groups/", "/teacher/groups/3/", "/teacher/workspace/", "/teacher/workspace/7/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)

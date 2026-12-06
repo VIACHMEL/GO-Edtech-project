@@ -33,7 +33,7 @@
                 {% endfor %}
             </nav>
             <div class="solve-progress">
-                <progress id="solve-progress" max="{{ variant.tasks|length|default:1 }}" value="0" aria-label="Заполнено ответов"></progress>
+                <progress class="learning-meter" id="solve-progress" max="{{ variant.tasks|length|default:1 }}" value="0" aria-label="Заполнено ответов"></progress>
                 <span id="solve-progress-text">0 из {{ variant.tasks|length }}</span>
             </div>
             <div class="solve-modes" id="solve-modes" role="group" aria-label="Режим просмотра" hidden>

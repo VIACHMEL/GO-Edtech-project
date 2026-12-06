@@ -1,0 +1,43 @@
+.lesson-agenda { display: grid; gap: 20px; }
+.lesson-agenda .page-heading { margin: 0; gap: 12px; }
+.lesson-agenda :is(h1, h2, h3, h4, p) { margin: 0; }
+.lesson-agenda .page-subtitle { margin-top: 5px; }
+.lesson-agenda-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.lesson-next {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    background: var(--bg-active);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+.lesson-next > div { min-width: 0; overflow-wrap: anywhere; }
+.lesson-next h2 { font-size: 1.375rem; margin-block: 4px; }
+.lesson-next-label { color: var(--text-muted); font-weight: 650; }
+.lesson-next > .button { flex-shrink: 0; }
+.lesson-month { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lesson-month h2 { font-size: 1.25rem; text-transform: capitalize; }
+.lesson-month a[aria-label] { min-width: 40px; font-size: 1.25rem; padding-block: 4px; }
+.lesson-period { display: grid; gap: 10px; }
+.lesson-period + .lesson-period { margin-top: 4px; }
+.lesson-period h3 { font-size: 1rem; }
+.lesson-day { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+.lesson-day h4 { padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: .875rem; color: var(--text-muted); }
+.lesson-day-list { display: grid; padding: 0; margin: 0; list-style: none; }
+.lesson-agenda-row { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; }
+.lesson-agenda-row + .lesson-agenda-row { border-top: 1px solid var(--border); }
+.lesson-slot, .lesson-agenda-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.lesson-title, .lesson-slot time { font-weight: 700; }
+.lesson-title:hover { text-decoration: underline; }
+.lesson-slot { font-variant-numeric: tabular-nums; align-self: start; }
+.lesson-slot small, .lesson-agenda-info > span, .lesson-agenda-empty { color: var(--text-muted); }
+.lesson-agenda-info > span { font-size: .875rem; }
+.lesson-agenda-empty { border: 1px dashed var(--border); border-radius: 12px; padding: 14px 16px; }
+@media (max-width: 680px) {
+    .lesson-agenda .page-heading { display: grid; }
+    .lesson-next { align-items: start; flex-direction: column; padding: 14px 16px; }
+    .lesson-agenda-row { grid-template-columns: 61px minmax(0, 1fr); gap: 10px; padding-inline: 12px; }
+    .lesson-row-actions { grid-column: 2; }
+}

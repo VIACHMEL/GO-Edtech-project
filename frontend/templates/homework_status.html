@@ -1,0 +1,10 @@
+<span class="homework-status{% if compact_status %} homework-status-text{% endif %}" data-state="{{ work.display_state }}">
+    {% if work.status == "cancelled" %}Отозвана
+    {% elif work.attempt_status == "reviewed" %}{% if not compact_status %}{% include "homework_icon.html" with icon="check" %}{% endif %}Опубликована
+    {% elif work.attempt_status == "submitted" %}{% if not compact_status %}{% include "homework_icon.html" with icon="check" %}{% endif %}Сдана
+    {% elif work.status == "closed" %}Закрыта
+    {% elif work.deadline_passed %}{% if not compact_status %}{% include "homework_icon.html" with icon="clock" %}{% endif %}Просрочена
+    {% elif work.attempt_status == "draft" %}{% if not compact_status %}{% include "homework_icon.html" with icon="play" %}{% endif %}В работе
+    {% elif work.status == "active" %}{% if not compact_status %}{% include "homework_icon.html" with icon="calendar" %}{% endif %}Ещё не начато
+    {% else %}—{% endif %}
+</span>

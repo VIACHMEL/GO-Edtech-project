@@ -1,0 +1,43 @@
+/* Keep the same page title across cabinet layouts. Task and card titles keep their own scale. */
+:root {
+    --cabinet-title-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.625rem);
+}
+
+.cabinet-document { scrollbar-gutter: stable; }
+
+.workspace .page #main h1,
+.admin-body #main h1 {
+    font: 800 var(--cabinet-title-size)/1.12 var(--cabinet-font);
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+}
+
+/* The learning meter has its own palette, independent of the selected accent. */
+:root {
+    --learning-meter-fill: #187b69;
+    --learning-meter-track: #d7e3df;
+}
+
+:root[data-theme="midnight"] {
+    --learning-meter-fill: #75d7bc;
+    --learning-meter-track: #344a4c;
+}
+
+progress.learning-meter {
+    display: block;
+    height: .375rem;
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--learning-meter-track);
+    accent-color: var(--learning-meter-fill);
+    overflow: hidden;
+}
+
+progress.learning-meter::-webkit-progress-bar { background: var(--learning-meter-track); }
+progress.learning-meter::-webkit-progress-value { border-radius: 999px; background: var(--learning-meter-fill); }
+progress.learning-meter::-moz-progress-bar { border-radius: 999px; background: var(--learning-meter-fill); }
+
+@media (forced-colors: active) {
+    progress.learning-meter { appearance: auto; }
+}

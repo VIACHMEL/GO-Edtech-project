@@ -1,0 +1,24 @@
+<svg class="ref-icon{% if nav_icon %} nav-icon{% endif %}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if icon == "users" %}<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m5 9v-2a6 6 0 0 0-3-5"/>
+{% elif icon == "check" %}<path d="m5 12 4 4L19 6"/>
+{% elif icon == "clock" %}<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>
+{% elif icon == "play" %}<path d="m8 5 12 7-12 7z"/>
+{% elif icon == "wallet" %}<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 9V7l13-4m5 8h-6v4h6m-4-2h.01"/>
+{% elif icon == "calendar" %}<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/>
+{% elif icon == "message" %}<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 10h10m-10 3h7"/>
+{% elif icon == "chart" %}<path d="M4 19h16m-14-3v-4m6 4V8m6 8V5"/>
+{% elif icon == "grid" %}<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>
+{% elif icon == "search" %}<circle cx="10" cy="10" r="5.5"/><path d="m14 14 5 5"/>
+{% elif icon == "list" %}<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+{% elif icon == "edit" %}<path d="m4 20 1-5L16 4l4 4L9 19zm10-14 4 4"/>
+{% elif icon == "archive" %}<rect x="4" y="4" width="16" height="4" rx="1"/><path d="M5 8v12h14V8m-9 4h4"/>
+{% elif icon == "target" %}<path d="M19.6 9a8 8 0 1 1-4.7-4.7M16.1 11a4.5 4.5 0 1 1-3.1-3.1M12 12l8-8m-3 0h3v3"/>
+{% elif icon == "layers" %}<path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/>
+{% elif icon == "clipboard" %}<path d="M8 5H5v16h14V5h-3M8 3h8v4H8zm1 10 2 2 4-4"/>
+{% elif icon == "folder" %}<path d="M21 19H3V5h6l2 3h10z"/>
+{% elif icon == "attach" %}<path d="m7 13 7-7a3 3 0 1 1 4 4l-8 8a4.5 4.5 0 1 1-6-6l8-8m-4 12 7-7"/>
+{% elif icon == "download" %}<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+{% elif icon == "person" %}<circle cx="12" cy="7.5" r="3" fill="currentColor"/><path d="M5.5 20v-1a6.5 6.5 0 0 1 13 0v1z" fill="currentColor"/>
+{% elif icon == "photo" %}<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.25"/><path d="m4 17 4-4 3 3 4-5 5 6"/>
+{% else %}<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>
+{% endif %}</svg>

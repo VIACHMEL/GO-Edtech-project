@@ -1,0 +1,32 @@
+<div class="study-work">
+    <header class="study-page-heading">
+        <div><h1>{{ page_title }}</h1><p>Сроки, ход решения и результаты работ</p></div>
+    </header>
+    <nav class="study-tabs" aria-label="Мои задания">
+        <a href="?tab=active"{% if homework_tab == 'active' %} aria-current="page"{% endif %}>К выполнению</a>
+        <a href="?tab=pending"{% if homework_tab == 'pending' %} aria-current="page"{% endif %}>На проверке</a>
+        <a href="?tab=completed"{% if homework_tab == 'completed' %} aria-current="page"{% endif %}>Завершённые</a>
+    </nav>
+    <section class="study-panel study-work-list" aria-label="Список заданий">
+        <ul class="study-rows">
+        {% for work in assignments %}
+            <li class="study-row study-work-row">
+                <div class="study-row-title"><span class="study-row-icon">{% include "reference_icon.html" with icon="clipboard" %}</span><div>
+                    <a class="study-title" href="{{ work.open_url }}">{{ work.worksheet_title }}</a>
+                    {% include "homework_subject.html" %}<span class="study-muted">{% if work.local_deadline %}Срок · {{ work.local_deadline }} МСК{% else %}Без срока{% endif %}</span>
+                </div></div>
+                <div class="study-work-state">{% include "assignment_status.html" %}{% if work.attempt_status == 'draft' %}{% include "study_progress.html" with progress=work.progress %}{% endif %}</div>
+                {% if work.attempt_id and work.attempt_status == 'reviewed' %}
+                    <a class="secondary-button" href="{% url 'student-result' work.attempt_id %}">Результат</a>
+                {% elif work.attempt_status == 'draft' and work.status == 'active' and work.attempt_id %}
+                    <a class="button" href="/solve/?attempt={{ work.attempt_id }}">Продолжить</a>
+                {% else %}
+                    <a class="secondary-button" href="{{ work.open_url }}">{% if work.status == 'active' and not work.attempt_status %}К заданию{% else %}Открыть{% endif %}</a>
+                {% endif %}
+            </li>
+        {% empty %}
+            <li class="study-empty">{% if homework_tab == 'pending' %}На проверке пока нет работ.{% elif homework_tab == 'completed' %}Завершённых работ пока нет.{% else %}Сейчас нет заданий к выполнению.{% endif %}</li>
+        {% endfor %}
+        </ul>
+    </section>
+</div>

@@ -1,0 +1,17 @@
+{% if teacher %}
+<button type="button" class="journal-chip-trigger" popovertarget="journal-{{ field }}-{{ row.id }}" aria-label="Изменить {{ title }} для «{{ row.title }}». {{ label }}">
+    <span class="journal-tag" data-state="{{ state }}">{% include "journal_state_icon.html" %}{{ label }}</span><span class="journal-chevron" aria-hidden="true"></span>
+</button>
+<form id="journal-{{ field }}-{{ row.id }}" class="journal-menu journal-choice" method="post" popover>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="patch">
+    <input type="hidden" name="entry" value="{{ row.id }}:{{ row.revision }}">
+    <label class="ref-search">{% include "reference_icon.html" with icon="search" %}<input type="search" data-journal-menu-search aria-label="Найти {{ title }}" placeholder="Найти {{ title }}…"></label>
+    {% for value, option in options.items %}
+        <button type="submit" name="patch" value="{{ field }}:{{ value }}" data-menu-option{% if value == state %} aria-current="true"{% endif %}>
+            <span class="journal-tag" data-state="{{ value }}">{% include "journal_state_icon.html" with state=value %}{{ option }}</span>
+            {% if value == state %}{% include "reference_icon.html" with icon="check" %}{% endif %}
+        </button>
+    {% endfor %}
+</form>
+{% else %}<span class="journal-tag" data-state="{{ state }}">{% include "journal_state_icon.html" %}{{ label }}</span>{% endif %}

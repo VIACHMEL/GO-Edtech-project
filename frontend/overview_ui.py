@@ -10,6 +10,7 @@ from django.utils.translation import override
 
 import backend_client as backend
 from learning_ui import MOSCOW
+from statistics_ui import history_rows
 
 
 WEEKDAY = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -40,7 +41,7 @@ def schedule(role, token, now):
             "day": prefix,
             "time": start.strftime("%H:%M"),
             "minutes": (end - start) // timedelta(minutes=1),
-            "url": reverse(f"{role}-lesson-room", args=[lesson["id"]]) if lesson.get("individual")
+            "url": reverse(f"{role}-lesson-room", args=[lesson["id"]]) if role == "student" or lesson.get("individual")
             else f"/{role}/calendar/?view=month&day={day.isoformat()}",
         })
     return upcoming, today_count
@@ -65,23 +66,18 @@ def overview_context(role, token):
         return context
 
     assignments = available("/api/v1/student/assignments", token, [])
-    active = sorted((work for work in assignments if work["status"] == "active"),
-                    key=lambda work: (work.get("due_at") is None, parse_datetime(work["due_at"]) if work.get("due_at") else now, -work["id"]))
     current = []
-    for work in active:
-        attempts = available(f"/api/v1/assignments/{work['id']}/attempts", token, [])
-        draft = next((attempt for attempt in attempts if attempt["status"] == "draft"), None)
-        if draft is None and len(attempts) >= work.get("max_attempts", 1):
+    for work in assignments:
+        if work["status"] != "active" or work.get("attempt_status") not in (None, "", "draft"):
             continue
-        progress = 0
-        if draft:
-            answers = available(f"/api/v1/attempts/{draft['id']}/answers", token, [])
-            if answers:
-                saved = sum(bool(answer.get("answer_text") or answer.get("answer_data")) for answer in answers)
-                progress = round(100 * saved / len(answers))
-        due = parse_datetime(work["due_at"]).astimezone(MOSCOW).strftime("%d.%m, %H:%M") if work.get("due_at") else "Без срока"
-        current.append({**work, "due_label": due, "progress": progress, "draft_id": draft["id"] if draft else None})
-        if len(current) == 4:
-            break
-    results = available("/api/v1/results/summary", token, {"summary": {}})["summary"]
-    return {**context, "current_work": current, "assignment_count": len(active), "results": results}
+        deadline = parse_datetime(work["due_at"]).astimezone(MOSCOW) if work.get("due_at") else None
+        current.append({**work, "deadline": deadline, "deadline_passed": bool(deadline and deadline < now),
+                        "due_label": deadline.strftime("%d.%m, %H:%M") if deadline else "Без срока",
+                        "open_url": f"/student/assignments/?assignment={work['id']}"})
+    current.sort(key=lambda work: (work["deadline"] is None, work["deadline"] or now, -work["id"]))
+    data = available("/api/v1/results/summary", token, {})
+    latest = sorted(history_rows(data.get("recent", []), "student"),
+                    key=lambda row: (row["submitted"], row["id"]), reverse=True)
+    return {**context, "priority_work": current[0] if current else None, "current_work": current[1:4],
+            "pending_work": [work for work in assignments if work.get("attempt_status") == "submitted"],
+            "latest_results": latest[:3]}

@@ -17,16 +17,6 @@ document.querySelectorAll("[data-people-row]").forEach((row) => {
     });
 });
 
-document.querySelectorAll("[data-people-dialog]").forEach((dialog) => {
-    if (typeof dialog.showModal !== "function") return;
-    dialog.removeAttribute("open");
-    dialog.showModal();
-    dialog.addEventListener("cancel", (event) => {
-        event.preventDefault();
-        window.location.assign(dialog.dataset.cancel);
-    });
-});
-
 document.querySelectorAll("[data-board-preview]").forEach((canvas) => {
     const context = canvas.getContext("2d");
     const elements = JSON.parse(canvas.nextElementSibling.textContent).filter((element) =>

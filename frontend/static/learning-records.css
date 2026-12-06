@@ -17,10 +17,11 @@
     border-radius: 6px;
     color: var(--text-secondary);
     font-size: 13px;
+    font-weight: 650;
     white-space: nowrap;
 }
 .work-tabs a:hover { background: var(--bg-hover); }
-.work-tabs a[aria-current="page"] { color: var(--text-primary); background: var(--bg-active); font-weight: 650; }
+.work-tabs a[aria-current="page"] { color: var(--text-primary); background: var(--bg-active); }
 .records-tabs { gap: 2px; margin: 0 0 15px; flex-wrap: nowrap; overflow-x: auto; }
 .records-tabs .filter-tab {
     flex-shrink: 0;

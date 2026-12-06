@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,6 +18,7 @@ type JournalStudent struct {
 	WeeklyMinutes *int   `json:"weekly_minutes"`
 	RateKopecks   *int64 `json:"rate_kopecks"`
 	Revision      int64  `json:"revision"`
+	HasCover      bool   `json:"has_cover"`
 }
 
 type JournalProfileInput struct {
@@ -31,6 +33,17 @@ type JournalLessonInput struct {
 	Payment          string `json:"payment"`
 	HomeworkID       *int64 `json:"homework_id"`
 	ExpectedRevision int64  `json:"expected_revision"`
+}
+
+type JournalLessonRevision struct {
+	ID       int64 `json:"id"`
+	Revision int64 `json:"revision"`
+}
+
+type JournalLessonPatch struct {
+	Status  string                  `json:"status"`
+	Payment string                  `json:"payment"`
+	Lessons []JournalLessonRevision `json:"lessons"`
 }
 
 type JournalMaterial struct {
@@ -68,7 +81,8 @@ type JournalView struct {
 }
 
 const journalStudentsSQL = `SELECT s.id,s.name,ts.program,COALESCE(p.weekly_plan,''),
- COALESCE(p.weekly_minutes,c.weekly_minutes),COALESCE(p.rate_kopecks,c.rate_minor),COALESCE(p.revision,0)
+ COALESCE(p.weekly_minutes,c.weekly_minutes),COALESCE(p.rate_kopecks,c.rate_minor),COALESCE(p.revision,0),
+ EXISTS(SELECT 1 FROM journal_covers jc WHERE jc.teacher_id=ts.teacher_id AND jc.student_id=s.id)
  FROM teacher_students ts JOIN users s ON s.id=ts.student_id AND s.status='active' AND s.role='student'
  LEFT JOIN journal_student_profiles p ON p.teacher_id=ts.teacher_id AND p.student_id=s.id
  LEFT JOIN crm_students c ON c.teacher_id=ts.teacher_id AND c.platform_student_id=s.id
@@ -196,17 +210,8 @@ func (db *DB) GetJournal(ctx context.Context, actor, student int64, role string,
 }
 
 func (db *DB) UpdateJournalLesson(ctx context.Context, teacher, student, lesson int64, input JournalLessonInput) error {
-	switch input.Status {
-	case "planned", "trial", "completed", "cancelled":
-	default:
-		return ErrValidation
-	}
-	switch input.Payment {
-	case "unmarked", "paid", "unpaid":
-	default:
-		return ErrValidation
-	}
-	if input.ExpectedRevision < 0 || (input.HomeworkID != nil && *input.HomeworkID <= 0) {
+	if !validJournalStatus(input.Status) || !validJournalPayment(input.Payment) ||
+		input.ExpectedRevision < 0 || (input.HomeworkID != nil && *input.HomeworkID <= 0) {
 		return ErrValidation
 	}
 	return db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
@@ -228,6 +233,58 @@ func (db *DB) UpdateJournalLesson(ctx context.Context, teacher, student, lesson 
 			return ErrRevisionConflict
 		}
 		return err
+	})
+}
+
+func validJournalStatus(status string) bool {
+	return slices.Contains([]string{"planned", "trial", "completed", "cancelled", "rescheduled", "no_show"}, status)
+}
+
+func validJournalPayment(payment string) bool {
+	return slices.Contains([]string{"unmarked", "paid", "partial", "unpaid"}, payment)
+}
+
+func (db *DB) PatchJournalLessons(ctx context.Context, teacher, student int64, patch JournalLessonPatch) error {
+	if len(patch.Lessons) == 0 || len(patch.Lessons) > 50 ||
+		(patch.Status == "") == (patch.Payment == "") ||
+		(patch.Status != "" && !validJournalStatus(patch.Status)) ||
+		(patch.Payment != "" && !validJournalPayment(patch.Payment)) {
+		return ErrValidation
+	}
+	// Acquire shared lesson locks in a consistent order for concurrent edits.
+	slices.SortFunc(patch.Lessons, func(a, b JournalLessonRevision) int {
+		if a.ID < b.ID {
+			return -1
+		}
+		if a.ID > b.ID {
+			return 1
+		}
+		return 0
+	})
+	for index, lesson := range patch.Lessons {
+		if lesson.ID <= 0 || lesson.Revision < 0 || (index > 0 && patch.Lessons[index-1].ID == lesson.ID) {
+			return ErrValidation
+		}
+	}
+	return db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
+		for _, lesson := range patch.Lessons {
+			if err := journalLockLesson(ctx, tx, teacher, student, lesson.ID); err != nil {
+				return err
+			}
+			if err := ensureJournalEntry(ctx, tx, lesson.ID, student); err != nil {
+				return err
+			}
+			result, err := tx.Exec(ctx, `UPDATE journal_lesson_entries
+ SET status=COALESCE(NULLIF($3,''),status),payment=COALESCE(NULLIF($4,''),payment),revision=revision+1
+ WHERE lesson_id=$1 AND student_id=$2 AND revision=$5`, lesson.ID, student, patch.Status, patch.Payment, lesson.Revision)
+			if err != nil {
+				return err
+			}
+			if result.RowsAffected() == 0 {
+				return ErrRevisionConflict
+			}
+		}
+		return nil
 	})
 }
 

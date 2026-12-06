@@ -12,6 +12,7 @@
                 {% if attempt.status == "reviewed" %} · Опубликован{% else %} · На проверке{% endif %}
                 {% if attempt.is_late %} · Сдана с опозданием{% endif %}
             {% endif %}
+            {% if attempt.local_event_time %}<small class="ref-attempt-time">{{ attempt.local_event_time }}</small>{% endif %}
         </li>
     {% empty %}<li>{% if review_mode %}Сданных попыток пока нет.{% elif is_teacher %}Ученик ещё не начал работу.{% else %}Вы ещё не начали работу.{% endif %}</li>{% endfor %}
 </ul>

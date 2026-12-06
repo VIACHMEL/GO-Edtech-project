@@ -5,6 +5,8 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.csrf import csrf_failure as django_csrf_failure
@@ -17,7 +19,10 @@ COOKIE = "go_admin_session"
 COOKIE_PATH = "/admin/"
 PAGES = {"overview": "Обзор", "users": "Пользователи", "imports": "Импорт"}
 ROLES = {"admin": "Администратор", "teacher": "Преподаватель", "student": "Ученик"}
-STATUSES = {"active": "Активен", "disabled": "Отключён"}
+ROLE_COUNTS = {"teacher": "Преподаватели", "student": "Ученики", "admin": "Администраторы"}
+STATUSES = {"active": "Активен", "disabled": "Заморожен"}
+ACCOUNT_NOTICES = {"activate": "Доступ восстановлен.", "freeze": "Доступ заморожен.",
+                   "delete": "Учётная запись удалена."}
 SOURCES = {"kompege.ru": "КЕГЭ", "3.shkolkovo.online": "Школково"}
 RUN_STATES = {
     "running": "В работе", "completed": "Завершён",
@@ -71,17 +76,53 @@ def admin_logout(request):
 
 def user_labels(user):
     return {**user, "role_label": ROLES.get(user["role"], user["role"]),
-            "status_label": STATUSES.get(user["status"], user["status"])}
+            "status_label": STATUSES.get(user["status"], user["status"]),
+            "registered": parse_datetime(user["created_at"]) if user.get("created_at") else None}
+
+
+def import_labels(run):
+    return {**run, "source_label": SOURCES.get(run["source"], run["source"]),
+            "status_label": RUN_STATES.get(run["status"], run["status"]),
+            "started": parse_datetime(run["started_at"]) if run.get("started_at") else None}
 
 
 @never_cache
 @require_GET
 def admin_cabinet(request, section="overview", user_id=None):
+    return render_cabinet(request, section, user_id)
+
+
+@never_cache
+@require_POST
+def admin_account_action(request, user_id):
+    token = request.COOKIES.get(COOKIE, "")
+    if not token:
+        return redirect("admin-login")
+    action = request.POST.get("action", "")
+    try:
+        result = backend.get_json(f"{API}users/{user_id}/actions", token, "POST", {
+            "action": action, "confirm_id": request.POST.get("confirm_id", "").strip(),
+        })
+    except backend.BackendError as error:
+        return render_cabinet(request, "users", user_id, action_error=error)
+    if result.get("session_revoked"):
+        response = redirect("admin-login")
+        response.delete_cookie(COOKIE, path=COOKIE_PATH, samesite="Strict")
+        return response
+    destination = reverse("admin-users") if action == "delete" else reverse("admin-user", args=[user_id])
+    return redirect(f"{destination}?{urlencode({'changed': action})}")
+
+
+def render_cabinet(request, section, user_id, action_error=None):
     token = request.COOKIES.get(COOKIE, "")
     if not token:
         return redirect("admin-login")
     context = {"title": PAGES[section], "section": section, "roles": ROLES,
                "statuses": STATUSES, "sources": SOURCES}
+    if action_error:
+        context["action_error"] = action_error.message
+    elif section == "users":
+        context["notice"] = ACCOUNT_NOTICES.get(request.GET.get("changed"))
     path = API + section
     filters = {}
     if user_id is not None:
@@ -108,11 +149,14 @@ def admin_cabinet(request, section="overview", user_id=None):
         if data.get("next"):
             context["next_url"] = "?" + urlencode({**filters, "before_id": data["next"]})
     else:
-        context["runs"] = [
-            {**run, "source_label": SOURCES.get(run["source"], run["source"]),
-             "status_label": RUN_STATES.get(run["status"], run["status"])}
-            for run in data["imports"]
-        ]
+        context["runs"] = [import_labels(run) for run in data["imports"]]
         if section == "overview":
-            context["counts"] = [(label, data["users"].get(role, 0)) for role, label in ROLES.items()]
-    return render(request, "admin_cabinet.html", context)
+            active = data.get("active_users", {})
+            context["counts"] = [
+                (role, label, count, count - active[role] if role in active else None)
+                for role, label in ROLE_COUNTS.items() for count in (data["users"].get(role, 0),)
+            ]
+            sources = data.get("sources", {run["source"]: run for run in data["imports"]})
+            context["import_sources"] = [(key, label, import_labels(sources[key]) if key in sources else None)
+                                         for key, label in SOURCES.items()]
+    return render(request, "admin_cabinet.html", context, status=action_error.status if action_error else 200)

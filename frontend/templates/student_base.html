@@ -1,12 +1,12 @@
 {% extends "workspace_base.html" %}
 {% block navigation %}
-<nav class="navigation" aria-label="Кабинет студента">
-    <a class="nav-link{% if active_page == 'overview' %} active{% endif %}" href="/student/"{% if active_page == 'overview' %} aria-current="page"{% endif %}>Обзор</a>
-    <a class="nav-link{% if active_page == 'calendar' %} active{% endif %}" href="/student/calendar/"{% if active_page == 'calendar' %} aria-current="page"{% endif %}>Календарь</a>
-    <a class="nav-link{% if active_page == 'lessons' %} active{% endif %}" href="{% url 'student-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>Уроки</a>
-    <a class="nav-link{% if active_page == 'journal' %} active{% endif %}" href="{% url 'student-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>Журнал занятий</a>
-    <a class="nav-link{% if active_page == 'assignments' %} active{% endif %}" href="/student/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>Задания и варианты</a>
-    <a class="nav-link{% if active_page == 'comments' %} active{% endif %}" href="{% url 'student-comments' %}"{% if active_page == 'comments' %} aria-current="page"{% endif %}>Комментарии</a>
-    <a class="nav-link{% if active_page == 'statistics' %} active{% endif %}" href="/student/statistics/"{% if active_page == 'statistics' %} aria-current="page"{% endif %}>Статистика</a>
+<nav class="navigation" aria-label="Кабинет ученика">
+    <a class="nav-link{% if active_page == 'overview' %} active{% endif %}" href="/student/"{% if active_page == 'overview' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="grid" nav_icon=True %} Обзор</a>
+    <a class="nav-link{% if active_page == 'calendar' %} active{% endif %}" href="/student/calendar/"{% if active_page == 'calendar' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="calendar" nav_icon=True %} Календарь</a>
+    <a class="nav-link{% if active_page == 'lessons' %} active{% endif %}" href="{% url 'student-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="play" nav_icon=True %} Уроки</a>
+    <a class="nav-link{% if active_page == 'journal' %} active{% endif %}" href="{% url 'student-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="list" nav_icon=True %} Журнал занятий</a>
+    <a class="nav-link{% if active_page == 'assignments' %} active{% endif %}" href="/student/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="clipboard" nav_icon=True %} Задания и варианты</a>
+    <a class="nav-link{% if active_page == 'comments' %} active{% endif %}" href="{% url 'student-comments' %}"{% if active_page == 'comments' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="message" nav_icon=True %} Комментарии</a>
+    <a class="nav-link{% if active_page == 'statistics' %} active{% endif %}" href="/student/statistics/"{% if active_page == 'statistics' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="chart" nav_icon=True %} Статистика</a>
 </nav>
 {% endblock %}

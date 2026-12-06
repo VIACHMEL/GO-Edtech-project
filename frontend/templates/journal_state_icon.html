@@ -1,0 +1,1 @@
+{% if state == "planned" %}{% include "reference_icon.html" with icon="calendar" %}{% elif state == "completed" or state == "paid" %}{% include "reference_icon.html" with icon="check" %}{% elif state == "rescheduled" %}{% include "reference_icon.html" with icon="clock" %}{% elif state == "trial" %}{% include "reference_icon.html" with icon="layers" %}{% endif %}

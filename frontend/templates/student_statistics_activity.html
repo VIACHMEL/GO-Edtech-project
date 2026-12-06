@@ -1,0 +1,53 @@
+{% load tz %}
+<div class="stats-bottom">
+    <section class="stats-panel stats-activity" id="stats-activity">
+        <header><div><h2>Активность по дням</h2><p>Выполненные задания</p></div></header>
+        <div class="stats-heat-layout">
+            <div>
+                <nav class="stats-month" aria-label="Месяц активности">
+                    <a href="{{ activity.month_nav.back }}" aria-label="Предыдущий месяц">‹</a><strong>{{ activity.month }}</strong><a href="{{ activity.month_nav.next }}" aria-label="Следующий месяц">›</a>
+                </nav>
+                <div class="stats-heat" aria-label="Количество выполненных заданий по датам">
+                    <b>Пн</b><b>Вт</b><b>Ср</b><b>Чт</b><b>Пт</b><b>Сб</b><b>Вс</b>
+                    {% for cell in activity.days %}{% if cell.day %}<span data-level="{{ cell.level }}" title="{{ cell.day }} · выполнено {{ cell.count }}">{{ cell.day }}<span class="visually-hidden">: выполнено {{ cell.count }}</span></span>{% else %}<i aria-hidden="true"></i>{% endif %}{% endfor %}
+                </div>
+            </div>
+            <ul class="stats-heat-key" aria-label="Интенсивность активности">
+                <li data-level="0">0 заданий</li><li data-level="1">1–5</li><li data-level="2">6–10</li><li data-level="3">11–20</li><li data-level="4">Больше 20</li>
+            </ul>
+        </div>
+    </section>
+    <section class="stats-panel stats-volume" id="stats-volume">
+        <header><h2>Выполненные задания</h2><nav class="stats-switch" aria-label="Группировка заданий">
+            <a href="{{ activity.week_url }}"{% if activity.weekly %} aria-current="page"{% endif %}>Неделя</a>
+            <a href="{{ activity.month_url }}"{% if not activity.weekly %} aria-current="page"{% endif %}>Месяц</a>
+        </nav></header>
+        <nav class="stats-month" aria-label="Период объема заданий">
+            <a href="{{ activity.week_nav.back }}" aria-label="Предыдущий период">‹</a>
+            <details>
+                <summary>{{ activity.month }} {{ activity.year }} <span class="stats-chevron" aria-hidden="true"></span></summary>
+                <form method="get" action="#stats-volume">
+                    {% for name, value in activity.controls.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                    {% if activity.weekly %}<input type="hidden" name="activity" value="week">{% endif %}
+                    <label>Месяц <input type="month" name="month" value="{{ activity.key }}" required></label>
+                    <button class="secondary-button" type="submit">Показать</button>
+                </form>
+            </details>
+            <a href="{{ activity.week_nav.next }}" aria-label="Следующий период">›</a>
+        </nav>
+        <div class="stats-volume-plot"><div class="stats-volume-axis" aria-hidden="true">{% for value in activity.axis %}<span>{{ value }}</span>{% endfor %}</div>
+        <ol class="stats-bars" aria-label="Выполненные задания">
+            {% for bar in activity.bars %}<li>
+                <div><span class="stats-bar{% if bar.peak %} is-peak{% endif %}" style="--height: {{ bar.height }}%"><strong>{{ bar.count }}</strong></span></div><span>{{ bar.label }}</span>
+            </li>{% endfor %}
+        </ol></div>
+    </section>
+    <section class="stats-panel stats-latest">
+        <header><h2>Последние работы</h2><a class="secondary-button" href="{{ statistics_tabs.1.url }}">Все работы →</a></header>
+        <ul>{% for row in latest_works %}<li>
+            <span class="stats-latest-icon">{% include "reference_icon.html" with icon="file" %}</span>
+            <div><a href="{{ row.url }}" title="{{ row.title }}">{{ row.title }}</a><time datetime="{{ row.submitted|date:'c' }}">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y" }}</time></div>
+            <strong{% if row.percent >= 60 %} class="is-good"{% endif %}>{{ row.score }} / {{ row.maximum }}</strong>
+        </li>{% empty %}<li>Опубликованных работ пока нет.</li>{% endfor %}</ul>
+    </section>
+</div>

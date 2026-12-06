@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from django.test import SimpleTestCase
 
@@ -24,6 +24,22 @@ class TeacherReviewTests(SimpleTestCase):
         ]
 
     @patch("backend_client.get_json")
+    def test_selected_autograding_respects_revisions_and_keeps_manual_grades(self, api):
+        self.first["can_auto_grade"] = self.second["can_auto_grade"] = True
+        self.second["score"] = "0.5"
+        self.second["grade_status"] = "manual"
+        api.side_effect = self.view_context()
+        response = self.client.post("/teacher/reviews/13/selection/", {"item": ["7:2", "8:3"]})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(api.call_count, 4)
+
+        api.reset_mock()
+        api.side_effect = [*self.view_context(), {}]
+        response = self.client.post("/teacher/reviews/13/selection/?tab=review&student=5", {"item": ["7:2"]})
+        self.assertRedirects(response, "/teacher/reviews/13/?tab=review&student=5", fetch_redirect_response=False)
+        self.assertEqual(api.call_args, call("/api/v1/attempts/13/answers/7/auto-grade", "test-token", "POST", {"revision": 2}))
+
+    @patch("backend_client.get_json")
     def test_selected_answer_uses_full_condition_and_private_materials(self, api):
         api.side_effect = self.view_context()
         response = self.client.get("/teacher/reviews/13/?item=8")
@@ -32,6 +48,14 @@ class TeacherReviewTests(SimpleTestCase):
         self.assertContains(response, "/api/v1/attempts/13/items/8/materials/9")
         self.assertContains(response, "Решение второго задания", count=1)
         api.assert_called_with("/api/v1/attempts/13/answers?view=review", "test-token")
+
+    @patch("backend_client.get_json")
+    def test_submitted_review_opens_on_the_assignment_list(self, api):
+        api.side_effect = self.view_context()
+        response = self.client.get("/teacher/reviews/13/")
+        self.assertContains(response, "Задания варианта")
+        self.assertContains(response, '?item=8&amp;tab=review#answer-8')
+        self.assertNotContains(response, "Сохранить проверку")
 
     @patch("backend_client.get_json")
     def test_grade_error_preserves_selected_task_and_unsaved_form(self, api):

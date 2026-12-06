@@ -1,0 +1,5 @@
+<div class="crm-person">
+    <span class="crm-avatar" aria-hidden="true">{{ person.initial }}</span>
+    <div>{% if person.card_url %}<a href="{{ person.card_url }}">{{ person.name }}</a>{% else %}<a href="{{ person.journal_url }}">{{ person.name }}</a>{% endif %}
+    {% if person.subject %}<small>{{ person.subject }}</small>{% endif %}</div>
+</div>

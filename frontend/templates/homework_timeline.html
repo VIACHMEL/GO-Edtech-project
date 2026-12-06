@@ -1,0 +1,12 @@
+<div class="homework-timeline">
+    <h3>История</h3>
+    {% if homework_timeline %}
+        <ol>
+        {% for event in homework_timeline %}
+            <li><span data-tone="{{ event.tone }}">{% include "homework_icon.html" with icon=event.icon %}</span>
+                <div><strong>{{ event.label }}{% if event.attempt_no and attempts|length > 1 %} №{{ event.attempt_no }}{% endif %}</strong><time>{{ event.time }}</time></div>
+            </li>
+        {% endfor %}
+        </ol>
+    {% else %}<p>Событий пока нет.</p>{% endif %}
+</div>

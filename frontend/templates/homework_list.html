@@ -1,0 +1,58 @@
+<div class="page-heading work-section-heading">
+    <h1>{{ page_title }}</h1>
+    <a class="button" href="?new=1"><span aria-hidden="true">＋</span> Создать домашнюю работу</a>
+</div>
+<nav class="ref-metrics homework-list-metrics" aria-label="Статусы выданных работ">
+    {% for label, value, icon, tone, url, current, key in homework_metrics %}
+    <a href="{{ url }}" data-tone="{{ tone }}"{% if current %} aria-current="page"{% endif %}>{% include "homework_icon.html" %}<span>{{ label }}</span><strong>{{ value|default_if_none:"—" }}</strong></a>
+    {% endfor %}
+</nav>
+<div class="homework-tools" data-homework-tools="homework">
+    <label class="homework-search">{% include "homework_icon.html" with icon="search" %}<span class="visually-hidden">Поиск по текущей странице</span><input data-row-search type="search" placeholder="{% if homework_tab == 'drafts' %}Название работы{% else %}Работа или имя ученика{% endif %}"></label>
+    <form class="homework-server-filters" method="get">
+        {% if homework_tab != 'drafts' %}<label class="homework-select"><span class="visually-hidden">Ученик</span><select name="student"><option value="">Все ученики</option>{% for student in students %}<option value="{{ student.id }}"{% if filter_student_id == student.id|stringformat:"s" %} selected{% endif %}>{{ student.name }}</option>{% endfor %}</select>{% include "homework_icon.html" with icon="chevron" %}</label>{% endif %}
+        <label class="homework-select"><span class="visually-hidden">Статус</span><select name="tab">
+            <option value="deliveries"{% if homework_tab == 'deliveries' %} selected{% endif %}>Любой статус</option>
+            <option value="active"{% if homework_tab == 'active' %} selected{% endif %}>Активные</option>
+            <option value="completed"{% if homework_tab == 'completed' %} selected{% endif %}>Завершённые</option>
+            <option value="drafts"{% if homework_tab == 'drafts' %} selected{% endif %}>Черновики</option>
+        </select>{% include "homework_icon.html" with icon="chevron" %}</label>
+        <noscript><button class="secondary-button" type="submit">Показать</button></noscript>
+    </form>
+    {% if homework_tab != 'drafts' %}<label class="homework-select homework-select-icon">{% include "homework_icon.html" with icon="calendar" %}<span class="visually-hidden">Срок сдачи на странице</span><select data-homework-deadline><option value="">Любой срок</option><option value="dated">Есть срок</option><option value="undated">Без срока</option></select></label>{% endif %}
+    <label class="homework-select homework-select-icon homework-sort">{% include "homework_icon.html" with icon="sort" %}<span class="visually-hidden">Сортировка на странице</span><select data-homework-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="name">По названию</option></select>{% include "homework_icon.html" with icon="chevron" %}</label>
+    <div class="homework-view-switch" aria-label="Вид домашних работ">
+        <button type="button" data-record-view="table" aria-pressed="true" aria-label="Таблица">{% include "homework_icon.html" with icon="table" %}</button>
+        <button type="button" data-record-view="list" aria-pressed="false" aria-label="Карточки">{% include "homework_icon.html" with icon="grid" %}</button>
+    </div>
+</div>
+<section class="homework-surface homework-list-surface" aria-label="{{ page_title }}">
+    <div class="homework-list-scroll" aria-label="Список работ" role="region" tabindex="0">
+    <table class="homework-table homework-table-list" data-row-table="homework">
+    {% if homework_tab == 'drafts' %}
+        <thead><tr><th scope="col">Черновик варианта</th><th scope="col">Задания</th><th scope="col">Действия</th></tr></thead>
+        <tbody>{% for draft in draft_rows %}
+            <tr data-filter-row data-title="{{ draft.title }}"{% if forloop.first %} class="homework-highlight"{% endif %}>
+                <td><div class="homework-record"><span class="homework-record-icon">{% include "homework_icon.html" with icon="code" %}</span><div><a href="/teacher/builder/?draft={{ draft.id }}">{{ draft.title }}</a>{% include "homework_subject.html" with work=draft %}</div></div></td>
+                <td data-label="Задания">{{ draft.task_count|default_if_none:"—" }}</td>
+                <td><a class="secondary-button homework-action" href="/teacher/builder/?draft={{ draft.id }}">{% include "homework_icon.html" with icon="open" %}Продолжить подготовку</a></td>
+            </tr>
+        {% empty %}<tr><td colspan="3">Черновиков пока нет.</td></tr>{% endfor %}</tbody>
+    {% else %}
+        <colgroup><col class="homework-col-work"><col class="homework-col-recipients"><col class="homework-col-deadline"><col class="homework-col-status"><col></colgroup>
+        <thead><tr><th scope="col">Работа</th><th scope="col">Кому назначена</th><th scope="col">Срок сдачи</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+        {% if homework_tab == 'deliveries' %}
+        <tbody>{% for delivery in deliveries %}
+            {% include "homework_list_row.html" with work=delivery.primary %}
+        {% empty %}<tr><td colspan="5">Назначенных работ пока нет.</td></tr>{% endfor %}</tbody>
+        {% else %}
+        <tbody>{% for work in assignments %}
+            {% include "homework_list_row.html" %}
+        {% empty %}<tr><td colspan="5">В этом разделе пока нет работ.</td></tr>{% endfor %}</tbody>
+        {% endif %}
+    {% endif %}
+    </table>
+    <p class="homework-empty" hidden data-row-empty="homework">На этой странице совпадений нет.</p>
+    </div>
+</section>
+{% if homework_total is not None %}<p class="{% if next_page or first_page %}field-hint records-count{% else %}visually-hidden{% endif %}">{% if homework_tab == 'deliveries' %}Всего выдач{% else %}Всего работ{% endif %}: {{ homework_total }}</p>{% endif %}

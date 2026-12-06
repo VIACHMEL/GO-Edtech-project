@@ -1,0 +1,14 @@
+{% load tz %}
+<section class="stats-panel stats-trend" aria-labelledby="stats-trend-title">
+    <header><div><h2 id="stats-trend-title">Динамика результата</h2><p>{% if statistics_view == "trend" %}Доля набранных баллов по предметам в дни сдачи{% else %}Доля набранных баллов по всем работам{% endif %}</p></div></header>
+    {% if series %}
+    <canvas id="statistics-chart" role="img" aria-label="Динамика результатов по датам"></canvas>
+    <ul class="statistics-legend" id="statistics-legend" aria-label="Предметы"></ul>
+    <details class="chart-values"><summary>Значения по датам</summary>
+        <table class="statistics-values"><thead><tr><th>Дата</th><th>Предмет</th><th>Доля баллов</th></tr></thead>
+            <tbody>{% for item in series %}<tr><th scope="row">{{ item.display_day|date:"d.m.Y" }}</th><td>{{ item.label }}</td><td>{{ item.percent }}%</td></tr>{% endfor %}</tbody>
+        </table>
+    </details>
+    {{ series|json_script:"statistics-chart-data" }}
+    {% else %}<p class="empty-state">За выбранный период опубликованных работ нет.</p>{% endif %}
+</section>

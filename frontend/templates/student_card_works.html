@@ -1,0 +1,20 @@
+{% load tz i18n %}
+{% language "ru" %}{% timezone "Europe/Moscow" %}
+<div class="study-panel study-work-list">
+    <header class="study-panel-heading"><span class="study-muted">Назначений в разделе · {{ work_count }}</span></header>
+    <ul class="study-rows">
+        {% for work in works %}
+        <li class="study-row study-work-row">
+            <div class="study-row-title"><span class="study-row-icon">{% include "reference_icon.html" with icon="clipboard" %}</span><div>
+                <a class="study-title" href="{{ work.url }}">{{ work.worksheet_title }}</a>
+                {% include "homework_subject.html" %}<span class="study-muted">{% if work.local_deadline %}Срок · {{ work.local_deadline|date:"j E, H:i" }} МСК{% else %}Без срока{% endif %}</span>
+            </div></div>
+            <div class="study-work-state">{% include "assignment_status.html" %}{% if work.attempt_status == 'draft' %}{% include "study_progress.html" with progress=work.progress %}{% endif %}</div>
+            {% if work.attempt_id and work.attempt_status == 'submitted' %}<a class="button" href="{% url 'teacher-review' work.attempt_id %}">Проверить</a>
+            {% elif work.attempt_id and work.attempt_status == 'reviewed' %}<a class="secondary-button" href="{% url 'teacher-review' work.attempt_id %}">Результат</a>
+            {% else %}<a class="secondary-button" href="{{ work.url }}">Открыть</a>{% endif %}
+        </li>
+        {% empty %}<li class="study-empty">В этом разделе пока нет работ.</li>{% endfor %}
+    </ul>
+</div>
+{% endtimezone %}{% endlanguage %}

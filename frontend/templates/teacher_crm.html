@@ -1,159 +1,234 @@
 {% extends "teacher_base.html" %}
-{% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'crm.css' %}">{% endblock %}
+{% load static l10n %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'crm.css' %}?v=2">{% endblock %}
 {% block content %}
-<div class="crm">
+<div class="crm crm-{{ tab }}">
     <header class="crm-header">
-        <h1>CRM преподавателя</h1>
-        <form method="get" class="crm-period">
-            <input type="hidden" name="tab" value="{{ tab }}">
-            {% if student_id %}<input type="hidden" name="student" value="{{ student_id }}">{% endif %}
-            {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
-            {{ period_form.as_p }}
-            <button class="secondary-button">Показать</button>
-        </form>
+        <h1>{{ title }}</h1>
+        <div class="crm-period">
+            <details class="crm-dropdown"{% if period_form.errors %} open{% endif %}>
+                <summary>{% include "crm_icon.html" with icon="calendar" %}<span>{{ start|date:"d.m.Y" }} — {{ end|date:"d.m.Y" }}</span>{% include "crm_icon.html" with icon="down" %}</summary>
+                <form method="get" class="crm-popup crm-period-form">
+                    <input type="hidden" name="tab" value="{{ tab }}">
+                    {% if student_id %}<input type="hidden" name="student" value="{{ student_id }}">{% endif %}
+                    {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+                    {{ period_form.as_p }}
+                    <button class="crm-control">Показать</button>
+                </form>
+            </details>
+            <details class="crm-dropdown crm-month-dropdown">
+                <summary><span>{{ month_name }}</span>{% include "crm_icon.html" with icon="down" %}</summary>
+                <ul class="crm-popup" aria-label="Месяц">
+                    {% for label, url, current in months %}<li><a href="{{ url }}"{% if current %} aria-current="date"{% endif %}>{{ label }}</a></li>{% endfor %}
+                </ul>
+            </details>
+        </div>
     </header>
     <nav class="crm-tabs" aria-label="Разделы CRM">
-        {% for key, label, url in tabs %}<a href="{{ url }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+        {% for key, label, icon, url in tabs %}<a href="{{ url }}"{% if tab == key %} aria-current="page"{% endif %}>{% include "crm_icon.html" with icon=icon %}{{ label }}</a>{% endfor %}
     </nav>
     {% if query_error %}<p class="crm-error" role="alert">{{ query_error }}</p>{% endif %}
 
     {% if metrics %}
-        <dl class="crm-metrics" aria-label="Показатели">
-            {% for label, value, tone in metrics %}<div data-tone="{{ tone }}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
-        </dl>
-    {% endif %}
-    {% if chart %}
-        <section class="crm-panel crm-chart" aria-labelledby="crm-chart-title">
-            <header><h2 id="crm-chart-title">Динамика за период</h2><ul class="crm-legend">{% for label in chart_legend %}<li>{{ label }}</li>{% endfor %}</ul></header>
-            <div class="crm-chart-scroll" tabindex="0" role="region" aria-label="Показатели по неделям">
-                <ol class="crm-chart-grid">
-                {% for week in chart %}
-                    <li class="crm-chart-week"><div class="crm-chart-pair">
-                        {% for label, percent, value in week.values %}<div class="crm-chart-column" title="{{ label }} · {{ value }}">
-                            <span class="visually-hidden">{{ label }}: {{ value }}</span><div class="crm-chart-bar" style="--height: {{ percent }}%"></div>
-                        </div>{% endfor %}
-                    </div><span>{{ week.label }}</span></li>
-                {% endfor %}
-                </ol>
-            </div>
-        </section>
-    {% elif metrics %}
-        <section class="crm-panel"><h2>Динамика за период</h2><p>За выбранный период записей для графика нет.</p></section>
-    {% endif %}
-    {% if tab == "summary" and finance %}
-        <section class="crm-finance"><h2>Финансовый итог</h2><dl>{% for label, value in finance %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></section>
-    {% endif %}
-    {% if tab == "settings" and settings_form %}
-        <section class="crm-panel">
-            <h2>Цели и нагрузка</h2>
-            <form method="post" class="crm-form">
-                {% csrf_token %}
-                {{ settings_form.as_p }}
-                <button class="button">Сохранить цели</button>
-            </form>
-        </section>
+    <dl class="crm-metrics" aria-label="Показатели">
+        {% for card in metrics %}
+        <div data-tone="{{ card.tone }}">
+            {% include "crm_icon.html" with icon=card.icon %}
+            <dt>{{ card.label }}</dt><dd>{{ card.value }}</dd>
+            {% if card.spark %}<svg class="crm-spark" viewBox="0 0 68 31" aria-hidden="true"><polyline points="{{ card.spark }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif %}
+            {% if card.note %}
+            <span class="crm-metric-note">
+                {% if card.trend %}<strong{% if card.bad %} class="crm-negative"{% endif %}>{% if card.down %}{% include "crm_icon.html" with icon="trend-down" %}{% else %}{% include "crm_icon.html" with icon="trend-up" %}{% endif %}{{ card.trend }}</strong> {% endif %}{{ card.note }}
+            </span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </dl>
     {% endif %}
 
-    {% if tab == "students" %}
-        <div class="crm-section-heading"><h2>Карточки учеников</h2><a class="button" href="/teacher/crm/?tab=students&amp;new=1">Новая карточка</a></div>
-        {% if student_form %}
-            <section class="crm-panel" aria-labelledby="crm-card">
-                <h2 id="crm-card">{% if editing %}Карточка ученика{% else %}Новая карточка{% endif %}</h2>
-                {% if card_stats %}
-                    <p>Оплачено {{ card_stats.paid }} · Начислено {{ card_stats.charged }} · Проведено {{ card_stats.held }}</p>
-                    {% if card_stats.last_paid %}<p>Последняя оплата {{ card_stats.last_paid }}</p>{% endif %}
-                {% endif %}
-                {% if profile_terms_url %}<p><a class="text-link" href="{{ profile_terms_url }}">Изменить часы и ставку в карточке ученика</a></p>{% endif %}
-                <form method="post" class="crm-form">
-                    {% csrf_token %}
-                    {{ student_form.as_p }}
-                    <button class="button">Сохранить карточку</button>
-                    <a href="/teacher/crm/?tab=students">К списку</a>
-                </form>
+    {% if tab == "summary" and chart %}
+    <div class="crm-overview-grid">
+        {% include "crm_chart.html" %}
+        <div class="crm-overview-side">
+            {% include "crm_schedule.html" %}
+            <section class="crm-panel crm-near-payments">
+                <h2>{% include "crm_icon.html" with icon="card" %} Ближайшие оплаты</h2>
+                <ul class="crm-forecast">
+                    {% for item in payment_forecast %}
+                    <li><a href="{{ item.url }}"><span class="crm-avatar">{{ item.initial }}</span><strong>{{ item.name }}</strong><small>{{ item.label }}</small><b>{{ item.amount }}</b></a></li>
+                    {% empty %}<li class="crm-empty">Нет задолженностей и запланированных начислений.</li>{% endfor %}
+                </ul>
+                <a class="crm-panel-action" href="{{ payments_add_url }}">{% include "crm_icon.html" with icon="plus" %} Добавить оплату</a>
             </section>
+        </div>
+        <section class="crm-panel crm-hours">
+            <h2>{% include "crm_icon.html" with icon="clock" %} Часов в день</h2>
+            <ol>
+            {% for day in crm_week %}<li><a href="{{ day.url }}"><strong style="--height:{{ day.height }}%">{{ day.hours }}</strong><i style="--height:{{ day.height }}%"></i><span>{{ day.label }}</span></a></li>{% endfor %}
+            </ol>
+        </section>
+        <section class="crm-panel crm-people-total">
+            <h2>{% include "crm_icon.html" with icon="users" %} Ученики</h2>
+            <div class="crm-people">
+                <a class="crm-people-count" href="?tab=students&amp;start={{ period.start }}&amp;end={{ period.end }}"><strong>{{ crm_student_count }}</strong>Ученики</a>
+                <dl>
+                    <div><dt>{% include "crm_icon.html" with icon="person" %} Активных</dt><dd>{{ crm_active_count }}</dd></div>
+                    <div><dt>{% include "crm_icon.html" with icon="pause" %} На паузе</dt><dd>{{ crm_paused_count }}</dd></div>
+                    <div><dt>{% include "crm_icon.html" with icon="plus" %} Новых за период</dt><dd>{{ crm_new_count }}</dd></div>
+                </dl>
+            </div>
+        </section>
+    </div>
+    <section class="crm-finance">
+        <div>{% include "crm_icon.html" with icon="chart" %}<span><h2>Финансовый итог за период</h2><p>{{ start|date:"d.m.Y" }} — {{ end|date:"d.m.Y" }}</p></span></div>
+        <dl>{% for label, value in finance %}<div><dt>{{ label }}</dt><dd{% if forloop.counter == 2 %} class="crm-negative"{% endif %}>{{ value }}</dd></div>{% endfor %}</dl>
+    </section>
+    {% elif tab == "students" and chart %}
+    <div class="crm-students-grid">
+        {% include "crm_chart.html" %}
+        <section class="crm-panel crm-week">
+            <header><h2>Ближайшая неделя</h2><nav aria-label="Выбор недели">
+                {% if week_prev_url %}<a class="crm-control" href="{{ week_prev_url }}" aria-label="Предыдущая неделя">{% include "crm_icon.html" with icon="left" %}</a>{% endif %}
+                {% if week_next_url %}<a class="crm-control" href="{{ week_next_url }}" aria-label="Следующая неделя">{% include "crm_icon.html" with icon="right" %}</a>{% endif %}
+            </nav></header>
+            <ol>{% for day in crm_week %}<li><a href="{{ day.url }}"{% if day.height and day.height == 100 %} class="is-busiest"{% endif %}><strong>{{ day.label }}</strong><time datetime="{{ day.day|date:'Y-m-d' }}">{{ day.day_label }}</time><small aria-label="Занятий: {{ day.count }}">{{ day.count }} зан.</small></a></li>{% endfor %}</ol>
+        </section>
+        {% include "crm_schedule.html" %}
+    </div>
+    {% elif tab == "payments" and chart %}
+    <div class="crm-payments-grid">
+        {% include "crm_chart.html" %}
+        <section class="crm-panel crm-week-payments">
+            <h2>{% include "crm_icon.html" with icon="calendar" %} Ближайшая неделя</h2><p>{{ forecast_range }}</p>
+            <ul class="crm-forecast">
+                {% for item in payment_forecast %}
+                    <li><a href="{{ item.url }}"><span class="crm-avatar">{% include "crm_icon.html" with icon="person" %}</span><strong>{{ item.name }} — {{ item.amount }}</strong><span class="crm-pill" data-tone="{{ item.tone }}">{{ item.label }}</span></a></li>
+                {% empty %}<li class="crm-empty">Нет задолженностей и запланированных начислений.</li>{% endfor %}
+            </ul>
+        </section>
+        <section class="crm-panel crm-income">
+            <h2>{% include "crm_icon.html" with icon="calendar" %} Поступления за период</h2>
+            <div><strong>{{ period_income }}</strong>{% if income_goal %}<b>{{ income_goal.percent }}%</b>{% endif %}</div>
+            {% if income_goal %}<progress value="{{ income_goal.fill }}" max="100" aria-label="Цель по поступлениям: {{ income_goal.value }}"></progress>
+            {% else %}<a class="crm-muted" href="?tab=settings&amp;start={{ period.start }}&amp;end={{ period.end }}">Задать цель</a>{% endif %}
+        </section>
+    </div>
+    {% elif tab == "expenses" and chart %}
+    <div class="crm-expenses-grid">
+        {% include "crm_chart.html" %}
+        <section class="crm-panel crm-breakdown">
+            <h2>Топ категорий расходов</h2>
+            {% if expense_categories %}
+            <div class="crm-breakdown-body">
+                <div class="crm-donut" style="--slices:{% for category in expense_categories %}{{ category.color }} {{ category.start|unlocalize }}% {{ category.end|unlocalize }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+                    <div><strong>{{ expense_categories.0.percent }}%</strong><span>{{ expense_categories.0.name }}</span></div>
+                </div>
+                <ul>{% for category in expense_categories %}<li style="--category-color:{{ category.color }}"><i></i><span>{{ category.name }}</span><b>{{ category.percent }}%</b></li>{% endfor %}</ul>
+            </div>
+            {% else %}<p class="crm-empty">Расходов за период нет.</p>{% endif %}
+        </section>
+        <section class="crm-panel crm-budget">
+            <header><h2>Бюджет</h2><a href="{{ expense_settings_url }}">{% include "crm_icon.html" with icon="settings" %} Настроить</a></header>
+            {% if budget %}
+            <dl><div><dt>План на период</dt><dd>{{ budget.plan }}</dd></div><div><dt>Расходы</dt><dd>{{ budget.used }}</dd></div></dl>
+            <div class="crm-budget-progress"><progress value="{{ budget.fill }}" max="100" aria-label="Израсходовано из бюджета"></progress><span>{{ budget.percent }}%</span></div>
+            <div class="crm-budget-left">{% include "crm_icon.html" with icon="wallet" %}<span>Остаток бюджета</span><strong{% if budget.exceeded %} class="crm-negative"{% endif %}>{{ budget.left }}</strong></div>
+            {% else %}
+            <dl><div><dt>Расходы</dt><dd>{{ expense_total }}</dd></div></dl>
+            <p class="crm-empty">Бюджет ещё не установлен.</p>
+            {% endif %}
+        </section>
+    </div>
+    {% elif tab == "lessons" and chart %}
+        {% include "crm_chart.html" %}
+    {% endif %}
+
+    {% if tab == "settings" and settings_form %}
+    <section class="crm-panel">
+        <h2>Цели и бюджет</h2>
+        <form method="post" class="crm-form">{% csrf_token %}{{ settings_form.as_p }}<button class="crm-control is-green">Сохранить</button></form>
+    </section>
+    {% endif %}
+
+    {% if student_form %}
+    <section class="crm-panel" aria-labelledby="crm-card">
+        <h2 id="crm-card">{% if editing %}Карточка ученика{% else %}Новая карточка{% endif %}</h2>
+        {% if card_stats %}
+            <p>Оплачено {{ card_stats.paid }} · Начислено {{ card_stats.charged }} · Проведено {{ card_stats.held }}</p>
+            {% if card_stats.last_paid %}<p>Последняя оплата {{ card_stats.last_paid }}</p>{% endif %}
         {% endif %}
-        <div class="crm-table">
-            <table aria-label="Ученики CRM">
-                <thead><tr><th>Ученик</th><th>Статус</th><th>Оплата</th><th>В неделю</th><th>Баланс на сегодня</th><th>История</th></tr></thead>
+        {% if profile_terms_url %}<p><a class="text-link" href="{{ profile_terms_url }}">Изменить часы и ставку в карточке ученика</a></p>{% endif %}
+        <form method="post" class="crm-form">{% csrf_token %}{{ student_form.as_p }}<button class="crm-control is-green">Сохранить карточку</button>
+            <a href="?tab=students&amp;start={{ period.start }}&amp;end={{ period.end }}">К списку</a>
+        </form>
+    </section>
+    {% endif %}
+
+    {% if tab == "students" and chart %}
+    <section class="crm-records">
+        <header class="crm-records-head">
+            <h2>{% include "crm_icon.html" with icon="users" %} Ученики ({{ crm_student_count }})</h2>
+            <label class="crm-search" data-row-filter="crm-students">{% include "crm_icon.html" with icon="search" %}<input type="search" data-row-search aria-label="Поиск ученика на странице" placeholder="Поиск ученика…"></label>
+            <a class="crm-control crm-icon-control" href="{{ student_new_url }}" aria-label="Новая карточка" title="Новая карточка">{% include "crm_icon.html" with icon="plus" %}</a>
+        </header>
+        <div class="crm-table" tabindex="0" role="region" aria-label="Ученики">
+            <table aria-label="Ученики CRM" data-row-table="crm-students">
+                <thead><tr><th>Ученик</th><th>Формат оплаты</th><th>Занятий за период</th><th>Часы за период</th><th title="Аванс на конец периода по действующей ставке">Осталось оплаченных часов</th><th>Оплаты</th><th>Действия</th></tr></thead>
                 <tbody>
                 {% for student in students %}
-                    <tr>
-                        <td><div class="crm-person"><span aria-hidden="true">{{ student.name|slice:":1" }}</span><div><a href="{{ student.card_url }}">{{ student.name }}</a>{% if student.subject %}<small>{{ student.subject }}</small>{% endif %}</div></div></td>
-                        <td><span class="crm-status" data-state="{{ student.status }}">{{ student.status_label }}</span></td>
-                        <td>{{ student.billing_label }} · {{ student.rate }}/ч</td>
-                        <td>{{ student.weekly_label }}</td>
-                        <td>{% if student.balance_minor < 0 %}Долг {% elif student.balance_minor > 0 %}Аванс {% endif %}{{ student.balance }}</td>
-                        <td><a href="{{ student.journal_url }}">Учёт занятий и оплат</a>{% if student.platform_student_id %}<br><a href="{% url 'teacher-journal-student' student.platform_student_id %}">Учебный журнал</a>{% endif %}</td>
+                    <tr data-filter-row>
+                        <td>{% include "crm_person.html" with person=student %}</td>
+                        <td><span class="crm-pill" data-tone="amber">{{ student.billing_label }}</span></td>
+                        <td>{{ student.lessons }}</td><td>{{ student.period_hours }}</td>
+                        <td class="crm-money">{{ student.advance }}</td><td class="crm-money">{{ student.paid_display }}</td>
+                        <td><details class="crm-row-menu crm-dropdown">
+                            <summary aria-label="Действия: {{ student.name }}">{% include "crm_icon.html" with icon="more" %}</summary>
+                            <ul class="crm-popup">
+                                <li><a href="{{ student.card_url }}">Карточка ученика</a></li>
+                                <li><a href="{{ student.journal_url }}">Учёт занятий и оплат</a></li>
+                                {% if student.platform_student_id %}<li><a href="{% url 'teacher-journal-student' student.platform_student_id %}">Учебный журнал</a></li>{% endif %}
+                            </ul>
+                        </details></td>
                     </tr>
-                {% empty %}
-                    <tr><td colspan="6">Карточек пока нет.</td></tr>
-                {% endfor %}
+                {% empty %}<tr><td colspan="7">Карточек пока нет.</td></tr>{% endfor %}
                 </tbody>
             </table>
         </div>
+        <p data-row-empty="crm-students" class="crm-empty" hidden>На этой странице совпадений нет.</p>
+    </section>
+    {% endif %}
+
+    {% if selected_student %}<div><h2>Записи ученика {{ selected_student.name }}</h2><a href="?tab=journal&amp;start={{ period.start }}&amp;end={{ period.end }}">Журнал всех учеников</a></div>{% endif %}
+    {% if tab == "journal" and journal_links %}<nav class="crm-tabs" aria-label="Фильтр журнала">
+        {% for label, url, active in journal_links %}<a href="{{ url }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>{% endif %}
+
+    {% if entry_form %}
+    <section class="crm-panel" aria-labelledby="crm-entry">
+        <h2 id="crm-entry">{{ entry_label }}</h2>
+        <form method="post" class="crm-form">{% csrf_token %}{{ entry_form.as_p }}
+            {% if expense_category_options %}<datalist id="crm-category-options">{% for name in expense_category_options %}<option value="{{ name }}"></option>{% endfor %}</datalist>{% endif %}
+            <button class="crm-control is-green">Сохранить запись</button> <a href="{{ journal_back }}">К журналу</a>
+        </form>
+        {% if entry_data %}
+        <details{% if void_error %} open{% endif %}>
+            <summary>Отменить запись</summary>
+            <p>Суммы и часы этого события будут исключены из сводки.</p>
+            {% if void_error %}<p role="alert">{{ void_error }}</p>{% endif %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ entry_data.revision }}"><button class="crm-control" name="action" value="void">Подтвердить отмену</button></form>
+        </details>
+        {% endif %}
+    </section>
     {% endif %}
 
     {% if journal_links %}
-        {% if selected_student %}
-            <h2>Записи ученика {{ selected_student.name }}</h2>
-            <a href="/teacher/crm/?tab=journal">Журнал всех учеников</a>
-        {% endif %}
-        {% if tab == "journal" %}<nav class="crm-links" aria-label="Фильтр журнала">
-            {% for label, url, active in journal_links %}
-                <a href="{{ url }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
-            {% endfor %}
-        </nav>{% endif %}
-        <div class="crm-section-heading">
-            <h2>{% if tab == "payments" %}Оплаты{% elif tab == "expenses" %}Расходы{% elif tab == "lessons" %}Занятия{% else %}Учёт занятий и оплат{% endif %}</h2>
-            <div class="review-actions">
-            {% for label, url in add_links %}
-                <a class="button" href="{{ url }}">Добавить · {{ label }}</a>
-            {% endfor %}
-            </div>
-        </div>
-        {% if entry_form %}
-            <section class="crm-panel" aria-labelledby="crm-entry">
-                <h2 id="crm-entry">{{ entry_label }}</h2>
-                <form method="post" class="crm-form">
-                    {% csrf_token %}
-                    {{ entry_form.as_p }}
-                    <button class="button">Сохранить запись</button>
-                    <a href="{{ journal_back }}">К журналу</a>
-                </form>
-                {% if entry_data %}
-                    <details{% if void_error %} open{% endif %}>
-                        <summary>Отменить запись</summary>
-                        <p>Суммы и часы этого события будут исключены из сводки.</p>
-                        {% if void_error %}<p role="alert">{{ void_error }}</p>{% endif %}
-                        <form method="post">
-                            {% csrf_token %}
-                            <input type="hidden" name="revision" value="{{ entry_data.revision }}">
-                            <button class="secondary-button" name="action" value="void">Подтвердить отмену</button>
-                        </form>
-                    </details>
-                {% endif %}
-            </section>
-        {% endif %}
-        <div class="crm-table">
-            <table aria-label="Журнал CRM">
-                <thead><tr><th>Дата</th><th>Запись</th><th>Ученик</th><th>Сумма</th><th>Комментарий</th><th>Действие</th></tr></thead>
-                <tbody>
-                {% for entry in entries %}
-                    <tr>
-                        <td>{{ entry.occurred_on }}</td>
-                        <td>{{ entry.label }}{% if entry.duration_minutes %}<br>{{ entry.status_label }} · {{ entry.duration_minutes }} мин{% endif %}{% if entry.category %}<br>{{ entry.category }}{% endif %}</td>
-                        <td>{{ entry.student_name|default:"—" }}</td>
-                        <td>{{ entry.amount }}</td><td>{{ entry.note|default:"—" }}</td>
-                        <td><a href="{{ entry.edit_url }}" aria-label="Изменить запись за {{ entry.occurred_on }}">Изменить</a></td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="6">За выбранный период записей нет.</td></tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        </div>
+        {% include "crm_ledger.html" %}
     {% endif %}
-    {% if next_url %}<p><a href="{{ next_url }}">Следующая страница</a></p>{% endif %}
+    {% if next_url %}<p><a class="crm-control" href="{{ next_url }}">Следующая страница</a></p>{% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="{% static 'reference-records.js' %}"></script>
+<script defer src="{% static 'crm.js' %}"></script>
 {% endblock %}

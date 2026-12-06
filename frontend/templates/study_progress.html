@@ -1,0 +1,6 @@
+{% if progress.total %}
+<div class="study-progress">
+    <span class="study-progress-caption"><span>Ответы сохранены</span><strong>{{ progress.saved }} / {{ progress.total }}</strong></span>
+    <progress class="learning-meter" value="{{ progress.saved }}" max="{{ progress.total }}" aria-label="Сохранённые ответы" aria-valuetext="{{ progress.saved }} из {{ progress.total }}">{{ progress.saved }} из {{ progress.total }}</progress>
+</div>
+{% endif %}

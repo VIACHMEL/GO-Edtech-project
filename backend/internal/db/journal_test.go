@@ -51,4 +51,23 @@ func TestJournalScopeAndMaterialSharing(t *testing.T) {
 	if len(view.Lessons) != 1 || view.Lessons[0].Payment != "" || len(view.Lessons[0].Materials) != 1 {
 		t.Fatalf("student projection: %+v", view)
 	}
+	paymentPatch := JournalLessonPatch{Payment: "partial", Lessons: []JournalLessonRevision{{ID: lesson.ID, Revision: 1}}}
+	must(f.db.PatchJournalLessons(f.ctx, teacher.ID, student.ID, paymentPatch))
+	if err := f.db.PatchJournalLessons(f.ctx, teacher.ID, student.ID, paymentPatch); !errors.Is(err, ErrRevisionConflict) {
+		t.Fatalf("stale quick edit: %v", err)
+	}
+	if err := f.db.PatchJournalLessons(f.ctx, teacher.ID, other.ID, paymentPatch); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unrelated participant quick edit: %v", err)
+	}
+	invalidBatch := JournalLessonPatch{Status: "no_show", Lessons: []JournalLessonRevision{
+		{ID: lesson.ID, Revision: 2}, {ID: lesson.ID + 10000000},
+	}}
+	if err := f.db.PatchJournalLessons(f.ctx, teacher.ID, student.ID, invalidBatch); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("batch with missing lesson: %v", err)
+	}
+	owned, err := f.db.GetJournal(f.ctx, teacher.ID, student.ID, "teacher", 0)
+	must(err)
+	if row := owned.Lessons[0]; row.Payment != "partial" || row.Status != "completed" || row.Revision != 2 {
+		t.Fatalf("patch should preserve the other field and roll back invalid batches: %+v", row)
+	}
 }

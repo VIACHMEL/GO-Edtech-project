@@ -1,0 +1,23 @@
+{% load l10n %}
+<div class="stats-detail-trend">
+    {% include "student_statistics_trend.html" %}
+    {% if weekly %}
+    <section class="stats-panel stats-detail" aria-labelledby="stats-deadlines-title">
+        <header><div><h2 id="stats-deadlines-title">Сдача работ по неделям</h2><p>Учитываются работы с известным сроком сдачи</p></div></header>
+        <ul class="stats-result-list">
+            {% for row in weekly %}
+            <li class="stats-result-row stats-week-result">
+                <div class="stats-result-main">
+                    <strong class="stats-result-title">{{ row.start|date:"d.m" }}–{{ row.end|date:"d.m.Y" }}</strong>
+                    <div class="stats-result-meta"><span>В срок · {{ row.on_time }}</span><span>С опозданием · {{ row.late }}</span></div>
+                </div>
+                <span class="stats-week-track" aria-hidden="true">
+                    <span class="stats-week-total" style="--width: {{ row.bar_total|unlocalize }}%"></span>
+                    <span class="stats-week-on-time" style="--width: {{ row.bar_timely|unlocalize }}%"></span>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>

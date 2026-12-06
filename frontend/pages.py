@@ -186,13 +186,11 @@ def account(request):
     teacher = profile["role"] == "teacher"
     roster = {}
     if teacher:
-        for key, fetch in (("students", backend.get_teacher_students), ("groups", backend.get_teacher_groups)):
-            try:
-                page = fetch(token=token)
-                roster[key] = {"total": page.get("total", "—"), "active_count": page.get("active_count")}
-            except backend.BackendError:
-                # The cabinet's links are usable even when a summary endpoint is unavailable.
-                roster[key] = {"total": "—", "active_count": None}
+        try:
+            page = backend.get_teacher_students(token=token)
+            roster["students"] = {"total": page.get("total", "—"), "active_count": page.get("active_count")}
+        except backend.BackendError:
+            roster["students"] = {"total": "—", "active_count": None}
     response = render(request, "teacher.html" if teacher else "student.html", {
         "profile": profile, "live": True, "page_title": "Обзор", "active_page": "overview",
         "workspace_role": "Преподаватель" if teacher else "Ученик",

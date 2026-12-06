@@ -1,0 +1,20 @@
+<section class="crm-panel crm-schedule">
+    <h2>{% include "crm_icon.html" with icon="calendar" %} {{ today_label }}</h2>
+    <ul class="crm-agenda">
+    {% for lesson in crm_schedule %}
+        <li>
+            <time>{{ lesson.time }}</time>
+            <a href="{{ lesson.url }}" title="{{ lesson.title }}"><strong>{{ lesson.person }}</strong><small>{{ lesson.display_title }}</small></a>
+            {% if tab == "summary" %}
+                {% if lesson.status == "held" %}<span class="crm-lesson-mark is-held" aria-label="Проведено">{% include "crm_icon.html" with icon="check" %}</span>
+                {% else %}<a class="crm-lesson-mark" href="{{ lesson.url }}" aria-label="Открыть занятие: {{ lesson.status_label }}"></a>{% endif %}
+            {% else %}
+                <span class="crm-pill" data-tone="{% if lesson.status == 'held' %}green{% elif lesson.status == 'canceled' %}rose{% else %}blue{% endif %}">{{ lesson.status_label }}</span>
+            {% endif %}
+        </li>
+    {% empty %}
+        <li class="crm-empty">На сегодня занятий нет.</li>
+    {% endfor %}
+    </ul>
+    <a class="crm-panel-action" href="{{ calendar_add_url }}">{% include "crm_icon.html" with icon="plus" %} {% if tab == "summary" %}Добавить занятие{% else %}Запланировать занятие{% endif %}</a>
+</section>

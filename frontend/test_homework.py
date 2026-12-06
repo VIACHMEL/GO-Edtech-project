@@ -164,10 +164,13 @@ class HomeworkTests(SimpleTestCase):
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
             {"total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active",
                                   "distribution_id": "delivery", "progress": {"total": 3, "saved": 2}}]},
-            [{"id": 13, "status": "draft", "attempt_no": 1}],
+            [{"id": 13, "status": "draft", "attempt_no": 1, "started_at": "2026-11-29T22:15:00Z"}],
         ]
         response = self.client.get("/teacher/assignments/?assignment=8")
         self.assertContains(response, "Сохранено ответов: 2 из 3")
+        self.assertContains(response, "67%")
+        self.assertContains(response, "Начата попытка")
+        self.assertContains(response, "30.11.2026, 01:15")
         api.assert_called_with("/api/v1/assignments/8/attempts", "session")
 
     @patch("backend_client.get_json")
@@ -189,13 +192,15 @@ class HomeworkTests(SimpleTestCase):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
             {"total": 20, "rows": [
-                {"id": i, "student_id": 5, "worksheet_title": f"Вариант {i}", "status": "active"}
+                {"id": i, "student_id": 5, "worksheet_title": f"Вариант {i}", "status": "active",
+                 "progress": {"saved": 1, "total": 3} if i == 30 else None}
                 for i in range(30, 10, -1)
             ]},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+            {"total": 15}, {"total": 4}, {"counts": {"draft": 2}},
         ]
         response = self.client.get("/teacher/assignments/?tab=active&student=5")
-        self.assertContains(response, "Прогресс")
+        self.assertContains(response, "Сохранено ответов: 1 из 3")
         self.assertContains(response, "Ещё не начато")
         self.assertContains(response, "Открыть работу")
         self.assertNotContains(response, "Следующие работы")
@@ -214,6 +219,7 @@ class HomeworkTests(SimpleTestCase):
                 for i in range(30, 9, -1)
             ]},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
+            {"total": 31}, {"total": 11}, {"counts": {"draft": 2}},
         ]
         response = self.client.get("/teacher/assignments/?before_id=40")
         self.assertContains(response, "Всего выдач: 42")
@@ -304,7 +310,7 @@ class HomeworkTests(SimpleTestCase):
         }
         api.side_effect = lambda path, token: data[path]
         response = self.client.get("/teacher/assignments/?assignment=8")
-        self.assertContains(response, "Получатели · 2")
+        self.assertContains(response, "2</strong> ученика")
         self.assertContains(response, "Сдано 1 из 2")
         self.assertContains(response, "Разные сроки")
         self.assertContains(response, "Маша")
