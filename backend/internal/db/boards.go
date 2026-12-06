@@ -187,7 +187,11 @@ JOIN users teacher ON teacher.id=a.assigned_by
 LEFT JOIN teacher_students ts ON ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'`
 
 const boardReadFilter = `
-WHERE b.id=$1 AND (actor.id=a.student_id OR (actor.id=a.assigned_by AND ts.teacher_id IS NOT NULL))`
+WHERE b.id=$1 AND (actor.id=a.student_id OR (actor.id=a.assigned_by AND ts.teacher_id IS NOT NULL))
+AND (a.lesson_id IS NULL OR (ts.teacher_id IS NOT NULL
+	AND student.status='active' AND student.role='student' AND teacher.status='active' AND teacher.role='teacher'
+	AND EXISTS(SELECT 1 FROM lessons l JOIN lesson_participants lp ON lp.lesson_id=l.id
+		WHERE l.id=a.lesson_id AND l.teacher_id=a.assigned_by AND l.started_at IS NOT NULL AND lp.student_id=a.student_id)))`
 
 const boardCanEdit = `p.status='draft' AND a.status='active' AND ts.teacher_id IS NOT NULL
 AND student.status='active' AND student.role='student' AND teacher.status='active' AND teacher.role='teacher'`

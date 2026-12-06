@@ -168,6 +168,9 @@
 .landing-preview-board .demo-board { display: grid; place-content: center; font-size: 1.2rem; font-weight: 700; }
 .landing-chapter-cta { display: flex; justify-content: center; padding-block: 2rem; }
 .calendar-lesson-options { grid-column: 1 / -1; display: grid; gap: .5rem; }
+.calendar-lesson-form { align-self: start; align-content: start; }
+.calendar-lesson-form > .review-actions { align-items: center; margin-top: .25rem; }
+.calendar-lesson-form > .review-actions :is(.button, .secondary-button) { min-height: 42px; padding: 8px 13px; }
 .calendar-free-windows { margin-top: 1rem; }
 .calendar-dialog[open]:has(.calendar-free-windows:not([hidden])) { width: min(1000px, calc(100% - 32px)); }
 @media (min-width: 850px) {

@@ -114,3 +114,121 @@ func TestIndividualLessonRoomSQL(t *testing.T) {
 		t.Fatalf("unlinked learner can still open lesson activity: %v", err)
 	}
 }
+
+func TestGroupLessonRoomSQL(t *testing.T) {
+	f := newBlock1Fixture(t)
+	teacher := f.newUser("teacher", "group-lesson-teacher")
+	foreignTeacher := f.newUser("teacher", "foreign-teacher")
+	first := f.newUser("student", "first-student")
+	second := f.newUser("student", "second-student")
+	late := f.newUser("student", "late-addition")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, learner := range []*User{first, second, late} {
+		must(f.db.LinkTeacherStudent(f.ctx, teacher.ID, learner.ID))
+	}
+	group, err := f.db.CreateGroup(f.ctx, NewGroup{TeacherID: teacher.ID, Name: "Cohort"})
+	must(err)
+	must(f.db.AddGroupMember(f.ctx, group.ID, first.ID))
+	must(f.db.AddGroupMember(f.ctx, group.ID, second.ID))
+	task, err := f.db.AddTask(f.ctx, &Task{SourceURL: fmt.Sprintf("https://example.test/lesson-group/%d", f.stamp),
+		SourceSite: "test", Subject: "informatics", TaskNumber: 2, ExamType: "ege",
+		TaskType: "short_answer", ContentText: "Example", Answer: "42"})
+	must(err)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		for _, query := range []string{
+			"DELETE FROM boards WHERE id IN (SELECT b.board_id FROM board_links b JOIN worksheets w ON w.id=b.worksheet_id WHERE w.teacher_id=$1)",
+			"DELETE FROM attempt_answers WHERE worksheet_id IN (SELECT id FROM worksheets WHERE teacher_id=$1)",
+			"DELETE FROM attempts WHERE worksheet_id IN (SELECT id FROM worksheets WHERE teacher_id=$1)",
+			"DELETE FROM assignments WHERE assigned_by=$1",
+			"DELETE FROM worksheets WHERE teacher_id=$1",
+			"DELETE FROM lessons WHERE teacher_id=$1",
+		} {
+			if _, err := f.pool.Exec(ctx, query, teacher.ID); err != nil {
+				t.Error(err)
+			}
+		}
+		if _, err := f.pool.Exec(ctx, "DELETE FROM tasks WHERE id=$1", task.TaskID); err != nil {
+			t.Error(err)
+		}
+	})
+	revision := int64(0)
+	worksheet, err := f.db.SaveWorksheetDraft(f.ctx, teacher.ID, 0, SaveDraftInput{
+		Title: "Group practice", Subject: "informatics", MaxAttempts: 1, ExpectedRevision: &revision, Publish: true,
+		Items: []DraftItem{{TaskVersionID: task.VersionID, MaxScore: "1.00"}},
+	})
+	must(err)
+	start := time.Now().UTC().Truncate(time.Minute)
+	lesson, err := f.db.CreateLesson(f.ctx, teacher.ID, LessonInput{
+		Title: "Group lesson", GroupID: &group.ID, StartAt: start, EndAt: start.Add(time.Hour),
+	})
+	must(err)
+	must(f.db.AddGroupMember(f.ctx, group.ID, late.ID))
+	waiting, err := f.db.GetLessonRoom(f.ctx, first.ID, lesson.ID, "student")
+	must(err)
+	if waiting.StartedAt != nil || len(waiting.Activities) != 0 {
+		t.Fatalf("unexpected waiting room: %+v", waiting)
+	}
+	if _, err := f.db.GetLessonRoom(f.ctx, late.ID, lesson.ID, "student"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("later roster addition can enter the room: %v", err)
+	}
+	if err := f.db.StartLesson(f.ctx, first.ID, lesson.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("learner can start room: %v", err)
+	}
+	if err := f.db.StartLesson(f.ctx, foreignTeacher.ID, lesson.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another teacher can start room: %v", err)
+	}
+	must(f.db.StartLesson(f.ctx, teacher.ID, lesson.ID))
+	for _, input := range []LessonActivityInput{{WorksheetID: worksheet.ID}, {TaskID: task.TaskID}} {
+		activity, err := f.db.AddLessonActivity(f.ctx, teacher.ID, lesson.ID, input)
+		must(err)
+		repeated, err := f.db.AddLessonActivity(f.ctx, teacher.ID, lesson.ID, input)
+		must(err)
+		if activity.AttemptID != repeated.AttemptID {
+			t.Fatalf("repeat created a new attempt: %+v / %+v", activity, repeated)
+		}
+	}
+	teacherRoom, err := f.db.GetLessonRoom(f.ctx, teacher.ID, lesson.ID, "teacher")
+	must(err)
+	firstRoom, err := f.db.GetLessonRoom(f.ctx, first.ID, lesson.ID, "student")
+	must(err)
+	secondRoom, err := f.db.GetLessonRoom(f.ctx, second.ID, lesson.ID, "student")
+	must(err)
+	if len(teacherRoom.Activities) != 4 || len(firstRoom.Activities) != 2 || len(secondRoom.Activities) != 2 {
+		t.Fatalf("room scope: teacher=%+v, first=%+v, second=%+v", teacherRoom, firstRoom, secondRoom)
+	}
+	for i := range firstRoom.Activities {
+		firstActivity, secondActivity := firstRoom.Activities[i], secondRoom.Activities[i]
+		if firstActivity.WorksheetID != secondActivity.WorksheetID || firstActivity.AttemptID == secondActivity.AttemptID {
+			t.Fatalf("shared version, distinct attempts: %+v / %+v", firstActivity, secondActivity)
+		}
+		if _, err := f.db.GetSolveAttempt(f.ctx, second.ID, firstActivity.AttemptID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("peer can open a personal attempt: %v", err)
+		}
+		personal, err := f.db.GetSolveAttempt(f.ctx, first.ID, firstActivity.AttemptID)
+		must(err)
+		peer, err := f.db.GetSolveAttempt(f.ctx, second.ID, secondActivity.AttemptID)
+		must(err)
+		owner, err := f.db.GetSolveAttempt(f.ctx, teacher.ID, firstActivity.AttemptID)
+		must(err)
+		if personal.Tasks[0].BoardID == 0 || personal.Tasks[0].BoardID == peer.Tasks[0].BoardID ||
+			personal.Tasks[0].BoardID != owner.Tasks[0].BoardID {
+			t.Fatalf("boards are not scoped to the teacher–student pair: %+v / %+v / %+v", personal, peer, owner)
+		}
+		if _, err := f.db.GetBoard(f.ctx, second.ID, personal.Tasks[0].BoardID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("peer can open a personal board: %v", err)
+		}
+	}
+	firstSolve, err := f.db.GetSolveAttempt(f.ctx, first.ID, firstRoom.Activities[0].AttemptID)
+	must(err)
+	must(f.db.UnlinkTeacherStudent(f.ctx, teacher.ID, first.ID))
+	if _, err := f.db.GetBoard(f.ctx, first.ID, firstSolve.Tasks[0].BoardID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unlinked learner can still read board: %v", err)
+	}
+}

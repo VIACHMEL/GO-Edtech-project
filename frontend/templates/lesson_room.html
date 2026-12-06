@@ -15,19 +15,28 @@
 {% if not room.started_at %}
     <section class="learning-panel">
         <h2>Занятие запланировано</h2>
-        {% if teacher %}<p>После запуска ученик сможет открыть учебные задания и общую доску.</p>
+        {% if teacher %}<p>После запуска участники смогут открыть задания и работать с вами на своих досках.</p>
         {% else %}<p>Задания появятся, когда преподаватель начнёт занятие.</p><a class="secondary-button" href="{{ room_url }}">Обновить</a>{% endif %}
     </section>
 {% else %}
 <div class="learning-split">
     <section class="learning-panel" aria-labelledby="lesson-activities-title">
         <h2 id="lesson-activities-title">Задания на занятии</h2>
-        {% if room.activities %}
+        {% if activities %}
         <ul class="dashboard-list">
-            {% for activity in room.activities %}
+            {% for activity in activities %}
             <li>
-                <div><strong>{{ activity.title }}</strong>{% if not activity.task_id %}<small>Заданий: {{ activity.task_count }}</small>{% endif %}</div>
-                <a class="button" href="/solve/?attempt={{ activity.attempt_id }}">Условия и доска</a>
+                <div>
+                    <strong>{{ activity.title }}</strong>{% if not activity.task_id %}<small>Заданий: {{ activity.task_count }}</small>{% endif %}
+                    {% if activity.student_attempts %}
+                        <div class="review-actions" role="group" aria-label="Доски учеников">
+                            {% for work in activity.student_attempts %}
+                                <a class="secondary-button" href="/solve/?attempt={{ work.attempt_id }}" aria-label="Условия и доска · {{ work.student_name }}">{{ work.student_name }}</a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                {% if not activity.student_attempts %}<a class="button" href="/solve/?attempt={{ activity.attempt_id }}">Условия и доска</a>{% endif %}
             </li>
             {% endfor %}
         </ul>

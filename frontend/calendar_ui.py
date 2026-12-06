@@ -162,8 +162,8 @@ def lesson_events(role, token, monday, following):
             "recipient_key": f"group:{lesson['group_id']}" if lesson.get("group_id") else f"student:{lesson.get('student_id')}",
             "end_time": end.strftime("%H:%M" if start.date() == end.date() else "%d.%m %H:%M"),
             "title": lesson["title"], "person": lesson.get("recipient_name") or lesson.get("teacher_name"),
-            "room_url": reverse(f"{role}-lesson-room", args=[lesson["id"]])
-            if lesson.get("individual", bool(lesson.get("student_id"))) else "",
+            "room_url": reverse(f"{role}-lesson-room", args=[lesson["id"]]),
+            "individual": lesson.get("individual", bool(lesson.get("student_id"))),
             "url": calendar_url(role, monday, edit=lesson["id"]) + "#lesson-form" if role == "teacher" else "",
         })
     return events

@@ -21,10 +21,9 @@
         <li>
             <div>
                 <strong>{{ lesson.title }}</strong>
-                <p class="page-subtitle">{{ lesson.start|timezone:"Europe/Moscow"|date:"d.m, H:i" }} – {{ lesson.end_time }}{% if lesson.person %} · {{ lesson.person }}{% endif %}</p>
+                <p class="page-subtitle">{{ lesson.start|timezone:"Europe/Moscow"|date:"d.m, H:i" }} – {{ lesson.end_time }}{% if not lesson.individual %} · Групповое занятие{% endif %}{% if lesson.person %} · {{ lesson.person }}{% endif %}</p>
             </div>
-            {% if lesson.room_url %}<a class="button" href="{{ lesson.room_url }}">Открыть урок</a>
-            {% else %}<span class="page-subtitle">Групповое занятие · по расписанию</span>{% endif %}
+            <a class="button" href="{{ lesson.room_url }}">Открыть урок</a>
         </li>
         {% empty %}<li>В этом месяце занятий нет.</li>{% endfor %}
     </ul>

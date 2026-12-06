@@ -25,6 +25,7 @@ class CalendarLessonTests(SimpleTestCase):
         response = self.client.get("/student/calendar/?view=month&day=2026-11-30")
         self.assertContains(response, "Ноябрь 2026")
         self.assertContains(response, "Разбор пробника")
+        self.assertContains(response, 'href="/student/lessons/12/"')
         self.assertContains(response, 'href="/student/calendar/?week=2026-11-30"')
         api.assert_called_with("/api/v1/student/lessons?from=2026-11-01&to=2026-12-01", "session")
 

@@ -101,6 +101,13 @@ def lesson_room(request, role, lesson):
         room = backend.get_json(path, token)
         room["starts"] = parse_datetime(room["start_at"])
         room["ends"] = parse_datetime(room["end_at"])
+        activities = room["activities"]
+        if teacher and room.get("individual") is False:
+            grouped = {}
+            for activity in activities:
+                item = grouped.setdefault(activity["worksheet_id"], {**activity, "student_attempts": []})
+                item["student_attempts"].append(activity)
+            activities = grouped.values()
         variants, tasks = [], []
         filters = {name: request.GET.get(name, "") for name in ("subject", "exam_type", "task_number")}
         if teacher and room.get("started_at"):
@@ -113,6 +120,7 @@ def lesson_room(request, role, lesson):
     response = render(request, "lesson_room.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": room["title"],
         "active_page": "lessons", "room": room, "room_url": room_url, "teacher": teacher, "variants": variants,
+        "activities": activities,
         "tasks": tasks, "filters": filters, "subjects": SUBJECTS, "exams": EXAMS, "error_message": error_message,
     }, status=response_status)
     response["Cache-Control"] = "no-store"

@@ -64,6 +64,10 @@ func scanAssignment(row pgx.Row, includeTitle bool, catalog ...bool) (*Assignmen
 func assignmentForActor(ctx context.Context, tx pgx.Tx, actor, id int64) (*Assignment, error) {
 	a, err := scanAssignment(tx.QueryRow(ctx, "SELECT "+assignmentColumns+` FROM assignments a
  WHERE a.id=$1 AND (a.student_id=$2 OR a.assigned_by=$2)
+ AND (a.lesson_id IS NULL OR EXISTS(SELECT 1 FROM lessons l JOIN lesson_participants lp ON lp.lesson_id=l.id
+ JOIN users learner ON learner.id=lp.student_id AND learner.status='active' AND learner.role='student'
+ JOIN users teacher ON teacher.id=l.teacher_id AND teacher.status='active' AND teacher.role='teacher'
+ WHERE l.id=a.lesson_id AND l.teacher_id=a.assigned_by AND l.started_at IS NOT NULL AND lp.student_id=a.student_id))
  AND ((a.student_id=$2 AND a.lesson_id IS NULL) OR EXISTS(
  SELECT 1 FROM teacher_students ts WHERE ts.teacher_id=a.assigned_by AND ts.student_id=a.student_id AND ts.status='active'))
  FOR UPDATE`, id, actor), false)

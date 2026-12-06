@@ -16,12 +16,14 @@ type LessonActivity struct {
 	TaskID       *int64 `json:"task_id,omitempty"`
 	Title        string `json:"title"`
 	TaskCount    int    `json:"task_count"`
+	StudentName  string `json:"student_name,omitempty"`
 }
 
 type LessonRoom struct {
 	ID          int64            `json:"id"`
 	Title       string           `json:"title"`
 	Participant string           `json:"participant"`
+	Individual  bool             `json:"individual"`
 	StartAt     time.Time        `json:"start_at"`
 	EndAt       time.Time        `json:"end_at"`
 	StartedAt   *time.Time       `json:"started_at"`
@@ -33,42 +35,68 @@ type LessonActivityInput struct {
 	TaskID      int64 `json:"task_id"`
 }
 
-const lessonRoomQuery = `SELECT l.id, l.title, CASE WHEN $3='teacher' THEN s.name ELSE t.name END,
-	l.start_at,l.end_at,l.started_at,t.id,s.id
-	FROM lessons l
-	JOIN lesson_participants lp ON lp.lesson_id=l.id AND lp.student_id=l.student_id
-	JOIN users s ON s.id=lp.student_id AND s.status='active' AND s.role='student'
-	JOIN users t ON t.id=l.teacher_id AND t.status='active' AND t.role='teacher'
-	JOIN teacher_students ts ON ts.student_id=s.id AND ts.teacher_id=t.id AND ts.status='active'
-	WHERE l.id=$1 AND (($3='teacher' AND t.id=$2) OR ($3='student' AND s.id=$2))`
+const activeLessonLearners = `FROM lesson_participants lp
+	JOIN users learner ON learner.id=lp.student_id AND learner.status='active' AND learner.role='student'
+	JOIN teacher_students ts ON ts.student_id=learner.id AND ts.teacher_id=l.teacher_id AND ts.status='active'
+	WHERE lp.lesson_id=l.id`
 
-func authorizedLessonRoom(ctx context.Context, tx pgx.Tx, actor, id int64, role string, lock bool) (LessonRoom, int64, int64, error) {
+const lessonRoomQuery = `SELECT l.id,l.title,
+	CASE WHEN $3='teacher' THEN COALESCE(s.name,g.name,'') ELSE t.name END,
+	l.start_at,l.end_at,l.started_at,l.student_id IS NOT NULL
+	FROM lessons l
+	JOIN users t ON t.id=l.teacher_id AND t.status='active' AND t.role='teacher'
+	LEFT JOIN users s ON s.id=l.student_id
+	LEFT JOIN groups g ON g.id=l.group_id
+	WHERE l.id=$1 AND (
+		($3='teacher' AND t.id=$2 AND (l.group_id IS NOT NULL OR EXISTS (
+			SELECT 1 ` + activeLessonLearners + ` AND learner.id=l.student_id)))
+		OR ($3='student' AND EXISTS (SELECT 1 ` + activeLessonLearners + ` AND learner.id=$2)))`
+
+func authorizedLessonRoom(ctx context.Context, tx pgx.Tx, actor, id int64, role string, lock bool) (LessonRoom, error) {
 	query := lessonRoomQuery
 	if lock {
-		query += " FOR UPDATE OF l FOR SHARE OF s,t,ts"
+		query += " FOR UPDATE OF l"
 	}
 	room := LessonRoom{Activities: []LessonActivity{}}
-	var teacher, student int64
 	err := tx.QueryRow(ctx, query, id, actor, role).Scan(&room.ID, &room.Title, &room.Participant,
-		&room.StartAt, &room.EndAt, &room.StartedAt, &teacher, &student)
-	return room, teacher, student, err
+		&room.StartAt, &room.EndAt, &room.StartedAt, &room.Individual)
+	return room, err
+}
+
+func lessonLearners(ctx context.Context, tx pgx.Tx, lesson int64) ([]int64, error) {
+	rows, err := tx.Query(ctx, `SELECT learner.id FROM lessons l JOIN LATERAL
+		(SELECT learner.id `+activeLessonLearners+` ORDER BY learner.id FOR SHARE OF lp,learner,ts) learner ON true
+		WHERE l.id=$1 ORDER BY learner.id`, lesson)
+	if err != nil {
+		return nil, err
+	}
+	students, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err == nil && len(students) == 0 {
+		return nil, fmt.Errorf("%w: в занятии нет доступных участников", ErrConflict)
+	}
+	return students, err
 }
 
 const activityQuery = `SELECT a.id,a.worksheet_id,p.id,a.lesson_task_id,w.title,
-	(SELECT count(*) FROM worksheet_items i WHERE i.worksheet_id=w.id)
+	(SELECT count(*) FROM worksheet_items i WHERE i.worksheet_id=w.id),
+	CASE WHEN $2='teacher' AND l.group_id IS NOT NULL THEN s.name ELSE '' END
 	FROM assignments a JOIN worksheets w ON w.id=a.worksheet_id
+	JOIN lessons l ON l.id=a.lesson_id AND l.teacher_id=a.assigned_by
+	JOIN lesson_participants lp ON lp.lesson_id=l.id AND lp.student_id=a.student_id
+	JOIN users s ON s.id=lp.student_id AND s.status='active' AND s.role='student'
+	JOIN teacher_students ts ON ts.student_id=s.id AND ts.teacher_id=l.teacher_id AND ts.status='active'
 	JOIN LATERAL (SELECT id FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) p ON true
-	WHERE a.lesson_id=$1`
+	WHERE a.lesson_id=$1 AND (($2='teacher' AND l.teacher_id=$3) OR ($2='student' AND a.student_id=$3))`
 
 func (db *DB) GetLessonRoom(ctx context.Context, actor, id int64, role string) (LessonRoom, error) {
 	var room LessonRoom
 	err := db.learningTx(ctx, actor, role, func(tx pgx.Tx) error {
 		var err error
-		room, _, _, err = authorizedLessonRoom(ctx, tx, actor, id, role, false)
-		if err != nil {
+		room, err = authorizedLessonRoom(ctx, tx, actor, id, role, false)
+		if err != nil || room.StartedAt == nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, activityQuery+" ORDER BY a.id", id)
+		rows, err := tx.Query(ctx, activityQuery+" ORDER BY a.id", id, role, actor)
 		if err != nil {
 			return err
 		}
@@ -82,14 +110,17 @@ func (db *DB) GetLessonRoom(ctx context.Context, actor, id int64, role string) (
 
 func scanLessonActivity(row pgx.Row) (LessonActivity, error) {
 	var item LessonActivity
-	err := row.Scan(&item.AssignmentID, &item.WorksheetID, &item.AttemptID, &item.TaskID, &item.Title, &item.TaskCount)
+	err := row.Scan(&item.AssignmentID, &item.WorksheetID, &item.AttemptID, &item.TaskID, &item.Title, &item.TaskCount, &item.StudentName)
 	return item, err
 }
 
 func (db *DB) StartLesson(ctx context.Context, teacher, id int64) error {
 	return db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
-		room, _, _, err := authorizedLessonRoom(ctx, tx, teacher, id, "teacher", true)
+		room, err := authorizedLessonRoom(ctx, tx, teacher, id, "teacher", true)
 		if err != nil || room.StartedAt != nil {
+			return err
+		}
+		if _, err := lessonLearners(ctx, tx, id); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, "UPDATE lessons SET started_at=now(), revision=revision+1 WHERE id=$1", id)
@@ -103,45 +134,67 @@ func (db *DB) AddLessonActivity(ctx context.Context, teacher, id int64, in Lesso
 	}
 	var activity LessonActivity
 	err := db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
-		room, _, student, err := authorizedLessonRoom(ctx, tx, teacher, id, "teacher", true)
+		room, err := authorizedLessonRoom(ctx, tx, teacher, id, "teacher", true)
 		if err != nil {
 			return err
 		}
 		if room.StartedAt == nil {
 			return fmt.Errorf("%w: сначала начните занятие", ErrConflict)
 		}
-		row := tx.QueryRow(ctx, activityQuery+` AND (($2::bigint<>0 AND a.worksheet_id=$2)
-			OR ($3::bigint<>0 AND a.lesson_task_id=$3))`, id, in.WorksheetID, in.TaskID)
-		activity, err = scanLessonActivity(row)
-		if err == nil || !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		worksheetID := in.WorksheetID
-		if in.TaskID != 0 {
-			worksheetID, err = createLessonWorksheet(ctx, tx, teacher, in.TaskID)
-		} else {
-			err = tx.QueryRow(ctx, `SELECT w.id FROM worksheets w
-				WHERE w.id=$1 AND w.teacher_id=$2 AND w.status='published'
-				AND NOT EXISTS(SELECT 1 FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_task_id IS NOT NULL)
-				FOR SHARE`, worksheetID, teacher).Scan(&worksheetID)
-		}
+		students, err := lessonLearners(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		assignment, err := scanAssignment(tx.QueryRow(ctx, `INSERT INTO assignments
-			(worksheet_id,student_id,assigned_by,distribution_id,lesson_id,lesson_task_id)
-			VALUES($1,$2,$3,gen_random_uuid(),$4,NULLIF($5::bigint,0)) RETURNING `+assignmentColumns,
-			worksheetID, student, teacher, id, in.TaskID), false)
+		worksheet, distribution, err := lessonActivityDistribution(ctx, tx, teacher, id, in)
 		if err != nil {
 			return err
 		}
-		if _, err := createAttempt(ctx, tx, assignment); err != nil {
-			return err
+		for _, student := range students {
+			row := tx.QueryRow(ctx, `INSERT INTO assignments
+				(worksheet_id,student_id,assigned_by,distribution_id,lesson_id,lesson_task_id)
+				VALUES($1,$2,$3,$4,$5,NULLIF($6::bigint,0)) ON CONFLICT(distribution_id,student_id) DO NOTHING
+				RETURNING `+assignmentColumns, worksheet, student, teacher, distribution, id, in.TaskID)
+			assignment, err := scanAssignment(row, false)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if _, err := createAttempt(ctx, tx, assignment); err != nil {
+				return err
+			}
 		}
-		activity, err = scanLessonActivity(tx.QueryRow(ctx, activityQuery+" AND a.id=$2", id, assignment.ID))
+		activity, err = scanLessonActivity(tx.QueryRow(ctx, activityQuery+" AND a.distribution_id=$4 ORDER BY a.id LIMIT 1",
+			id, "teacher", teacher, distribution))
 		return err
 	})
 	return activity, err
+}
+
+// The lesson row is locked before resolving the distribution and issuing attempts.
+func lessonActivityDistribution(ctx context.Context, tx pgx.Tx, teacher, lesson int64, input LessonActivityInput) (int64, string, error) {
+	var worksheet int64
+	var distribution string
+	err := tx.QueryRow(ctx, `SELECT worksheet_id,distribution_id::text FROM assignments
+		WHERE lesson_id=$1 AND (($2::bigint<>0 AND worksheet_id=$2) OR ($3::bigint<>0 AND lesson_task_id=$3))
+		ORDER BY id LIMIT 1`, lesson, input.WorksheetID, input.TaskID).Scan(&worksheet, &distribution)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return worksheet, distribution, err
+	}
+	if input.TaskID != 0 {
+		worksheet, err = createLessonWorksheet(ctx, tx, teacher, input.TaskID)
+	} else {
+		err = tx.QueryRow(ctx, `SELECT w.id FROM worksheets w
+			WHERE w.id=$1 AND w.teacher_id=$2 AND w.status='published'
+			AND NOT EXISTS(SELECT 1 FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_task_id IS NOT NULL)
+			FOR SHARE`, input.WorksheetID, teacher).Scan(&worksheet)
+	}
+	if err != nil {
+		return 0, "", err
+	}
+	err = tx.QueryRow(ctx, "SELECT gen_random_uuid()::text").Scan(&distribution)
+	return worksheet, distribution, err
 }
 
 func createLessonWorksheet(ctx context.Context, tx pgx.Tx, teacher, task int64) (int64, error) {
