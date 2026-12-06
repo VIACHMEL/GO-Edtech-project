@@ -17,6 +17,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 INSTALLED_APPS = ["django.contrib.staticfiles"]
 MIDDLEWARE = ["django.middleware.csrf.CsrfViewMiddleware"]
+CSRF_FAILURE_VIEW = "admin_ui.csrf_failure"
 DATABASES = {}
 
 TEMPLATES = [

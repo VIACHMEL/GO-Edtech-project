@@ -7,6 +7,7 @@ from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.views.csrf import csrf_failure as django_csrf_failure
 
 import backend_client as backend
 
@@ -22,6 +23,16 @@ RUN_STATES = {
     "running": "В работе", "completed": "Завершён",
     "completed_with_errors": "Завершён с ошибками", "failed": "Остановлен",
 }
+
+
+@never_cache
+def csrf_failure(request, reason=""):
+    if request.path != "/admin/login/":
+        return django_csrf_failure(request, reason=reason)
+    return render(request, "admin_login.html", {
+        "login": request.POST.get("login", ""),
+        "error": "Форма входа обновилась. Введите пароль ещё раз.",
+    }, status=403)
 
 
 @never_cache

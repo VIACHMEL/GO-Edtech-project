@@ -4,7 +4,7 @@
 {% block auth_content %}
     <h1 id="auth-title">Вход администратора</h1>
     {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
-    <form method="post" class="auth-form">
+    <form method="post" class="auth-form" data-refresh-csrf>
         {% csrf_token %}
         <label for="admin-login">Электронная почта</label>
         <input class="text-input" id="admin-login" name="login" type="email" value="{{ login }}" autocomplete="username" required>

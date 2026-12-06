@@ -7,3 +7,10 @@ document.querySelectorAll("[data-password-toggle]").forEach(button => {
         button.textContent = show ? "Скрыть" : "Показать";
     });
 });
+
+document.querySelectorAll("form[data-refresh-csrf]").forEach(form => {
+    form.addEventListener("submit", () => {
+        const cookie = document.cookie.split("; ").find(item => item.startsWith("csrftoken="));
+        if (cookie) form.elements.csrfmiddlewaretoken.value = cookie.slice("csrftoken=".length);
+    });
+});

@@ -1,11 +1,23 @@
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import Client, SimpleTestCase
 
 from backend_client import BackendError
 
 
 class AdminCabinetTests(SimpleTestCase):
+    @patch("admin_ui.backend.get_json")
+    def test_expired_admin_login_form_is_reissued_without_attempting_login(self, api):
+        client = Client(enforce_csrf_checks=True)
+        client.get("/admin/login/")
+        response = client.post("/admin/login/", {
+            "login": "admin@example.invalid", "password": "for-testing-only",
+            "csrfmiddlewaretoken": "a" * 32,
+        })
+        self.assertContains(response, "Форма входа обновилась", status_code=403)
+        self.assertNotContains(response, "for-testing-only", status_code=403)
+        api.assert_not_called()
+
     @patch("admin_ui.backend.get_json")
     def test_ordinary_session_goes_to_separate_login(self, api):
         self.client.cookies["go_session"] = "ordinary"
