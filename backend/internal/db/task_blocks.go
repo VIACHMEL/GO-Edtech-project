@@ -10,8 +10,10 @@ import (
 )
 
 type RelatedTask struct {
-	ID         int64 `json:"id"`
-	TaskNumber int   `json:"task_number"`
+	ID         int64  `json:"id"`
+	TaskNumber int    `json:"task_number"`
+	VersionID  int64  `json:"-"`
+	Content    string `json:"-"`
 }
 
 type RelatedTaskBlock struct {
@@ -106,7 +108,7 @@ func (db *DB) TaskRelatedBlocks(ctx context.Context, tasks []*Task) (map[int64]R
 				invalid[key] = true
 			}
 		}
-		block.Tasks = append(block.Tasks, RelatedTask{ID: task.ID, TaskNumber: task.TaskNumber})
+		block.Tasks = append(block.Tasks, RelatedTask{ID: task.ID, TaskNumber: task.TaskNumber, VersionID: task.CurrentVersionID, Content: task.ContentText})
 		blocks[key] = block
 	}
 	for _, task := range tasks {

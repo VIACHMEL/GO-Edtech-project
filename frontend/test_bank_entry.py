@@ -55,3 +55,27 @@ class BankEntryTests(SimpleTestCase):
             "/api/v1/teacher/tasks?view=catalog&subject=informatics&limit=20&exam_type=ege&difficulty=high&sort=difficulty_desc",
             "test-token",
         )
+
+    @patch("backend_client.get_json")
+    def test_subtypes_available_before_search_and_select_number(self, api):
+        facets = {"subtype_options": [{"name": "Тарифы", "numbers": [1, 2, 5]}]}
+        api.side_effect = [self.teacher, facets, self.teacher, {
+            "tasks": [], "next_before_id": None, "subtypes": ["Тарифы"], "task_number": 1, **facets,
+        }]
+        response = self.client.get("/teacher/bank/?facets=oge-subtypes", headers={"Accept": "application/json"})
+        self.assertEqual(response.json(), facets)
+        response = self.client.get("/teacher/bank/?subject=math&exam_type=oge&subtype=Тарифы")
+        self.assertContains(response, 'data-number="1"')
+        self.assertContains(response, "Тарифы")
+
+    @patch("backend_client.get_json")
+    def test_related_informatics_conditions_render_inside_catalog_card(self, api):
+        task = {**self.task, "subject": "informatics", "exam_type": "ege", "task_number": 20,
+                "related_block": {"common_text": "Общие правила", "tasks": [{"id": 41}, {"id": 42}, {"id": 43}]},
+                "related_conditions": [{"id": 41, "task_number": 19, "content_text": "Условие первого соседа"},
+                                       {"id": 43, "task_number": 21, "condition_html": "<p>Условие второго соседа</p>"}]}
+        api.side_effect = [self.teacher, {"tasks": [task], "next_before_id": None}]
+        response = self.client.get("/teacher/bank/?id=42")
+        self.assertContains(response, "Условие первого соседа")
+        self.assertContains(response, "<p>Условие второго соседа</p>")
+        self.assertNotContains(response, 'href="/teacher/bank/?id=42"')

@@ -162,6 +162,16 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		return
 	}
 	query := r.URL.Query()
+	if query.Get("view") == "oge-subtypes" {
+		options, err := store.ListOGEMathSubtypeOptions(r.Context())
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, map[string]any{"subtype_options": options})
+		return
+	}
+
 	numbers := map[string]int{"limit": 20}
 	for _, name := range []string{"year", "task_number", "limit"} {
 		if query.Get(name) == "" {
@@ -185,6 +195,7 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 	var tasks []*db.Task
 	var nextBeforeID *int64
 	var subtypes []string
+	var subtypeOptions []db.OGEMathSubtypeOption
 	if catalog {
 		exactID, exactErr := optionalTaskID(query.Get("id"))
 		beforeID, beforeErr := optionalTaskID(query.Get("before_id"))
@@ -205,6 +216,21 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 			if utf8.RuneCountInString(filter.Subtype) > 200 {
 				sendError(w, db.ErrValidation)
 				return
+			}
+			if exactID == 0 {
+				subtypeOptions, err = store.ListOGEMathSubtypeOptions(r.Context())
+				if err != nil {
+					sendError(w, err)
+					return
+				}
+				if filter.Subtype != "" && filter.TaskNumber == 0 {
+					for _, option := range subtypeOptions {
+						if option.Name == filter.Subtype {
+							filter.TaskNumber = option.Numbers[0]
+							break
+						}
+					}
+				}
 			}
 		}
 		var page db.TaskCatalogPage
@@ -227,25 +253,32 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 	}
 	if catalog {
 		sendJSON(w, 200, struct {
-			Tasks        []map[string]any `json:"tasks"`
-			NextBeforeID *int64           `json:"next_before_id"`
-			Subtypes     []string         `json:"subtypes,omitempty"`
-		}{Tasks: result, NextBeforeID: nextBeforeID, Subtypes: subtypes})
+			Tasks          []map[string]any          `json:"tasks"`
+			NextBeforeID   *int64                    `json:"next_before_id"`
+			Subtypes       []string                  `json:"subtypes,omitempty"`
+			SubtypeOptions []db.OGEMathSubtypeOption `json:"subtype_options,omitempty"`
+			TaskNumber     int                       `json:"task_number,omitempty"`
+		}{Tasks: result, NextBeforeID: nextBeforeID, Subtypes: subtypes, SubtypeOptions: subtypeOptions, TaskNumber: filter.TaskNumber})
 		return
 	}
 	sendJSON(w, 200, result)
 }
 
 func publicTasks(r *http.Request, store *db.DB, tasks []*db.Task) ([]map[string]any, error) {
-	versions := make([]int64, 0, len(tasks))
-	for _, task := range tasks {
-		versions = append(versions, task.CurrentVersionID)
-	}
-	conditions, err := store.TaskConditions(r.Context(), versions)
+	blocks, err := store.TaskRelatedBlocks(r.Context(), tasks)
 	if err != nil {
 		return nil, err
 	}
-	blocks, err := store.TaskRelatedBlocks(r.Context(), tasks)
+	versions := make([]int64, 0, len(tasks))
+	for _, task := range tasks {
+		versions = append(versions, task.CurrentVersionID)
+		if task.ExamType == "ege" && task.Subject == "informatics" {
+			for _, sibling := range blocks[task.ID].Tasks {
+				versions = append(versions, sibling.VersionID)
+			}
+		}
+	}
+	conditions, err := store.TaskConditions(r.Context(), versions)
 	if err != nil {
 		return nil, err
 	}
@@ -264,6 +297,17 @@ func publicTasks(r *http.Request, store *db.DB, tasks []*db.Task) ([]map[string]
 		}
 		if block, ok := blocks[task.ID]; ok {
 			card["related_block"] = block
+			if task.ExamType == "ege" && task.Subject == "informatics" {
+				siblings := make([]map[string]any, 0, len(block.Tasks)-1)
+				for _, sibling := range block.Tasks {
+					if sibling.ID == task.ID {
+						continue
+					}
+					presented := boardhttp.PresentCondition(conditions[sibling.VersionID], fmt.Sprintf("/api/v1/teacher/task-versions/%d/materials/", sibling.VersionID))
+					siblings = append(siblings, map[string]any{"id": sibling.ID, "task_number": sibling.TaskNumber, "content_text": sibling.Content, "condition_html": presented.HTML, "materials": presented.Materials})
+				}
+				card["related_conditions"] = siblings
+			}
 		}
 		if subtype := db.OGEMathSubtype(task); subtype != "" {
 			card["subtype"] = subtype

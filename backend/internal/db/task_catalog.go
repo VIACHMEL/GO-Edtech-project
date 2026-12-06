@@ -67,6 +67,31 @@ func (db *DB) ListOGEMathSubtypes(ctx context.Context, number int) ([]string, er
 	return values, rows.Err()
 }
 
+type OGEMathSubtypeOption struct {
+	Name    string `json:"name"`
+	Numbers []int  `json:"numbers"`
+}
+
+func (db *DB) ListOGEMathSubtypeOptions(ctx context.Context) ([]OGEMathSubtypeOption, error) {
+	rows, err := db.Pool.Query(ctx, `SELECT subtype,array_agg(DISTINCT task_number ORDER BY task_number)
+ FROM (SELECT `+catalogSubtype+` AS subtype,task_number FROM tasks t
+ WHERE t.subject='math' AND t.exam_type='oge' AND t.current_version_id IS NOT NULL AND t.task_number>0) options
+ WHERE subtype<>'' GROUP BY subtype ORDER BY subtype`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]OGEMathSubtypeOption, 0)
+	for rows.Next() {
+		var option OGEMathSubtypeOption
+		if err := rows.Scan(&option.Name, &option.Numbers); err != nil {
+			return nil, err
+		}
+		result = append(result, option)
+	}
+	return result, rows.Err()
+}
+
 // ListTaskCatalog filters and orders the current versions before paging.
 // A nonzero beforeID identifies the last task on the preceding page.
 func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, beforeID int64) (TaskCatalogPage, error) {

@@ -19,18 +19,37 @@
     const subtypeSort = sort.querySelector("[data-subtype-sort]");
     const searchButton = filters.querySelector('button[type="submit"]');
     const topics = JSON.parse(document.getElementById("bank-topic-data").textContent);
+    let subtypeOptions = JSON.parse(document.getElementById("bank-subtype-data").textContent);
+    if (!subtypeOptions.length) {
+        subtypeOptions = [...subtype.options].filter(option => option.value).map(option => ({name: option.value, numbers: []}));
+    }
+    let subtypeRequest = null;
+    const isOGEMath = () => subject.value === "math" && exam.value === "oge";
+    function renderSubtypes() {
+        const selected = subtype.value;
+        const show = isOGEMath();
+        const options = subtypeOptions.filter(option => !number.value || option.numbers.includes(Number(number.value)) || !option.numbers.length);
+        subtype.closest("[data-bank-subtype]").hidden = !show;
+        subtype.disabled = !show;
+        subtypeSort.hidden = !show || !options.length;
+        subtypeSort.disabled = subtypeSort.hidden;
+        if (subtypeSort.disabled && sort.value === "subtype") sort.value = "number";
+        subtype.replaceChildren(new Option("Все подтипы", ""), ...options.map(option => new Option(option.name, option.name)));
+        subtype.value = options.some(option => option.name === selected) ? selected : "";
+    }
+    function loadSubtypes() {
+        if (!isOGEMath() || subtypeOptions.length || subtypeRequest) return;
+        const url = new URL(filters.action);
+        url.searchParams.set("facets", "oge-subtypes");
+        subtypeRequest = fetch(url, {headers: {Accept: "application/json"}})
+            .then(response => { if (!response.ok) throw new Error("Не удалось загрузить подтипы"); return response.json(); })
+            .then(data => { subtypeOptions = data.subtype_options; renderSubtypes(); })
+            .catch(error => { if (isOGEMath()) status.textContent = error.message; })
+            .finally(() => { subtypeRequest = null; });
+    }
     function renderFilters(current) {
         const names = topics[subject.value + ":" + exam.value] || [];
         searchButton.disabled = names.length === 0;
-        const showSubtype = Boolean(subtype && subject.value === "math" && exam.value === "oge"
-            && current === number.dataset.number);
-        subtypeSort.hidden = !showSubtype;
-        subtypeSort.disabled = !showSubtype;
-        if (subtype) {
-            subtype.disabled = !showSubtype;
-            subtype.closest("[data-bank-subtype]").hidden = !showSubtype;
-        }
-        if (!showSubtype && sort.value === "subtype") sort.value = "number";
         const showDifficulty = names.length > 0 && !(subject.value === "math" && exam.value === "oge");
         difficultyField.hidden = !showDifficulty;
         difficulty.disabled = !showDifficulty;
@@ -52,6 +71,8 @@
             number.append(new Option("№ " + current, current));
         }
         number.value = current;
+        renderSubtypes();
+        loadSubtypes();
     }
     renderFilters(number.dataset.number);
     for (const field of [subject, exam]) {
@@ -61,8 +82,14 @@
         });
     }
     number.addEventListener("change", () => {
-        if (subtype) subtype.value = "";
-        renderFilters(number.value);
+        renderSubtypes();
+    });
+    subtype.addEventListener("change", () => {
+        const choice = subtypeOptions.find(option => option.name === subtype.value);
+        if (choice?.numbers.length && !choice.numbers.includes(Number(number.value))) {
+            number.value = String(choice.numbers[0]);
+            renderSubtypes();
+        }
     });
     const entries = [...form.querySelectorAll("[data-bank-task]")].map(card => ({
         card,

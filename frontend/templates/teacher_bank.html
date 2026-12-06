@@ -38,14 +38,12 @@
                     {% for code, label in difficulties.items %}<option value="{{ code }}"{% if filters.difficulty == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
             </label>
-            {% if subtypes %}
-            <label data-bank-subtype>Подтип ОГЭ
-                <select class="text-input" name="subtype">
+            <label data-bank-subtype{% if not oge_math %} hidden{% endif %}>Подтип ОГЭ
+                <select class="text-input" name="subtype"{% if not oge_math %} disabled{% endif %}>
                     <option value="">Все подтипы</option>
                     {% for subtype in subtypes %}<option{% if filters.subtype == subtype %} selected{% endif %}>{{ subtype }}</option>{% endfor %}
                 </select>
             </label>
-            {% endif %}
         </div>
         <details class="bank-extra-filters"{% if filters.task_type or filters.sort != "number" or filters.limit != "20" %} open{% endif %}>
             <summary>Дополнительные фильтры</summary>
@@ -116,8 +114,17 @@
             {% if task.linked_numbers and task.related_block.tasks %}
             <details class="catalog-related">
                 <summary>Связанные задания {{ task.linked_numbers }}</summary>
-                {% if task.related_block.common_text %}<p>{{ task.related_block.common_text|linebreaksbr }}</p>{% endif %}
+                {% if task.related_block.common_text and not task.related_conditions %}<p>{{ task.related_block.common_text|linebreaksbr }}</p>{% endif %}
+                {% if task.related_conditions %}
+                {% for related in task.related_conditions %}
+                <section class="bank-related-condition">
+                    <h3><a class="text-link" href="{% url 'teacher-bank' %}?id={{ related.id }}">Задание № {{ related.task_number }}</a></h3>
+                    {% include "task_condition.html" with task=related %}
+                </section>
+                {% endfor %}
+                {% else %}
                 <ul>{% for related in task.related_block.tasks %}<li><a class="text-link" href="{% url 'teacher-bank' %}?id={{ related.id }}">Задание № {{ related.task_number }}</a></li>{% endfor %}</ul>
+                {% endif %}
             </details>
             {% endif %}
         </article>
@@ -137,6 +144,7 @@
 </nav>
 {% endif %}
 {{ exam_topics|json_script:"bank-topic-data" }}
+{{ subtype_options|json_script:"bank-subtype-data" }}
 {% include "condition_preview.html" %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'task-bank.js' %}?v=5" defer></script><script src="{% static 'condition-preview.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'task-bank.js' %}?v=6" defer></script><script src="{% static 'condition-preview.js' %}" defer></script>{% endblock %}

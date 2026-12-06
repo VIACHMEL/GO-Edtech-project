@@ -152,6 +152,10 @@ def teacher_bank(request):
         query["before_id"] = before_id
     try:
         profile = teacher_profile(token)
+        if request.GET.get("facets") == "oge-subtypes":
+            response = JsonResponse(backend.get_json("/api/v1/teacher/tasks?view=oge-subtypes", token))
+            response["Cache-Control"] = "no-store"
+            return response
         page = {"tasks": [], "next_before_id": None}
         if searched:
             page = backend.get_json("/api/v1/teacher/tasks?" + urlencode(query), token)
@@ -160,6 +164,8 @@ def teacher_bank(request):
             return JsonResponse({"error": error.message}, status=error.status)
         return request_error(error)
     label_tasks(page["tasks"])
+    if oge_math and not filters["task_number"] and page.get("task_number"):
+        filters["task_number"] = str(page["task_number"])
     if request.headers.get("Accept") == "application/json":
         response = JsonResponse(page)
         response["Cache-Control"] = "no-store"
@@ -170,6 +176,8 @@ def teacher_bank(request):
         "tasks": page["tasks"], "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
         "searched": searched, "show_difficulty": show_difficulty,
         "subtypes": page.get("subtypes", []) if oge_math else [],
+        "subtype_options": page.get("subtype_options", []) if oge_math else [],
+        "oge_math": oge_math,
         "exams": EXAMS, "difficulties": DIFFICULTIES,
         "sorts": CATALOG_SORTS, "topic_options": dict(enumerate(topic_options, 1)),
         "exam_topics": {f"{s}:{e}": topics for (s, e), topics in EXAM_TOPICS.items()},
@@ -282,7 +290,8 @@ def teacher_worksheets(request):
     status = request.GET.get("status", "")
     subject = request.GET.get("subject", "")
     search = request.GET.get("q", "").strip()
-    options = {key: value for key, value in {"status": status, "subject": subject, "q": search}.items() if value}
+    difficulty = request.GET.get("difficulty", "")
+    options = {key: value for key, value in {"status": status, "subject": subject, "q": search, "difficulty": difficulty}.items() if value}
     try:
         profile = teacher_profile(token)
         result = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "before_id": before, **options}), token)
@@ -297,6 +306,7 @@ def teacher_worksheets(request):
     response = render(request, "teacher_worksheets.html", {
         "profile": profile, "page_title": "Варианты", "active_page": "worksheets",
         "worksheets": worksheets[:20], "total": result.get("total"),
+        "counts": result.get("counts"), "difficulty": difficulty, "difficulties": DIFFICULTIES,
         "first_url": "?" + urlencode(options) if before != "0" else "",
         "next_url": "?" + urlencode({**options, "before_id": worksheets[19]["id"]}) if len(worksheets) > 20 else "",
         "status": status, "subject": subject, "search": search, "subjects": SUBJECTS,
@@ -310,7 +320,7 @@ def teacher_worksheets(request):
 
 @require_POST
 def teacher_worksheet_action(request, worksheet_id, action):
-    if action not in {"clone", "archive"} or not 0 < worksheet_id < 2**63:
+    if action not in {"clone", "archive", "delete"} or not 0 < worksheet_id < 2**63:
         raise Http404("Действие с вариантом не найдено.")
     token = request.COOKIES.get("go_session", "")
     before = request.POST.get("before_id", "0")
