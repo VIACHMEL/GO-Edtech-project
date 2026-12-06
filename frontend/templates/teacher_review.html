@@ -1,13 +1,13 @@
 {% extends "teacher_base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'teacher-review.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'teacher-review.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="teacher-review-page">
     <a class="text-link review-return" href="{{ review_queue_url }}">← К проверке работ</a>
     <header class="review-heading">
         <div>
             <h1>{{ assignment.worksheet_title|default:"Проверка работы" }}</h1>
-            <p class="review-meta">{% if assignment.student_name %}{{ assignment.student_name }} · {% endif %}Попытка №{{ attempt.attempt_no }}</p>
+            <p class="review-meta">{% if assignment.student_name %}{{ assignment.student_name }} · {% endif %}Попытка №{{ attempt.attempt_no }}{% if attempt.is_late %} · <span class="assignment-overdue">Сдана с опозданием</span>{% endif %}</p>
         </div>
         <div class="review-heading-actions">
             {% if attempt.worksheet_id %}<a class="secondary-button button-link" href="/teacher/builder/?worksheet={{ attempt.worksheet_id }}">Открыть вариант</a>{% endif %}
@@ -27,10 +27,17 @@
                 {% else %}
                 <strong>Проверено {{ score_summary.graded }} из {{ answers|length }}</strong>
                 {% endif %}
-                {% if score_summary.graded %}
-                <span>Баллы · <strong>{{ score_summary.score }} из {{ score_summary.max_score }}</strong></span>
+                {% if score_summary.graded %}<span>Баллы · <strong>{{ score_summary.score }} из {{ score_summary.max_score }}</strong></span>{% endif %}
+            </div>
+            {% if attempt.status != 'draft' %}
+            <div class="review-progress-meter">
+                {% if attempt.status == 'reviewed' %}
+                    {% if score_summary.percentage is not None %}<progress aria-label="Доля набранных баллов" max="100" value="{{ score_summary.percentage }}"></progress><span>{{ score_summary.percentage }}%</span>{% endif %}
+                {% else %}
+                    <progress aria-label="Доля проверенных заданий" max="100" value="{{ score_summary.reviewed_percent }}"></progress><span>{{ score_summary.reviewed_percent }}%</span>
                 {% endif %}
             </div>
+            {% endif %}
             {% if attempt.status == "submitted" %}
                 {% if can_publish %}
                 <button class="button" type="button" data-open-dialog="publish-result">Опубликовать результат</button>
@@ -41,20 +48,34 @@
                 <a class="secondary-button button-link" href="#correction-form">Работа над ошибками</a>
             {% endif %}
         </div>
-        <nav aria-label="Задания попытки">
-            <ol class="review-task-picker">
+    </section>
+    {% if attempt.status == 'reviewed' %}
+    <nav class="review-task-navigation" aria-label="Задания попытки">
+        {% if previous_answer %}<a class="secondary-button" aria-label="Предыдущее задание" href="?item={{ previous_answer.worksheet_item_id }}&amp;{{ review_query }}">‹</a>{% else %}<span></span>{% endif %}
+        <ol class="review-task-picker">
             {% for answer in answers %}
-                <li><a href="?item={{ answer.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ answer.worksheet_item_id }}"
+                <li><a class="review-task-choice" data-mark="{{ answer.mark }}" href="?item={{ answer.worksheet_item_id }}&amp;{{ review_query }}"
                        {% if answer == active_answer %}aria-current="page"{% endif %}>
-                    <strong>№ {{ answer.position }}</strong>
-                    <span>{% if answer.score is not None %}{{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}
-                    {% elif attempt.status == "draft" %}{% if answer.live_state == -1 %}Без ответа{% else %}В работе{% endif %}
-                    {% else %}На проверке{% endif %}</span>
+                    <span class="review-task-symbol" aria-label="{{ answer.mark_label }}">{% if answer.mark == 'correct' %}✓{% elif answer.mark == 'incorrect' %}×{% else %}–{% endif %}</span>
+                    <div><strong>№ {{ answer.position }}</strong><small>{% if answer.display_score %}{{ answer.display_score }} из {{ answer.display_maximum }}{% else %}{{ answer.mark_label }}{% endif %}</small></div>
                 </a></li>
             {% endfor %}
-            </ol>
-        </nav>
-    </section>
+        </ol>
+        {% if next_answer %}<a class="secondary-button" aria-label="Следующее задание" href="?item={{ next_answer.worksheet_item_id }}&amp;{{ review_query }}">›</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {% else %}
+    <nav class="review-task-overview" aria-labelledby="review-list-title">
+        <h2 id="review-list-title">Задания варианта</h2>
+        <ol>
+        {% for answer in answers %}
+            <li><a href="?item={{ answer.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ answer.worksheet_item_id }}"{% if answer == active_answer %} aria-current="page"{% endif %}>
+                <strong>№ {{ answer.position }}</strong><span class="review-task-excerpt">{{ answer.condition_excerpt|truncatechars:105 }}</span>
+                <small class="review-task-state" data-mark="{{ answer.mark }}">{{ answer.mark_label }}{% if answer.display_score %} · {{ answer.display_score }} из {{ answer.display_maximum }}{% endif %}</small><span aria-hidden="true">›</span>
+            </a></li>
+        {% endfor %}
+        </ol>
+    </nav>
+    {% endif %}
 
     {% with answer=active_answer %}
     <article id="answer-{{ answer.worksheet_item_id }}" class="review-task">
@@ -82,7 +103,7 @@
                 {% elif attempt.status == "submitted" %}<span class="grading-status">Ожидает проверки</span>{% endif %}
             </div>
             {% if answer.grade_status == "auto" or answer.grade_status == "manual" %}
-                <p class="review-meta">{% if answer.grade_status == "auto" %}Автопроверка{% else %}Оценка преподавателя{% endif %} · {{ answer.score }}{% if answer.max_score %} из {{ answer.max_score }}{% endif %}</p>
+                <p class="review-meta">{% if answer.grade_status == "auto" %}Автопроверка{% else %}Оценка преподавателя{% endif %} · {{ answer.display_score }}{% if answer.display_maximum %} из {{ answer.display_maximum }}{% endif %}</p>
             {% endif %}
             {% if attempt.status == "submitted" %}
             <form class="review-form" method="post" action="{% url 'teacher-review-answer' attempt.id answer.worksheet_item_id %}?{{ review_query }}">
@@ -90,10 +111,10 @@
                 <input type="hidden" name="revision" value="{{ answer.answer_revision }}">
                 <div class="review-score-field">
                     <label for="review-score">Балл</label>
-                    {% if answer.max_score %}<span id="review-score-limit" class="review-meta">От 0 до {{ answer.max_score }}</span>{% endif %}
+                    {% if answer.display_maximum %}<span id="review-score-limit" class="review-meta">От 0 до {{ answer.display_maximum }}</span>{% endif %}
                     <input class="text-input" id="review-score" name="score" inputmode="decimal" maxlength="20" required
-                           {% if answer.max_score %}aria-describedby="review-score-limit"{% endif %}
-                           value="{% if form_values %}{{ form_values.score }}{% else %}{{ answer.score|default_if_none:'' }}{% endif %}">
+                           {% if answer.display_maximum %}aria-describedby="review-score-limit"{% endif %}
+                           value="{% if form_values %}{{ form_values.score }}{% else %}{{ answer.display_score }}{% endif %}">
                 </div>
                 <label for="review-comment">Комментарий ученику
                     <textarea class="text-input" id="review-comment" name="comment" rows="4" maxlength="5000">{% if form_values %}{{ form_values.comment }}{% else %}{{ answer.comment }}{% endif %}</textarea>

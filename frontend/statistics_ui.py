@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 
 import backend_client as backend
 from learning_ui import MOSCOW, homework_navigation, request_error
-from reviews_ui import render_private
+from reviews_ui import render_private, score_text
 from task_bank import EXAMS, SUBJECTS, task_topic
 
 
@@ -75,9 +75,13 @@ def comments_context(params, period, token, navigation):
 def history_rows(entries, role):
     route = "teacher-review" if role == "teacher" else "student-result"
     return [
-        {**entry, "submitted": parse_datetime(entry["submitted_at"]), "url": reverse(route, args=[entry["id"]])}
+        {**display_scores(entry), "submitted": parse_datetime(entry["submitted_at"]), "url": reverse(route, args=[entry["id"]])}
         for entry in entries
     ]
+
+
+def display_scores(row):
+    return {**row, **{key: score_text(row[key]) for key in ("score", "maximum") if key in row}}
 
 
 def summary_context(params, role, token, navigation):
@@ -99,7 +103,7 @@ def summary_context(params, role, token, navigation):
     period = {key: navigation[key] for key in ("from", "to") if key in navigation}
     quick = {"student": selected} if selected is not None else {}
     topics = [
-        {**row, "subject_label": SUBJECTS.get(row["subject"], row["subject"]),
+        {**display_scores(row), "subject_label": SUBJECTS.get(row["subject"], row["subject"]),
          "exam_label": EXAMS.get(row["exam_type"], row["exam_type"] or "Экзамен не указан"),
          "topic": task_topic(row["subject"], row["exam_type"], row["task_number"]) if row["task_number"] is not None else ""}
         for row in data["by_task_number"]
@@ -130,7 +134,7 @@ def summary_context(params, role, token, navigation):
             "bar_total": round(100 * (row["on_time"] + row["late"]) / peak),
         })
     student_results = [
-        {**row, "url": page_url + "?" + urlencode({**period, "student": row["student_id"], **quick})}
+        {**display_scores(row), "url": page_url + "?" + urlencode({**period, "student": row["student_id"], **quick})}
         for row in data["by_student"]
     ] if teacher and selected is None else []
     period_links = []
@@ -138,7 +142,7 @@ def summary_context(params, role, token, navigation):
         bounds = {"from": (today - timedelta(days=days - 1)).isoformat(), "to": today.isoformat()}
         period_links.append({"label": label, "url": "?" + urlencode({**quick, **bounds}), "active": bounds == period})
     return {
-        "students": students, "selected": selected, "summary": data["summary"],
+        "students": students, "selected": selected, "summary": display_scores(data["summary"]),
         "rows": history_rows(data["history"], role),
         "trend": history_rows(data["recent"], role),
         "student_results": student_results,

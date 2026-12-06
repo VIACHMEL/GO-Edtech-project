@@ -135,8 +135,8 @@ def assign_worksheet(request):
     if kind == "group":
         if not assignment:
             return redirect("teacher-assignments")
-        return redirect(f"/teacher/assignments/?assignment={assignment[0]['id']}&tab=deliveries")
-    return redirect(f"/teacher/assignments/?assignment={assignment['id']}")
+        assignment = assignment[0]
+    return redirect(f"/teacher/assignments/?assignment={assignment['id']}&tab=deliveries&issued=1")
 
 
 def homework_navigation(params):
@@ -207,6 +207,10 @@ def assignment_list(request, role, review_mode=False):
     progress = None
     recipients = []
     teacher_homework = role == "teacher" and not review_mode
+    section = request.GET.get("section", "recipients") if teacher_homework else "recipients"
+    if section not in {"recipients", "tasks", "history"}:
+        section = "recipients"
+    variant_tasks = []
     base = request.path if review_mode else f"/{role}/assignments/"
     selected_id = request.GET.get("assignment", "")
     queue_mode = review_mode and not selected_id
@@ -265,7 +269,10 @@ def assignment_list(request, role, review_mode=False):
                 selected = next((row for row in recipients if str(row["id"]) == selected_id), None)
                 if selected is None:
                     raise backend.BackendError(404, "Назначение недоступно.")
-        attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected else []
+        if selected and section == "tasks" and selected.get("worksheet_id"):
+            path = f"/api/v1/teacher/worksheets/{selected['worksheet_id']}/draft?view=editor"
+            variant_tasks = backend.get_json(path, token)["tasks"]
+        attempts = backend.get_json(f"/api/v1/assignments/{selected['id']}/attempts", token) if selected and section != "tasks" else []
         if selected and not review_mode and attempts:
             if "progress" in selected and role != "student":
                 progress = selected["progress"]
@@ -318,6 +325,8 @@ def assignment_list(request, role, review_mode=False):
         "queue_mode": queue_mode, "students": students.values(), "recipients": recipients,
         "selected_delivery": delivery_summary(recipients),
         "reminder_sent": teacher_homework and request.GET.get("reminder") == "sent",
+        "assignment_issued": teacher_homework and request.GET.get("issued") == "1",
+        "assignment_section": section, "variant_tasks": variant_tasks,
         "draft_rows": draft_rows if teacher_homework and tab == "drafts" else [],
         "list_url": base + ("?" + urlencode(page_navigation) if page_navigation else ""),
         "progress_positions": range(1, progress["total"] + 1) if progress else [],

@@ -6,11 +6,16 @@ from urllib.parse import urlencode
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import strip_tags
 from django.views.decorators.http import require_GET, require_POST
 
 import backend_client as backend
 from learning_ui import PHOTO_NAME, answer_photo_urls, assignment_list, homework_navigation, request_error
 from task_bank import WORKSHEET_TITLE_LIMIT
+
+
+def score_text(value):
+    return "" if value is None else format(Decimal(str(value)).normalize(), "f").replace(".", ",")
 
 
 def attempt_context(request, attempt_id, role, *, selected_item=None):
@@ -30,6 +35,21 @@ def attempt_context(request, attempt_id, role, *, selected_item=None):
         if data:
             answer["photo_urls"] = answer_photo_urls(attempt_id, answer["worksheet_item_id"], data)
         answer["content_text"] = answer.get("content", "")
+        answer["condition_excerpt"] = " ".join(strip_tags(answer.get("condition_html") or answer["content_text"]).split())
+        result = answer if is_teacher else (answer.get("result") or {})
+        value = result.get("score")
+        answer["display_score"] = score_text(value)
+        answer["display_maximum"] = score_text(answer.get("max_score"))
+        if result.get("is_correct") is True:
+            answer["mark"], answer["mark_label"] = "correct", "Верно"
+        elif result.get("is_correct") is False:
+            answer["mark"], answer["mark_label"] = ("partial", "Частично") if value and Decimal(value) > 0 else ("incorrect", "Есть ошибка")
+        elif value is not None:
+            answer["mark"], answer["mark_label"] = "graded", "Проверено"
+        elif attempt["status"] == "draft":
+            answer["mark"], answer["mark_label"] = "pending", "Без ответа" if answer.get("live_state") == -1 else "В работе"
+        else:
+            answer["mark"], answer["mark_label"] = "pending", "Не проверено"
     selected_item = request.GET.get("item", "") if selected_item is None else str(selected_item)
     active = next((answer for answer in answers if str(answer.get("worksheet_item_id")) == selected_item), None)
     return {
@@ -44,7 +64,7 @@ def score_summary(answers, *, teacher=False):
     maximum = sum((Decimal(answer.get("max_score") or "0") for answer in answers), Decimal(0))
     earned = sum(graded, Decimal(0))
     return {
-        "score": format(earned.normalize(), "f"), "max_score": format(maximum.normalize(), "f"),
+        "score": score_text(earned), "max_score": score_text(maximum),
         "percentage": round(100 * earned / maximum) if maximum else None,
         "graded": len(graded),
     }
@@ -80,6 +100,12 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
     status = context["attempt"]["status"]
     queue = review_queue_filters(request, {"draft": "lesson", "reviewed": "reviewed"}.get(status, "review"))
     summary = score_summary(context["answers"], teacher=True)
+    summary["reviewed_percent"] = round(100 * summary["graded"] / len(context["answers"])) if context["answers"] else 0
+    current = context["active_answer"]
+    if current:
+        index = context["answers"].index(current)
+        context["previous_answer"] = context["answers"][index - 1] if index else None
+        context["next_answer"] = context["answers"][index + 1] if index + 1 < len(context["answers"]) else None
     incorrect_answers = [answer for answer in context["answers"] if answer.get("is_correct") is False]
     context.update({
         "can_create_correction": status == "reviewed"
@@ -187,12 +213,14 @@ def student_result(request, attempt):
     incorrect = [answer for answer in context["answers"] if (answer.get("result") or {}).get("is_correct") is False] if published else []
     comments = [answer for answer in context["answers"] if (answer.get("result") or {}).get("comment")] if published else []
     if section == "errors" and incorrect:
-        selected = next((answer for answer in incorrect if answer == context["active_answer"]), incorrect[0])
+        section_answers = incorrect
     elif section == "comments" and comments:
-        selected = next((answer for answer in comments if answer == context["active_answer"]), comments[0])
+        section_answers = comments
     else:
-        section, selected = "result", None
-    context.update(result_section=section, selected_answer=selected, incorrect_answers=incorrect, commented_answers=comments)
+        section, section_answers = "result", []
+    selected = next((answer for answer in section_answers if answer == context["active_answer"]), section_answers[0] if section_answers else None)
+    context.update(result_section=section, selected_answer=selected, section_answers=section_answers,
+                   incorrect_answers=incorrect, commented_answers=comments)
     return render_private(request, "student_result.html", context)
 
 

@@ -11,6 +11,20 @@ class HomeworkTests(SimpleTestCase):
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")
+    def test_assignment_tasks_open_original_condition_inside_selected_work(self, api):
+        api.side_effect = [
+            {"id": 2, "role": "teacher"},
+            {"total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_id": 3,
+                                    "worksheet_title": "Уравнения", "status": "active"}]},
+            {"students": [{"id": 5, "name": "Анна"}]},
+            {"tasks": [{"task_version_id": 4, "position": 1, "condition_html": "<p>Полное условие</p>"}]},
+        ]
+        response = self.client.get("/teacher/assignments/?assignment=8&tab=active&section=tasks")
+        self.assertContains(response, "Полное условие")
+        self.assertContains(response, 'href="/teacher/builder/?worksheet=3"')
+        api.assert_called_with("/api/v1/teacher/worksheets/3/draft?view=editor", "session")
+
+    @patch("backend_client.get_json")
     def test_reminder_resubmission_keeps_operation_id(self, api):
         operation = "6383d3f0-7783-4806-a4b3-e7d9d4c75318"
         path = "/teacher/assignments/8/manage/"

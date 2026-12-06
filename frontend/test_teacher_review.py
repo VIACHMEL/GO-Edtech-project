@@ -51,3 +51,15 @@ class TeacherReviewTests(SimpleTestCase):
         api.side_effect = self.view_context()
         response = self.client.get("/teacher/reviews/13/?tab=review&student=8")
         self.assertContains(response, 'action="/teacher/reviews/13/publish/?tab=review&amp;student=8"')
+
+    @patch("backend_client.get_json")
+    def test_published_results_use_clean_scores_and_mark_late_work(self, api):
+        self.attempt.update(status="reviewed", result_published_at="2026-12-05T07:00:00Z", is_late=True)
+        self.first.update(score="1.00", is_correct=True)
+        self.second.update(score="0.50", is_correct=False)
+        api.side_effect = self.view_context()
+        response = self.client.get("/teacher/reviews/13/?item=8")
+        self.assertContains(response, "Сдана с опозданием")
+        self.assertContains(response, "1,5 из 2")
+        self.assertContains(response, "0,5 из 1")
+        self.assertNotContains(response, "1.00")

@@ -4,8 +4,29 @@
     {% if is_teacher and selected.worksheet_id %}<a class="button" href="?new=1&amp;worksheet={{ selected.worksheet_id }}">＋ Назначить ещё</a>{% endif %}
 </div>
 {% if is_teacher %}
+    {% if assignment_issued %}<p class="form-notice" role="status">Домашняя работа назначена.</p>{% endif %}
     {% if reminder_sent %}<p class="form-notice" role="status">Напоминание отправлено.</p>{% endif %}
-    <nav class="filter-tabs records-tabs" aria-label="Сведения о работе"><a class="filter-tab active" href="#recipients">Получатели · {{ recipients|length }}</a>{% if selected.worksheet_id %}<a class="filter-tab" href="/teacher/builder/?worksheet={{ selected.worksheet_id }}">Задания</a>{% endif %}<a class="filter-tab" href="#attempts">История</a></nav>
+    <nav class="filter-tabs records-tabs" aria-label="Сведения о работе">
+        <a class="filter-tab{% if assignment_section == 'recipients' %} active{% endif %}" href="{{ selected.open_url }}"{% if assignment_section == 'recipients' %} aria-current="page"{% endif %}>Получатели · {{ recipients|length }}</a>
+        {% if selected.worksheet_id %}<a class="filter-tab{% if assignment_section == 'tasks' %} active{% endif %}" href="{{ selected.open_url }}&amp;section=tasks"{% if assignment_section == 'tasks' %} aria-current="page"{% endif %}>Задания</a>{% endif %}
+        <a class="filter-tab{% if assignment_section == 'history' %} active{% endif %}" href="{{ selected.open_url }}&amp;section=history"{% if assignment_section == 'history' %} aria-current="page"{% endif %}>История</a>
+    </nav>
+    {% if assignment_section == 'tasks' %}
+        <section class="learning-panel homework-original" aria-labelledby="original-variant-heading">
+            <header class="assignment-heading"><h2 id="original-variant-heading">Задания исходного варианта</h2>{% if selected.worksheet_id %}<a class="secondary-button" href="/teacher/builder/?worksheet={{ selected.worksheet_id }}">Открыть вариант в конструкторе</a>{% endif %}</header>
+            <ol class="homework-variant-list">
+                {% for task in variant_tasks %}
+                <li>
+                    <details{% if forloop.first %} open{% endif %}>
+                        <summary><strong>Задание {{ forloop.counter }}</strong>{% if task.task_number %}<span class="bank-meta">№ {{ task.task_number }} в экзамене</span>{% endif %}</summary>
+                        {% include "task_condition.html" %}
+                    </details>
+                </li>
+                {% empty %}<li>В варианте пока нет заданий.</li>{% endfor %}
+            </ol>
+        </section>
+    {% endif %}
+    {% if assignment_section == 'recipients' %}
     {% if recipients|length > 1 %}
         <p class="assignment-summary">Сдано {{ selected_delivery.submitted_count }} из {{ selected_delivery.recipient_count }}
             {% if selected_delivery.deadline_mixed %}<span class="bank-meta">Разные сроки</span>{% endif %}
@@ -31,6 +52,8 @@
             </div></td>
         </tr>{% endfor %}</tbody>
     </table></section>
+    {% endif %}
+    {% if assignment_section != 'tasks' %}
     <section class="learning-panel assignment-attempts" id="attempts">
         <h2>Попытки · {{ selected.student.name|default:"Ученик" }}</h2>
         {% include "homework_attempts.html" %}
@@ -40,6 +63,7 @@
             <button class="secondary-button" type="submit" name="action" value="deadline">Сохранить срок</button>
         </form>{% endif %}
     </section>
+    {% endif %}
 {% else %}
     <p class="assignment-summary">{% include "assignment_status.html" with work=selected %}</p>
     <div class="learning-split">

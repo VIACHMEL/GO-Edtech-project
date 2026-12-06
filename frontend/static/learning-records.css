@@ -89,6 +89,16 @@
 .records-issue .assignment-issue { grid-template-columns: minmax(0, 1.7fr) minmax(260px, .9fr); gap: 16px; }
 .records-issue .learning-panel { padding: 22px; }
 .records-issue .homework-rules .button { width: 100%; min-height: 42px; }
+.assignment-confirmation dl { display: grid; gap: 8px; margin-block: 16px; }
+.assignment-confirmation dl > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-block: 7px; }
+.assignment-confirmation dt { color: var(--text-secondary); }
+.assignment-confirmation dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.assignment-confirmation .review-actions { justify-content: end; }
+.homework-original > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.homework-variant-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 16px 0 0; }
+.homework-variant-list details { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.homework-variant-list summary { cursor: pointer; }
+.homework-variant-list summary .bank-meta { display: inline; margin-inline-start: 9px; }
 
 @media (max-width: 760px) {
     .work-tabs a { padding-inline: 7px; font-size: 12px; }
