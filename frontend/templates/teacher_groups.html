@@ -1,0 +1,78 @@
+{% extends "teacher_base.html" %}
+{% load static tz i18n %}
+{% block content %}
+{% language 'ru' %}{% timezone 'Europe/Moscow' %}
+<div class="people-page groups-page">
+    <div class="page-heading people-heading">
+        <div><h1>Группы</h1><p class="page-subtitle">Подготовка к экзаменам и занятия по классам</p></div>
+        <a class="button" href="{{ new_url }}"><span aria-hidden="true">＋</span> Создать группу</a>
+    </div>
+    <nav class="people-tabs people-mobile-tabs" aria-label="Ученики и группы">
+        <a href="{% url 'teacher-students' %}">Ученики</a><a href="{% url 'teacher-groups' %}" aria-current="page">Группы</a>
+    </nav>
+    <form class="people-filters" method="get" role="search" data-people-filters>
+        <div class="people-search">
+            <button type="submit" aria-label="Найти"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></svg></button>
+            <input type="search" name="q" value="{{ query }}" placeholder="Поиск группы" aria-label="Поиск группы">
+        </div>
+        <select name="subject" class="people-filter-select" aria-label="Предмет">
+            <option value="">Все предметы</option>{% for item in subjects %}<option{% if item == subject %} selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+        <select name="exam" class="people-filter-select" aria-label="Экзамен">
+            <option value="">ОГЭ и ЕГЭ</option>{% for key, label in exams.items %}<option value="{{ key }}"{% if exam == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="status" class="people-filter-select" aria-label="Статус">
+            <option value="all">Любой статус</option><option value="active"{% if status == 'active' %} selected{% endif %}>Активные</option>
+            <option value="archived"{% if status == 'archived' %} selected{% endif %}>Архив</option>
+        </select>
+        <noscript><button type="submit" class="secondary-button">Применить</button></noscript>
+    </form>
+    {% if groups %}
+    <section class="people-group-grid" aria-label="Список групп">
+        {% for group in groups %}
+        <article class="people-card people-group-card">
+            <header>
+                <span class="people-tile"{% if forloop.counter|divisibleby:2 %} data-tone="sage"{% endif %}>{% if forloop.counter|divisibleby:2 %}{% include "people_icon.html" with icon="book" %}{% else %}{% include "people_icon.html" with icon="group" %}{% endif %}</span>
+                <div><h2><a href="{{ group.url }}">{{ group.name }}</a></h2>
+                    <p>{% if group.grade_label %}{{ group.grade_label }} · {% endif %}Учеников: {{ group.member_count }}{% if group.state == 'archived' %} · В архиве{% endif %}</p>
+                </div>
+                {% if group.state == 'active' %}<details class="people-group-menu">
+                    <summary aria-label="Действия с группой {{ group.name }}">•••</summary>
+                    <div><a href="{{ group.url }}?edit=1">Изменить</a><a href="{{ group.url }}?add=1">Добавить ученика</a></div>
+                </details>{% endif %}
+            </header>
+            <footer><p>{% include "people_icon.html" with icon="calendar" %}
+                {% if group.next_lesson %}<a href="{{ group.next_lesson.url }}">{% if group.next_lesson.today %}Сегодня{% else %}{{ group.next_lesson.start|date:"j E" }}{% endif %}, {{ group.next_lesson.start|date:"H:i" }}</a>
+                {% else %}<span>Нет предстоящих занятий</span>{% endif %}</p>
+                <a class="secondary-button" href="{{ group.url }}">Открыть группу</a>
+            </footer>
+        </article>
+        {% endfor %}
+    </section>
+    {% else %}<p class="people-card people-empty">{% if query or exam or subject %}По этим фильтрам групп нет{% else %}Групп пока нет{% endif %}</p>{% endif %}
+
+    {% if show_form %}
+    <dialog class="people-dialog" open data-people-dialog data-cancel="{{ cancel_url }}" aria-labelledby="group-form-title">
+        <div class="people-dialog-title">
+            <div><h2 id="group-form-title">Создать группу</h2><p>Учеников можно добавить сразу или позже.</p></div>
+            <a class="secondary-button people-close" href="{{ cancel_url }}" aria-label="Закрыть окно">{% include "people_icon.html" with icon="close" %}</a>
+        </div>
+        {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
+        <form method="post" class="people-fields">
+            {% csrf_token %}<input type="hidden" name="action" value="create">
+            <label class="people-span">Название<input name="name" required maxlength="160" value="{{ values.name }}" placeholder="ОГЭ · Математика" autofocus></label>
+            {% include "people_group_fields.html" with form_subject=values.subject form_exam=values.exam %}
+            <fieldset class="people-span people-member-pick"><legend>Участники</legend>
+                <details><summary>Выбрать учеников</summary>
+                    {% for student in students %}{% with key=student.id|stringformat:"s" %}<label><input type="checkbox" name="members" value="{{ key }}"{% if key in selected_members %} checked{% endif %}> {{ student.name }}</label>{% endwith %}
+                    {% empty %}<p>Приглашённых учеников пока нет</p>{% endfor %}
+                </details>
+            </fieldset>
+            <div class="people-dialog-actions people-span"><a class="secondary-button" href="{{ cancel_url }}">Отмена</a><button class="button" type="submit">Создать группу</button></div>
+        </form>
+    </dialog>
+    {% endif %}
+</div>
+{% endtimezone %}{% endlanguage %}
+{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'people-redesign.js' %}" defer></script>{% endblock %}

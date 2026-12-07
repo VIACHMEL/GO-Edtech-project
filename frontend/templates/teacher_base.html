@@ -10,6 +10,10 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2.5"/><path d="M3 14v-1a5 5 0 0 1 10 0v1"/></svg>
                     Ученики
                 </a>
+                <a class="nav-link{% if active_page == 'groups' %} active{% endif %}" href="{% url 'teacher-groups' %}"{% if active_page == 'groups' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M2 13v-1a4 4 0 0 1 8 0v1M10 3a2 2 0 0 1 0 4m4 6v-1a4 4 0 0 0-2-3.5"/></svg>
+                    Группы
+                </a>
                 <a class="nav-link{% if active_page == 'bank' %} active{% endif %}" href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M5.5 6h5M5.5 9h5"/></svg>
                     Банк заданий
@@ -29,6 +33,10 @@
                 <a class="nav-link{% if active_page == 'crm' %} active{% endif %}" href="/teacher/crm/"{% if active_page == 'crm' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h12M3 13V7h2v6m2 0V3h2v10m2 0V8h2v5"/></svg>
                     CRM
+                </a>
+                <a class="nav-link{% if active_page == 'workspace' %} active{% endif %}" href="{% url 'teacher-workspace' %}"{% if active_page == 'workspace' %} aria-current="page"{% endif %}>
+                    <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5V3h5l2 2h5v8H2V5Z"/><path d="M2 7h12"/></svg>
+                    Рабочая область
                 </a>
             </nav>
 {% endblock %}

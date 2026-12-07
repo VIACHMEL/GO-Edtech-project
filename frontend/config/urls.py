@@ -1,6 +1,6 @@
 from account_ui import account_settings, password_request, password_reset, telegram_page
 from admin_ui import admin_account_action, admin_cabinet, admin_login, admin_logout
-from people_ui import teacher_invite, teacher_student_detail, teacher_students
+from people_ui import teacher_group_detail, teacher_groups, teacher_invite, teacher_student_detail, teacher_students
 from django.urls import path
 
 from pages import login, logout, account
@@ -19,6 +19,7 @@ from reviews_ui import attempt_photo, create_correction, publish_result, review_
 from statistics_ui import result_history
 from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheet_action, teacher_worksheets
 from journal_ui import journal
+from workspace_ui import teacher_workspace, teacher_workspace_download
 
 
 urlpatterns = [
@@ -41,6 +42,11 @@ urlpatterns = [
     path("teacher/students/", teacher_students, name="teacher-students"),
     path("teacher/students/<int:student_id>/", teacher_student_detail, name="teacher-student-detail"),
     path("teacher/students/invite/", teacher_invite, name="teacher-invite"),
+    path("teacher/groups/", teacher_groups, name="teacher-groups"),
+    path("teacher/groups/<int:group_id>/", teacher_group_detail, name="teacher-group-detail"),
+    path("teacher/workspace/", teacher_workspace, name="teacher-workspace"),
+    path("teacher/workspace/<int:item_id>/", teacher_workspace, name="teacher-workspace-item"),
+    path("teacher/workspace/<int:item_id>/download/", teacher_workspace_download, name="teacher-workspace-download"),
     path("teacher/reviews/", teacher_reviews, name="teacher-reviews"),
     path("teacher/reviews/<int:attempt>/", teacher_review, name="teacher-review"),
     path("teacher/reviews/<int:attempt>/answers/<int:item>/", review_answer, name="teacher-review-answer"),

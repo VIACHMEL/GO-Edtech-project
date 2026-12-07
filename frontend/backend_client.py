@@ -2,9 +2,17 @@
 
 import json
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 
+from uuid import uuid4
+
 from django.conf import settings
+
+
+WORKSPACE_ITEMS_PATH = "/api/v1/teacher/workspace/items"
+WORKSPACE_FILE_LIMIT = 5 * 1024 * 1024
+WORKSPACE_FILE_TYPES = ("application/pdf", "image/png", "image/jpeg")
 
 
 class BackendError(Exception):
@@ -75,6 +83,46 @@ def get_private_photo(path, token):
         raise BackendError(status, "Фотография недоступна.") from error
     except (URLError, OSError) as error:
         raise BackendError(503, "Фото не удалось загрузить.") from error
+
+
+def post_workspace_file(token, title, filename, content):
+    boundary = uuid4().hex
+    encoded_name = quote(filename, safe="")
+    header = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="title"\r\n\r\n'
+        f"{title}\r\n--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="upload"; '
+        f"filename*=utf-8''{encoded_name}\r\n"
+        "Content-Type: application/octet-stream\r\n\r\n"
+    ).encode("utf-8")
+    body = header + content + f"\r\n--{boundary}--\r\n".encode("ascii")
+    return request_json(
+        WORKSPACE_ITEMS_PATH + "/upload", token, "POST", body,
+        f"multipart/form-data; boundary={boundary}",
+    )
+
+
+def get_workspace_file(item_id, token):
+    path = f"{WORKSPACE_ITEMS_PATH}/{item_id}/download"
+    request = Request(settings.BACKEND_BASE_URL.rstrip("/") + path, headers={
+        "Authorization": "Bearer " + token,
+        "Accept": ", ".join(WORKSPACE_FILE_TYPES),
+    })
+    try:
+        opener = build_opener(ProxyHandler({}), NoRedirect())
+        with opener.open(request, timeout=settings.BACKEND_TIMEOUT) as response:
+            content = response.read(WORKSPACE_FILE_LIMIT + 1)
+            mime = response.headers.get_content_type()
+            filename = response.headers.get_filename()
+            if not filename or mime not in WORKSPACE_FILE_TYPES or not content or len(content) > WORKSPACE_FILE_LIMIT:
+                raise BackendError(503, "Сервер вернул некорректный файл.")
+            return content, mime, filename
+    except HTTPError as error:
+        status = error.code if error.code in (401, 403, 404) else 503
+        raise BackendError(status, "Файл недоступен.") from error
+    except (URLError, OSError, ValueError, UnicodeError) as error:
+        raise BackendError(503, "Не удалось скачать файл.") from error
 
 
 def get_teacher_students(query="", status="all", token=""):

@@ -1,0 +1,217 @@
+.material-workspace {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.material-heading {
+    margin: 0;
+}
+
+.material-heading h1 {
+    max-width: 32ch;
+    overflow-wrap: anywhere;
+}
+
+.material-heading .page-subtitle {
+    max-width: 62ch;
+}
+
+.material-back {
+    justify-self: start;
+}
+
+.material-create,
+.material-actions,
+.material-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.material-library,
+.material-content {
+    min-width: 0;
+    padding: clamp(14px, 2.4vw, 26px);
+}
+
+.material-library-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.material-library-head h2 {
+    margin: 0;
+    font-size: 19px;
+}
+
+.material-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.material-filters .text-input {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.material-filters input {
+    flex: 1 1 190px;
+}
+
+.material-table-filters {
+    justify-content: flex-start;
+    margin-bottom: 12px;
+}
+
+.material-table-filters input {
+    flex: 0 1 240px;
+}
+
+.material-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.material-link {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    gap: 5px;
+    height: 100%;
+    padding: 13px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.material-link:hover {
+    border-color: var(--focus);
+    background: var(--bg-hover);
+}
+
+.material-type,
+.material-link time {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.material-heading .material-type {
+    margin: 0 0 5px;
+}
+
+.material-link strong {
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.material-pagination {
+    margin-top: 16px;
+}
+
+.material-empty {
+    margin: 0;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--bg-main);
+    color: var(--text-secondary);
+}
+
+.material-text {
+    max-width: 78ch;
+    color: var(--text-primary);
+    font-size: 16px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.material-file,
+.material-editor,
+.material-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 12px;
+}
+
+.material-file {
+    margin: 0;
+}
+
+.material-file dt {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.material-file dd {
+    margin: 3px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.material-field {
+    gap: 5px;
+}
+
+.material-field .text-input {
+    width: 100%;
+    min-width: 0;
+}
+
+.material-field textarea {
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.material-content .workspace-grid {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.material-content .workspace-grid .data-table {
+    margin: 0;
+}
+
+.material-content [data-table-controls] {
+    margin: 10px 0 0;
+}
+
+.material-content [data-table-size] {
+    margin-top: 8px;
+}
+
+@media (max-width: 680px) {
+    .material-workspace {
+        gap: 12px;
+    }
+
+    .material-create {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .material-create a {
+        justify-content: center;
+        text-align: center;
+    }
+
+    .material-filters {
+        width: 100%;
+    }
+
+    .material-filters .text-input {
+        flex: 1 1 140px;
+    }
+}

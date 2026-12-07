@@ -14,3 +14,14 @@ document.querySelectorAll("form[data-refresh-csrf]").forEach(form => {
         if (cookie) form.elements.csrfmiddlewaretoken.value = cookie.slice("csrftoken=".length);
     });
 });
+
+const reset = document.querySelector("[data-reset-from-fragment]");
+if (reset) {
+    const token = new URLSearchParams(location.hash.slice(1)).get("token");
+    if (token && /^[a-f0-9]{64}$/.test(token)) {
+        reset.querySelector("input[name=token]").value = token;
+        reset.hidden = false;
+        document.querySelector("[data-reset-help]").hidden = true;
+        history.replaceState(null, "", location.pathname + location.search);
+    }
+}

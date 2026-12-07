@@ -18,7 +18,7 @@ class TeacherPeopleTests(SimpleTestCase):
         for value in ("Анна Крылова", "anna.kr", "@anna_demo", "11 класс", "ЕГЭ · Математика"):
             self.assertContains(response, value)
         self.assertContains(response, 'href="?group=3" aria-current="page"')
-        self.assertNotContains(response, 'href="/teacher/groups/')
+        self.assertContains(response, 'href="/teacher/groups/"')
         self.assertNotContains(response, "private@example.test")
         self.assertEqual(response["Cache-Control"], "no-store")
 
@@ -42,8 +42,3 @@ class TeacherPeopleTests(SimpleTestCase):
         self.assertNotContains(response, "Прогресс")
         self.assertContains(response, "?from=2026-12-01&amp;tab=statistics&amp;stat_view=works&amp;cursor=older")
         api.assert_called_with("/api/v1/results/summary?from=2026-12-01&student_id=4", "session")
-
-    def test_retired_sections_are_unavailable(self):
-        for path in ("/teacher/groups/", "/teacher/groups/3/", "/teacher/workspace/", "/teacher/workspace/7/"):
-            with self.subTest(path=path):
-                self.assertEqual(self.client.get(path).status_code, 404)

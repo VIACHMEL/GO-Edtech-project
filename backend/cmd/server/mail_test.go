@@ -153,7 +153,7 @@ func TestResetMailerRequiresEncryptedDelivery(t *testing.T) {
 			}
 			select {
 			case message := <-server.messages:
-				if !strings.Contains(message, "token="+strings.Repeat("a", 64)) {
+				if !strings.Contains(message, "/reset-password/#token="+strings.Repeat("a", 64)) {
 					t.Fatal("missing reset link")
 				}
 			default:

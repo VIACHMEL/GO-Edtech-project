@@ -10,7 +10,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods
 
 import backend_client as backend
-from learning_ui import MOSCOW, request_error, teacher_homework_page
+from learning_ui import MOSCOW, delivery_summary, request_error, teacher_homework_page
 from journal_ui import journal, rate_rubles, study_hours
 from report_download import report_csv
 from reviews_ui import render_private
@@ -18,9 +18,11 @@ from statistics_ui import card_statistics
 from task_bank import EXAMS, SUBJECTS
 
 STUDENTS_API = "/api/v1/teacher/students"
+GROUPS_API = "/api/v1/teacher/groups"
 COLORS = ("sand", "sage", "lilac", "blue", "rose")
 COLOR_NAMES = ("Песочный", "Зелёный", "Сиреневый", "Голубой", "Розовый")
 STUDENT_TABS = {"journal": "Журнал занятий", "overview": "Профиль", "homework": "Работы", "boards": "Материалы и доски", "statistics": "Статистика", "notes": "Заметки"}
+GROUP_TABS = {"members": "Участники", "assignments": "Задания", "schedule": "Расписание", "boards": "Доски"}
 INSPECTOR_TABS = {"overview": "Профиль", "homework": "Работы", "boards": "Доски"}
 ROSTER_PAGE_SIZE = 5
 WORK_PAGE_SIZE = 10
@@ -79,7 +81,7 @@ def present_group(item):
     grade = next(iter(grades)) if len(grades) == 1 else None
     return {**item, "subject_label": SUBJECTS.get(subject, subject), "exam": exam,
             "grade_label": f"{grade} класс" if grade else "",
-            "exam_label": EXAMS.get(exam, "")}
+            "exam_label": EXAMS.get(exam, ""), "url": reverse("teacher-group-detail", args=[item["id"]])}
 
 
 def student_work(token, student_id, before="", work_status="active"):
@@ -231,6 +233,141 @@ def teacher_student_detail(request, student_id):
         "profile": profile, "page_title": student["name"], "active_page": "students", "student": student,
         "tab": tab, "tabs": tabs_for(STUDENT_TABS, tab), "student_card": True, "saved": request.GET.get("saved") == "1",
         "colors": zip(COLORS, COLOR_NAMES), "error": form_error, **extra,
+    }, status=error_status)
+
+
+def group_lessons(token):
+    now = datetime.now(MOSCOW)
+    today = now.date()
+    path = query_url("/api/v1/teacher/lessons", **{"from": today, "to": today + timedelta(days=31)})
+    result = {}
+    for item in backend.get_json(path, token):
+        start = parse_datetime(item["start_at"]).astimezone(MOSCOW)
+        if item.get("group_id") and start >= now:
+            monday = start.date() - timedelta(days=start.weekday())
+            result.setdefault(item["group_id"], []).append({**item, "start": start, "today": start.date() == today,
+                "url": query_url("/teacher/calendar/", week=monday, edit=item["id"]) + "#lesson-form"})
+    return result
+
+
+def group_write(request, token, group_id=None):
+    action = request.POST.get("action", "")
+    group_id = group_id or (entity_id(request.POST["group_id"]) if request.POST.get("group_id") else None)
+    if action == "create" and group_id is None:
+        saved = backend.get_json(GROUPS_API, token, "POST", {
+            "name": request.POST.get("name", ""), "subject": request.POST.get("subject", "") or None,
+            "exam": request.POST.get("exam", ""),
+            "member_ids": [entity_id(raw) for raw in request.POST.getlist("members")],
+        })
+        return redirect("teacher-group-detail", group_id=saved["id"])
+    if group_id is None:
+        raise backend.BackendError(400, "Выберите группу.")
+    path = f"{GROUPS_API}/{group_id}"
+    if action == "update":
+        backend.get_json(path, token, "PUT", {"name": request.POST.get("name", ""),
+                         "subject": request.POST.get("subject", "") or None, "exam": request.POST.get("exam", "")})
+    elif action == "add":
+        backend.get_json(path + "/members", token, "POST", {"student_id": entity_id(request.POST.get("student_id", ""))})
+    elif action == "remove":
+        backend.get_json(path + f"/members/{entity_id(request.POST.get('student_id', ''))}", token, "DELETE")
+    elif action == "archive":
+        backend.get_json(path + "/archive", token, "POST")
+        return redirect(query_url(reverse("teacher-groups"), status="archived"))
+    else:
+        raise backend.BackendError(400, "Действие не найдено.")
+    return redirect("teacher-group-detail", group_id=group_id)
+
+
+@require_http_methods(["GET", "POST"])
+def teacher_groups(request):
+    token = request.COOKIES.get("go_session", "")
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "all")
+    if status not in ("all", "active", "archived"):
+        status = "all"
+    exam, subject = request.GET.get("exam", ""), request.GET.get("subject", "")
+    error_message, error_status = "", 200
+    show_form = request.GET.get("new") == "1" or request.method == "POST"
+    try:
+        profile = teacher_profile(token)
+        if request.method == "POST":
+            try:
+                return private(group_write(request, token))
+            except backend.BackendError as error:
+                if error.status not in (400, 404, 409):
+                    raise
+                error_message, error_status = error.message, error.status
+        if request.GET.get("group"):
+            return redirect("teacher-group-detail", group_id=entity_id(request.GET["group"]))
+        data = backend.get_teacher_groups(query, status, token)
+        groups = [present_group(item) for item in data["groups"]]
+        subjects = sorted({item["subject_label"] for item in groups if item["subject_label"]})
+        groups = [item for item in groups if (not subject or item["subject_label"] == subject) and (not exam or item["exam"] == exam)]
+        lessons = group_lessons(token) if groups else {}
+        for item in groups:
+            item["next_lesson"] = next(iter(lessons.get(item["id"], ())), None)
+        students = backend.get_teacher_students(token=token)["students"] if show_form else []
+    except backend.BackendError as error:
+        return private(request_error(error))
+    return render_private(request, "teacher_groups.html", {
+        "profile": profile, "page_title": "Группы", "active_page": "groups", "groups": groups,
+        "query": query, "status": status, "subject": subject, "subjects": subjects, "exam": exam, "exams": EXAMS,
+        "show_form": show_form, "students": students, "values": request.POST,
+        "selected_members": request.POST.getlist("members"), "error": error_message,
+        "cancel_url": query_url(reverse("teacher-groups"), q=query, subject=subject, exam=exam, status=status),
+        "new_url": query_url(reverse("teacher-groups"), q=query, subject=subject, exam=exam, status=status, new=1),
+    }, status=error_status)
+
+
+@require_http_methods(["GET", "POST"])
+def teacher_group_detail(request, group_id):
+    token = request.COOKIES.get("go_session", "")
+    tab = request.GET.get("tab", "members")
+    if tab not in GROUP_TABS:
+        raise Http404("Раздел группы не найден")
+    error_message, error_status = "", 200
+    try:
+        profile = teacher_profile(token)
+        if request.method == "POST":
+            try:
+                return private(group_write(request, token, group_id))
+            except backend.BackendError as error:
+                if error.status not in (400, 404, 409):
+                    raise
+                error_message, error_status = error.message, error.status
+        groups = backend.get_teacher_groups(token=token)["groups"]
+        group = next((present_group(item) for item in groups if item["id"] == group_id), None)
+        if group is None:
+            raise Http404("Группа не найдена")
+        extra = {}
+        if tab == "members":
+            students = [present_student(item) for item in backend.get_teacher_students(token=token)["students"]]
+            member_ids = {member["id"] for member in group["members"]}
+            extra["members"] = [item for item in students if item["id"] in member_ids]
+            extra["available"] = [item for item in students if item["id"] not in member_ids]
+        if tab in ("members", "schedule"):
+            extra["lessons"] = group_lessons(token).get(group_id, [])
+            extra["next_lesson"] = next(iter(extra["lessons"]), None)
+        if tab in ("members", "assignments"):
+            data = backend.get_json(f"{GROUPS_API}/{group_id}/work", token)
+            extra["work_count"] = data["total"]
+            extra["group_work"] = [{**work, **delivery_summary(work["recipients"]),
+                                    "url": query_url("/teacher/assignments/", tab="deliveries", assignment=work["id"])}
+                                   for work in data["rows"]]
+        if tab == "boards":
+            extra["boards"] = [{**board, "url": query_url("/solve/", attempt=board["attempt_id"], board=board["id"]),
+                                "updated": parse_datetime(board["updated_at"])}
+                               for board in backend.get_json(f"{GROUPS_API}/{group_id}/boards", token)]
+    except backend.BackendError as error:
+        return private(request_error(error))
+    return render_private(request, "teacher_group_detail.html", {
+        "profile": profile, "page_title": group["name"], "active_page": "groups", "group": group,
+        "tab": tab, "tabs": tabs_for(GROUP_TABS, tab), "exams": EXAMS,
+        "show_add": request.GET.get("add") == "1" or request.POST.get("action") == "add",
+        "show_edit": request.GET.get("edit") == "1" or request.POST.get("action") == "update",
+        "edit_members": request.GET.get("edit_members") == "1",
+        "edit_values": request.POST if request.POST.get("action") == "update" else group,
+        "error": error_message, **extra,
     }, status=error_status)
 
 

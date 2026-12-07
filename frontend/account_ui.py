@@ -37,7 +37,7 @@ def password_request(request):
             context["sent"] = True
         except backend.BackendError as error:
             context["error"], status = error.message, error.status
-    return private(render(request, "login_help.html", context, status=status))
+    return private(render(request, "login_help.html", context, status=status), referrer_policy="strict-origin")
 
 
 @require_http_methods(["GET", "POST"])
@@ -54,7 +54,7 @@ def password_reset(request):
                 context["changed"] = True
             except backend.BackendError as error:
                 context["error"], status = error.message, error.status
-    return private(render(request, "reset_password.html", context, status=status))
+    return private(render(request, "reset_password.html", context, status=status), referrer_policy="strict-origin")
 
 
 def signed_telegram_payload(request):
