@@ -133,7 +133,8 @@ class RedesignTests(SimpleTestCase):
         self.assertContains(response, "К проверке")
         self.assertContains(response, "Активность учеников")
         self.assertContains(response, "Ближайшие занятия")
-        self.assertContains(response, 'href="/teacher/groups/"')
+        self.assertNotContains(response, 'href="/teacher/groups/"')
+        self.assertNotContains(response, 'href="/teacher/workspace/"')
 
     @patch("backend_client.get_private_photo", create=True, return_value=(b"image", "image/png"))
     def test_photo_is_relayed_using_the_session_without_public_caching(self, api):

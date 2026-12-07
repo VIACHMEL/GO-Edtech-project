@@ -152,7 +152,7 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 		consentURL:  "https://accounts.google.com/o/oauth2/v2/auth", tokenURL: provider.URL + "/token", apiURL: provider.URL}
 	google.register(f.mux)
 	for _, route := range []string{"POST /api/v1/teacher/lessons", "PUT /api/v1/teacher/lessons/{id}"} {
-		f.mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) { lessons(w, r, f.store, f.account.sessions, google) })
+		f.mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) { lessons(w, r, f.store, f.account.sessions, google, nil) })
 	}
 	path := "/teacher/google-calendar"
 	f.json("POST", path+"/connect", student, nil, 403)

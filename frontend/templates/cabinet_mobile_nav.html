@@ -16,8 +16,6 @@
             <a href="{% url 'student-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>Уроки</a>
             <a href="{% url 'student-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>Журнал занятий</a>
             {% else %}
-            <a href="{% url 'teacher-groups' %}"{% if active_page == 'groups' %} aria-current="page"{% endif %}>Группы</a>
-            <a href="{% url 'teacher-workspace' %}"{% if active_page == 'workspace' %} aria-current="page"{% endif %}>Рабочая область</a>
             <a href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>Банк заданий</a>
             <a href="/teacher/calendar/">Календарь</a>
             <a href="{% url 'teacher-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>Уроки</a>

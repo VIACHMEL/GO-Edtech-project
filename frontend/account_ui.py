@@ -1,7 +1,5 @@
 """Django forms for account routes owned by Go."""
 
-import json
-
 from django.conf import settings
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
@@ -57,37 +55,6 @@ def password_reset(request):
     return private(render(request, "reset_password.html", context, status=status), referrer_policy="strict-origin")
 
 
-def signed_telegram_payload(request):
-    raw = request.POST.get("telegram", "")
-    if not raw or len(raw) > 4096:
-        raise ValueError
-    payload = json.loads(raw)
-    if not isinstance(payload, dict):
-        raise ValueError
-    return payload
-
-
-@require_http_methods(["GET", "POST"])
-def telegram_page(request):
-    context = {}
-    status = 200
-    if request.method == "POST":
-        try:
-            result = backend.get_json("/api/v1/auth/telegram", method="POST", data=signed_telegram_payload(request))
-            profile = backend.get_json("/api/v1/me", result["token"])
-            return session(redirect("/teacher/" if profile["role"] == "teacher" else "/student/"), result["token"])
-        except ValueError:
-            return private(HttpResponseBadRequest("Данные Telegram не получены."))
-        except backend.BackendError as error:
-            context["error"], status = error.message, error.status
-    try:
-        context["telegram_config"] = backend.get_json("/api/v1/auth/telegram/config")
-    except backend.BackendError as error:
-        context.setdefault("error", error.message)
-        status = status if status != 200 else error.status
-    return private(render(request, "telegram_login.html", context, status=status), referrer_policy="same-origin")
-
-
 @require_http_methods(["GET", "POST"])
 def account_settings(request):
     token = request.COOKIES.get("go_session", "")
@@ -118,14 +85,15 @@ def account_settings(request):
                 result = backend.get_json("/api/v1/me/password", token, "POST",
                                           {"current_password": request.POST.get("current_password", ""), "new_password": request.POST.get("new_password", "")})
                 return session(redirect(path), result["token"])
-            elif action == "telegram-link" and section == "security":
-                backend.get_json("/api/v1/me/telegram", token, "POST", signed_telegram_payload(request))
-            elif action == "telegram-unlink" and section == "security":
+            elif action == "telegram-link" and section == "notifications":
+                context["telegram_link"] = backend.get_json("/api/v1/me/telegram", token, "POST")["url"]
+            elif action == "telegram-unlink" and section == "notifications":
                 result = backend.get_json("/api/v1/me/telegram", token, "DELETE")
                 return session(redirect(path), result["token"])
             else:
                 raise ValueError
-            return private(redirect(path))
+            if not context.get("telegram_link"):
+                return private(redirect(path))
         except ValueError:
             return private(HttpResponseBadRequest("Проверьте данные формы."))
         except backend.BackendError as error:
@@ -136,9 +104,9 @@ def account_settings(request):
         except backend.BackendError as error:
             context.setdefault("error", error.message)
             status = status if status != 200 else error.status
-    if section == "security" and not context.get("account", {}).get("telegram_linked"):
+    if section == "notifications" and not context.get("account", {}).get("telegram_linked"):
         try:
-            context["telegram_config"] = backend.get_json("/api/v1/auth/telegram/config")
+            context["telegram_config"] = backend.get_json("/api/v1/me/telegram/config", token)
         except backend.BackendError:
             context["telegram_config"] = None
     return private(render_private(request, "account_settings.html", context, status=status), referrer_policy="same-origin")

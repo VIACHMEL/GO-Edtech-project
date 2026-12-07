@@ -18,7 +18,8 @@ class TeacherPeopleTests(SimpleTestCase):
         for value in ("Анна Крылова", "anna.kr", "@anna_demo", "11 класс", "ЕГЭ · Математика"):
             self.assertContains(response, value)
         self.assertContains(response, 'href="?group=3" aria-current="page"')
-        self.assertContains(response, 'href="/teacher/groups/"')
+        self.assertNotContains(response, 'href="/teacher/groups/"')
+        self.assertNotContains(response, 'href="/teacher/workspace/"')
         self.assertNotContains(response, "private@example.test")
         self.assertEqual(response["Cache-Control"], "no-store")
 

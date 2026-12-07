@@ -29,10 +29,19 @@
             {% if account.telegram_linked %}
             <form method="post" class="settings-form">
                 {% csrf_token %}<input type="hidden" name="action" value="reminders">
-                <label class="settings-check"><input type="checkbox" name="reminders"{% if account.telegram_reminders %} checked{% endif %}> Принимать напоминания о домашних работах</label>
+                <label class="settings-check"><input type="checkbox" name="reminders"{% if account.telegram_reminders %} checked{% endif %}> Принимать напоминания о занятиях и домашних работах</label>
                 <div><button class="button" type="submit">Сохранить</button></div>
             </form>
-            {% else %}<p class="page-subtitle">Сначала привяжите Telegram в разделе «Безопасность».</p><a class="secondary-button" href="?section=security">Безопасность</a>{% endif %}
+            <form method="post" class="settings-form">{% csrf_token %}<button class="secondary-button" name="action" value="telegram-unlink" type="submit">Отключить Telegram</button></form>
+            {% elif telegram_link %}
+            <p class="page-subtitle">Откройте чат с ботом и нажмите «Старт». Затем вернитесь к настройкам и включите напоминания. Ссылка действует 10 минут.</p>
+            <div class="settings-form">
+                <a class="button" href="{{ telegram_link }}" target="_blank" rel="noopener noreferrer">Открыть бота в Telegram</a>
+                <a class="secondary-button" href="?section=notifications">Проверить подключение</a>
+            </div>
+            {% elif telegram_config.enabled %}
+            <form method="post" class="settings-form">{% csrf_token %}<button class="button" name="action" value="telegram-link" type="submit">Подключить Telegram</button></form>
+            {% else %}<p class="page-subtitle">Уведомления Telegram пока недоступны.</p>{% endif %}
         {% elif section == 'security' %}
             <h3>Пароль</h3>
             <form method="post" class="settings-form">
@@ -41,14 +50,6 @@
                 <label>Новый пароль <input class="text-input" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
                 <div><button class="secondary-button" type="submit">Изменить пароль</button></div>
             </form>
-            <h3>Telegram</h3>
-            {% if account.telegram_linked %}
-            <p class="page-subtitle">Аккаунт Telegram подключён{% if account.telegram_username %} · @{{ account.telegram_username }}{% endif %}.</p>
-            <form method="post" class="settings-form">{% csrf_token %}<button class="secondary-button" name="action" value="telegram-unlink" type="submit">Отвязать Telegram</button></form>
-            {% elif telegram_config.enabled %}
-            <p class="page-subtitle">Подключите Telegram, чтобы входить через него и получать напоминания.</p>
-            {% include "telegram_widget.html" with link_telegram=True %}
-            {% else %}<p class="page-subtitle">Привязка Telegram пока недоступна.</p>{% endif %}
         {% else %}
             <p class="page-subtitle">Тема сохраняется в этом браузере.</p>
             <div class="settings-themes" aria-label="Темы оформления">

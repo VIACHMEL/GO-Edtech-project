@@ -1,42 +1,28 @@
-import json
 from unittest.mock import patch
 
-from django.test import Client, SimpleTestCase
+from django.test import SimpleTestCase
 
 import backend_client as backend
 
 
 class AccountPagesTests(SimpleTestCase):
-    @patch("backend_client.get_json")
-    def test_telegram_login_posts_signed_payload_and_sets_existing_session_cookie(self, api):
-        proof = {"id": 42, "first_name": "Анна", "auth_date": 1, "hash": "signed-proof"}
-        api.side_effect = [{"token": "go-session"}, {"role": "student"}]
-        response = self.client.post("/login/telegram/", {"telegram": json.dumps(proof)})
-        self.assertRedirects(response, "/student/", fetch_redirect_response=False)
-        api.assert_any_call("/api/v1/auth/telegram", method="POST", data=proof)
-        self.assertEqual(response.cookies["go_session"].value, "go-session")
-        self.assertTrue(response.cookies["go_session"]["httponly"])
-        self.assertEqual(response["Cache-Control"], "no-store")
+    def test_telegram_login_page_is_gone(self):
+        self.assertEqual(self.client.get("/login/telegram/").status_code, 404)
+        self.assertNotContains(self.client.get("/login/"), "Войти через Telegram")
 
     @patch("backend_client.get_json")
-    def test_telegram_callback_requires_csrf(self, api):
-        client = Client(enforce_csrf_checks=True)
-        response = client.post("/login/telegram/", {"telegram": "{}"})
-        self.assertEqual(response.status_code, 403)
-        api.assert_not_called()
-
-    @patch("backend_client.get_json")
-    def test_account_forms_keep_same_origin_on_browser_post(self, api):
+    def test_telegram_notifications_open_bot_without_widget(self, api):
+        self.client.cookies["go_session"] = "student-session"
         api.side_effect = [
-            {"enabled": True, "bot_username": "fixture_bot"},
-            {"role": "student"}, {"telegram_linked": True},
+            {"role": "student"},
+            {"url": "https://t.me/fixture_bot?start=fixture"},
+            {"telegram_linked": False},
+            {"enabled": True},
         ]
-        self.client.cookies["go_session"] = "fixture-session"
-        for path in ("/login/telegram/", "/settings/?section=security"):
-            response = self.client.get(path)
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(response["Referrer-Policy"], "same-origin")
-            self.assertEqual(response["Cache-Control"], "no-store")
+        response = self.client.post("/settings/?section=notifications", {"action": "telegram-link"})
+        self.assertContains(response, "https://t.me/fixture_bot?start=fixture")
+        self.assertNotContains(response, "telegram-widget")
+        api.assert_any_call("/api/v1/me/telegram", "student-session", "POST")
 
     @patch("backend_client.get_json")
     def test_recovery_preserves_delivery_error_and_keeps_tokens_out_of_referer(self, api):

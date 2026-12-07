@@ -2,29 +2,21 @@ package main
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-)
 
-func signedTelegram(token string, id int64, label string) telegramLogin {
-	input := telegramLogin{ID: id, FirstName: label, Username: "fixture_user", AuthDate: time.Now().Unix()}
-	data := fmt.Sprintf("auth_date=%d\nfirst_name=%s\nid=%d\nusername=%s", input.AuthDate, label, id, input.Username)
-	secret := sha256.Sum256([]byte(token))
-	mac := hmac.New(sha256.New, secret[:])
-	mac.Write([]byte(data))
-	input.Hash = hex.EncodeToString(mac.Sum(nil))
-	return input
-}
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
+)
 
 func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	f := connectedFixture(t)
@@ -66,14 +58,37 @@ func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	f.account.telegram = &telegramClient{token: "local-test-bot-token", username: "fixture_bot", baseURL: server.URL + "/bot-test", client: server.Client()}
 	student, teacher, other := f.tokens[f.student.ID], f.tokens[f.teacher.ID], f.tokens[f.other.ID]
 	chatID := f.student.ID * 10000
-	link := signedTelegram(f.account.telegram.token, chatID, "link")
-	f.json("POST", "/me/telegram", student, link, 200)
-	f.json("POST", "/auth/telegram", "", link, 400)
-	loginProof := signedTelegram(f.account.telegram.token, chatID, "login")
-	var login struct{ Token string }
-	decoded(t, f.json("POST", "/auth/telegram", "", loginProof, 200), &login)
-	f.json("POST", "/auth/telegram", "", loginProof, 400)
-	f.json("POST", "/me/telegram", other, signedTelegram(f.account.telegram.token, chatID, "duplicate binding"), 409)
+	f.json("POST", "/auth/telegram", "", nil, 404)
+	f.json("POST", "/me/telegram", "", nil, 401)
+	connect := func(token, chatType string) (bool, error) {
+		var link struct{ URL string }
+		decoded(t, f.json("POST", "/me/telegram", token, nil, 200), &link)
+		parsed, err := url.Parse(link.URL)
+		if err != nil || parsed.Host != "t.me" || parsed.Path != "/fixture_bot" {
+			t.Fatalf("unexpected Telegram URL: %q, %v", link.URL, err)
+		}
+		var update telegramUpdate
+		if err := json.Unmarshal([]byte(fmt.Sprintf(`{"message":{"text":"/start %s","chat":{"id":%d,"type":%q},"from":{"id":%d}}}`,
+			parsed.Query().Get("start"), chatID, chatType, chatID)), &update); err != nil {
+			t.Fatal(err)
+		}
+		linked, err := f.account.consumeTelegramUpdate(context.Background(), update, time.Now())
+		if linked {
+			if again, err := f.account.consumeTelegramUpdate(context.Background(), update, time.Now()); again || err != nil {
+				t.Fatalf("Telegram link was reusable: %v, %v", again, err)
+			}
+		}
+		return linked, err
+	}
+	if linked, err := connect(student, "group"); linked || err != nil {
+		t.Fatalf("telegram link unexpectedly accepted from a group: %v, %v", linked, err)
+	}
+	if linked, err := connect(student, "private"); !linked || err != nil {
+		t.Fatalf("telegram private link failed: %v, %v", linked, err)
+	}
+	if linked, err := connect(other, "private"); linked || err == nil {
+		t.Fatalf("same Telegram chat was linked twice: %v, %v", linked, err)
+	}
 	f.json("PATCH", "/me/account", student, map[string]any{"telegram_reminders": true}, 200)
 	worksheet := f.worksheet()
 	assignment := f.assignment(worksheet)
@@ -130,16 +145,43 @@ func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	if got := requests.Load(); got != 5 {
 		t.Fatalf("unexpected Bot API calls after an uncertain delivery retry or missing consent: got %d, want 5", got)
 	}
+	start := time.Now().Add(48 * time.Hour)
+	studentID := f.student.ID
+	lesson, err := f.store.CreateLesson(context.Background(), f.teacher.ID, db.LessonInput{
+		Title: "Telegram lesson", StudentID: &studentID, StartAt: start, EndAt: start.Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := f.store.Pool.Exec(context.Background(), "DELETE FROM lessons WHERE id=$1", lesson.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	recipients, err := f.store.LessonTelegramRecipients(context.Background(), f.teacher.ID, lesson.ID, lesson.Revision, time.Now())
+	if len(recipients) != 0 || err != nil {
+		t.Fatalf("received lesson recipients without consent: %v, %v", recipients, err)
+	}
+	f.json("PATCH", "/me/account", student, map[string]any{"telegram_reminders": true}, 200)
+	f.account.lessonNotificationSlots = make(chan struct{}, 1)
+	f.account.notifyLesson(f.teacher.ID, lesson, false)
+	select {
+	case message := <-messages:
+		if message.Chat != chatID || !strings.Contains(message.Text, lesson.Title) {
+			t.Fatal("incorrect Telegram lesson recipient or message")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Telegram did not receive the lesson notification")
+	}
 	var unlinked struct {
 		Token          string
 		TelegramLinked bool `json:"telegram_linked"`
 	}
-	decoded(t, f.json("DELETE", "/me/telegram", login.Token, nil, 200), &unlinked)
+	decoded(t, f.json("DELETE", "/me/telegram", student, nil, 200), &unlinked)
 	if unlinked.Token == "" || unlinked.TelegramLinked {
 		t.Fatal("unlink did not rotate the session")
 	}
 	f.json("GET", "/me/account", student, nil, 401)
-	f.json("GET", "/me/account", login.Token, nil, 401)
 	f.json("GET", "/me/account", unlinked.Token, nil, 200)
 }
 

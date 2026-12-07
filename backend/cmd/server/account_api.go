@@ -17,19 +17,23 @@ import (
 var reminderOperationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 type accountAPI struct {
-	store     *db.DB
-	sessions  *sessions
-	telegram  *telegramClient
-	mail      *resetMailer
-	mailSlots chan struct{}
+	store                   *db.DB
+	sessions                *sessions
+	telegram                *telegramClient
+	mail                    *resetMailer
+	mailSlots               chan struct{}
+	telegramConnections     telegramConnections
+	lessonNotificationSlots chan struct{}
 }
 
 func (a *accountAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me/account", a.settings)
 	mux.HandleFunc("PATCH /api/v1/me/account", a.settings)
 	mux.HandleFunc("POST /api/v1/me/password", a.password)
-	mux.HandleFunc("GET /api/v1/auth/telegram/config", a.telegramConfig)
-	mux.HandleFunc("POST /api/v1/auth/telegram", a.telegramAccount)
+	mux.HandleFunc("GET /api/v1/me/telegram/config", a.telegramConfig)
+	mux.HandleFunc("POST /api/v1/auth/telegram", func(w http.ResponseWriter, _ *http.Request) {
+		sendError(w, db.ErrNotFound)
+	})
 	mux.HandleFunc("POST /api/v1/me/telegram", a.telegramAccount)
 	mux.HandleFunc("DELETE /api/v1/me/telegram", a.telegramAccount)
 	mux.HandleFunc("POST /api/v1/auth/password/reset/request", a.requestReset)
@@ -105,6 +109,10 @@ func (a *accountAPI) password(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *accountAPI) telegramConfig(w http.ResponseWriter, r *http.Request) {
+	if _, err := currentUser(r, a.store, a.sessions); err != nil {
+		sendError(w, err)
+		return
+	}
 	username := ""
 	if a.telegram != nil {
 		username = a.telegram.username
@@ -113,15 +121,10 @@ func (a *accountAPI) telegramConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *accountAPI) telegramAccount(w http.ResponseWriter, r *http.Request) {
-	var user *db.User
-	var err error
-	login := r.URL.Path == "/api/v1/auth/telegram"
-	if !login {
-		user, err = currentUser(r, a.store, a.sessions)
-		if err != nil {
-			sendError(w, err)
-			return
-		}
+	user, err := currentUser(r, a.store, a.sessions)
+	if err != nil {
+		sendError(w, err)
+		return
 	}
 	// Отвязка доступна и при отключённом боте: она меняет только нашу БД.
 	if r.Method == http.MethodDelete {
@@ -142,33 +145,19 @@ func (a *accountAPI) telegramAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.telegram == nil {
-		sendJSON(w, 503, map[string]string{"error": "Вход и привязка Telegram не настроены"})
+		sendJSON(w, 503, map[string]string{"error": "Уведомления Telegram не настроены"})
 		return
 	}
-	var input telegramLogin
-	if !readJSON(w, r, &input) {
-		return
-	}
-	proof, err := a.telegram.verify(input, time.Now())
+	account, err := a.store.GetAccountSettings(r.Context(), user.ID)
 	if err != nil {
 		sendError(w, err)
 		return
 	}
-	if login {
-		credentials, err := a.store.LoginTelegram(r.Context(), proof)
-		if err != nil {
-			sendError(w, err)
-			return
-		}
-		sendSession(w, a.sessions, credentials.ID, credentials.AuthVersion)
+	if account.TelegramLinked {
+		sendJSON(w, 409, map[string]string{"error": "Telegram уже подключён"})
 		return
 	}
-	account, err := a.store.LinkTelegram(r.Context(), user.ID, user.AuthVersion, proof)
-	if err != nil {
-		sendError(w, err)
-		return
-	}
-	sendJSON(w, 200, account)
+	a.startTelegramConnection(w, r, user)
 }
 
 func (a *accountAPI) requestReset(w http.ResponseWriter, r *http.Request) {

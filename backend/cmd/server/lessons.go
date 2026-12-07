@@ -72,7 +72,7 @@ func lessonDateRange(rawFrom, rawTo string) (time.Time, time.Time, error) {
 	return from, to, nil
 }
 
-func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions, google *googleCalendar) {
+func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *sessions, google *googleCalendar, account *accountAPI) {
 	w.Header().Set("Cache-Control", "no-store")
 	user, err := currentUser(r, store, sessions)
 	if err != nil {
@@ -129,6 +129,11 @@ func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *ses
 	if !readJSON(w, r, &input) {
 		return
 	}
+	notify := account != nil && account.telegram != nil
+	if notify && id != 0 {
+		previous, err := store.GetTeacherLesson(r.Context(), user.ID, id)
+		notify = err == nil && (!previous.StartAt.Equal(input.StartAt) || !previous.EndAt.Equal(input.EndAt))
+	}
 	googleCtx, cancelGoogle := context.WithTimeout(r.Context(), 2500*time.Millisecond)
 	defer cancelGoogle()
 	connection, googleAccess, exported, err := google.checkLessonTime(googleCtx, user.ID, id, input)
@@ -155,6 +160,9 @@ func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *ses
 	if err != nil {
 		sendError(w, err)
 		return
+	}
+	if notify && saved.StartAt.After(time.Now()) {
+		account.notifyLesson(user.ID, saved, id != 0)
 	}
 	pending := false
 	if connection.ID != "" && id != 0 {

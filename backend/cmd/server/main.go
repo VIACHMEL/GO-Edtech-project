@@ -62,9 +62,10 @@ func main() {
 	registerAdmin(mux, store)
 	account := &accountAPI{
 		store: store, sessions: sessionStore, telegram: loadTelegram(), mail: loadResetMailer(),
-		mailSlots: make(chan struct{}, 4),
+		mailSlots: make(chan struct{}, 4), lessonNotificationSlots: make(chan struct{}, 8),
 	}
 	account.register(mux)
+	go account.pollTelegramConnections(context.Background())
 	registerCRM(mux, store, sessionStore)
 	uploadRoot := os.Getenv("UPLOAD_DIR")
 	if uploadRoot == "" {
@@ -199,7 +200,7 @@ func main() {
 		"PUT /api/v1/teacher/lessons/{id}",
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			lessons(w, r, store, sessionStore, google)
+			lessons(w, r, store, sessionStore, google, account)
 		})
 	}
 	for _, pattern := range []string{
