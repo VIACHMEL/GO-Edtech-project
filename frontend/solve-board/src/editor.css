@@ -4,6 +4,8 @@
 }
 
 .board-toolbar,
+.board-footer,
+.board-toolbar-actions,
 .board-zoom,
 .board-recovery,
 .board-presentation,
@@ -40,6 +42,122 @@
 .board-recovery:not(:empty) {
     margin-top: 8px;
 }
+
+.board-toolbar-actions {
+    margin-inline-start: auto;
+}
+
+.board-stroke-controls,
+.board-stroke-width {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.board-stroke-width {
+    min-height: 36px;
+    padding-inline: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: .875rem;
+}
+
+.board-stroke-width input {
+    width: clamp(68px, 9vw, 110px);
+    min-width: 0;
+    padding: 0;
+    accent-color: var(--accent);
+}
+
+.board-stroke-width input:disabled { opacity: .5; }
+.board-stroke-width output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+
+.board-editor .excalidraw fieldset:has(input[name="sloppiness"]) { display: none; }
+
+.board-footer {
+    order: 1;
+    margin-top: 6px;
+}
+
+.board-footer .board-icon-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    cursor: pointer;
+    list-style: none;
+}
+
+.board-icon-button::-webkit-details-marker { display: none; }
+.board-icon-button svg { width: 20px; height: 20px; }
+
+.board-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.board-actions { position: relative; }
+
+:root:is([data-font="arial"], [data-font="georgia"]) .board-editor .excalidraw {
+    --ui-font: var(--cabinet-font);
+}
+
+.board-editor .excalidraw.theme--dark {
+    --default-bg-color: var(--board-bg);
+    --island-bg-color: var(--surface);
+    --popup-secondary-bg-color: var(--bg-hover);
+    --popup-text-color: var(--text-primary);
+    --input-border-color: var(--control-border);
+    --input-bg-color: var(--bg-main);
+    --input-hover-bg-color: var(--bg-hover);
+    --input-label-color: var(--text-secondary);
+    --color-primary: var(--accent);
+    --color-primary-hover: var(--accent-hover);
+    --color-primary-light: var(--bg-active);
+    --color-primary-light-darker: var(--bg-hover);
+    --color-slider-track: var(--control-border);
+    --color-selection: var(--accent);
+    --select-highlight-color: var(--focus);
+    --focus-highlight-color: var(--focus);
+}
+
+.board-actions-list {
+    position: absolute;
+    z-index: 20;
+    inset-block-end: calc(100% + 6px);
+    inset-inline-end: 0;
+    min-width: max-content;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px #0003;
+}
+
+.board-actions-list button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    text-align: start;
+    cursor: pointer;
+}
+
+.board-actions-list button:disabled { opacity: .5; cursor: default; }
+.board-actions-list button:hover:not(:disabled) { background: var(--surface-muted, var(--board-bg)); }
+.board-toolbar > .save-status { flex-basis: 100%; }
 
 .board-zoom output {
     min-width: 4ch;
@@ -83,6 +201,7 @@ body:has(.board-editor[data-expanded="true"]) {
 
 @media (pointer: coarse) {
     .board-toolbar .secondary-button,
+    .board-footer .secondary-button,
     .board-recovery .secondary-button,
     .board-presentation .secondary-button {
         min-height: 44px;

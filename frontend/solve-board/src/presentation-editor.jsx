@@ -18,7 +18,14 @@ const messageByStatus = {
 async function readPresentation(boardID, action) {
     const { url, options } = presentationRequest(boardID, action);
     const response = await fetch(url, options);
-    if (!response.ok) throw new Error(messageByStatus[response.status] || "Не удалось обновить презентацию.");
+    if (!response.ok) {
+        const fallback = messageByStatus[response.status] || "Не удалось обновить презентацию.";
+        if (action.file && response.headers.get("content-type")?.startsWith("text/plain")) {
+            const reason = (await response.text()).trim();
+            if (reason && reason.length <= 240) throw new Error(reason);
+        }
+        throw new Error(fallback);
+    }
     return response.json();
 }
 

@@ -24,6 +24,13 @@ class TeacherPeopleTests(SimpleTestCase):
         self.assertEqual(response["Cache-Control"], "no-store")
 
     @patch("backend_client.get_json")
+    def test_inspector_links_to_student_card(self, api):
+        api.side_effect = [self.profile, {"students": [self.student], "total": 1}, {"groups": [self.group]}]
+        response = self.client.get("/teacher/students/?student=4")
+        self.assertContains(response, "Открыть карточку ученика")
+        self.assertContains(response, 'href="/teacher/students/4/"')
+
+    @patch("backend_client.get_json")
     def test_student_notes_forward_only_fields_in_active_form(self, api):
         api.side_effect = [self.profile, {"students": [self.student]}, {"note": "Повторить функции"}]
         response = self.client.post("/teacher/students/4/?tab=notes", {"action": "note", "note": "Повторить функции"})

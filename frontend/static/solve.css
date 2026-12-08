@@ -70,7 +70,7 @@
 .solve-narrow-label { display: none; }
 
 .solve-workspace {
-    --solve-reader-width: 40%;
+    --solve-reader-width: 34%;
     min-width: 0;
     min-height: 0;
     display: grid;
@@ -171,7 +171,17 @@
 
 @media (min-width: 861px) and (min-height: 620px) {
     .solve-page { height: 100dvh; }
-    .solve-task-details, .solve-board { overflow: auto; }
+    .solve-task-details { overflow: auto; }
+    .solve-board { overflow: auto; }
+    .solve-workspace[data-view="split"] .solve-board { padding: 8px 10px 8px 8px; }
+    .solve-workspace[data-view="split"] .solve-board > h2 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .solve-workspace[data-view="split"] .solve-board-canvas { flex: 1 1 0; min-height: 0; margin-top: 6px; }
 }
 @media (max-width: 860px) {
     .solve-page { background: var(--bg-main); }

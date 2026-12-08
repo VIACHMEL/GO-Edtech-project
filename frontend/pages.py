@@ -1,5 +1,7 @@
 """Страницы сайта: данные и авторизация приходят из Go."""
 
+from os import stat
+
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.http import Http404, JsonResponse
@@ -126,9 +128,14 @@ def solve(request):
         if error.status == 404:
             raise Http404("Попытка не найдена") from error
         return backend_error(request, error)
+    board_bundle = finders.find("solve-board/dist/solve-board.js")
+    try:
+        board_version = str(stat(board_bundle).st_mtime_ns) if board_bundle else ""
+    except FileNotFoundError:
+        board_version = ""
     response = render(request, "solve.html", {
         "variant": variant,
-        "board_assets_ready": bool(finders.find("solve-board/dist/solve-board.js")),
+        "board_version": board_version,
     })
     response["Cache-Control"] = "no-store"
     return response
@@ -162,7 +169,10 @@ def login(request):
             return response
         except backend.BackendError as exc:
             error, status = exc.message, exc.status
-    return render(request, "login.html", {"error": error, "email": email, "remember": remember}, status=status)
+    return render(request, "login.html", {
+        "error": error, "email": email, "remember": remember,
+        "password_recovery_enabled": settings.PASSWORD_RECOVERY_ENABLED,
+    }, status=status)
 
 
 @require_POST

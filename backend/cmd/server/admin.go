@@ -78,7 +78,12 @@ func registerAdmin(mux *http.ServeMux, store *db.DB) {
 				sources[source] = latest[0]
 			}
 		}
-		sendJSON(w, http.StatusOK, map[string]any{"users": counts, "active_users": active, "imports": runs, "sources": sources})
+		bank, err := store.AdminBankCounts(r.Context())
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, http.StatusOK, map[string]any{"users": counts, "active_users": active, "imports": runs, "sources": sources, "bank": bank})
 	}))
 	mux.HandleFunc("GET /api/v1/admin/users", protected(func(w http.ResponseWriter, r *http.Request) {
 		params := r.URL.Query()
@@ -156,6 +161,43 @@ func registerAdmin(mux *http.ServeMux, store *db.DB) {
 		log.Printf("admin account action=%s actor_id=%d target_id=%d", input.Action, actor.ID, id)
 		sendJSON(w, http.StatusOK, map[string]bool{"ok": true, "session_revoked": id == actor.ID && input.Action != "activate"})
 	}))
+	mux.HandleFunc("POST /api/v1/admin/users/{id}/password", protectedActor(func(w http.ResponseWriter, r *http.Request, actor *db.User) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil || id < 1 {
+			sendError(w, db.ErrNotFound)
+			return
+		}
+		var input struct {
+			Password string `json:"password"`
+		}
+		if !readJSON(w, r, &input) {
+			return
+		}
+		hash, err := hashPassword(input.Password)
+		if errors.Is(err, db.ErrValidation) {
+			sendJSON(w, http.StatusBadRequest, map[string]string{"error": "Пароль должен содержать от 8 до 128 байт."})
+			return
+		}
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		err = store.ReplaceUserPasswordAsAdmin(r.Context(), actor.ID, id, actor.AuthVersion, hash)
+		switch {
+		case errors.Is(err, db.ErrAdminAccountChange):
+			sendError(w, errUnauthorized)
+			return
+		case errors.Is(err, db.ErrNotFound):
+			sendError(w, err)
+			return
+		case err != nil:
+			log.Printf("admin account action=replace_password actor_id=%d target_id=%d failed", actor.ID, id)
+			sendJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Не удалось заменить пароль."})
+			return
+		}
+		log.Printf("admin account action=replace_password actor_id=%d target_id=%d", actor.ID, id)
+		sendJSON(w, http.StatusOK, map[string]bool{"ok": true, "session_revoked": id == actor.ID})
+	}))
 	mux.HandleFunc("GET /api/v1/admin/imports", protected(func(w http.ResponseWriter, r *http.Request) {
 		source := r.URL.Query().Get("source")
 		if source != "" && source != "kompege.ru" && source != "3.shkolkovo.online" {
@@ -167,6 +209,11 @@ func registerAdmin(mux *http.ServeMux, store *db.DB) {
 			sendError(w, err)
 			return
 		}
-		sendJSON(w, http.StatusOK, map[string]any{"imports": runs})
+		bank, err := store.AdminBankCounts(r.Context())
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, http.StatusOK, map[string]any{"imports": runs, "bank": bank})
 	}))
 }

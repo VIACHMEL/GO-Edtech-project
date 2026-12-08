@@ -15,13 +15,18 @@
     --crm-text: var(--text-primary);
     color: var(--crm-text);
 }
-[data-theme="midnight"] .ref-crm-shell {
-    --crm-green: #c8e8b6;
-    --crm-light-green: #334536;
-    --crm-amber: #46392c;
-    --crm-rose: #4b3232;
-    --crm-blue: #323c52;
-    --crm-wash: #263226;
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell {
+    --crm-green: var(--success);
+    --crm-light-green: var(--success-bg);
+    --crm-amber: var(--attention-bg);
+    --crm-rose: var(--danger-bg);
+    --crm-blue: var(--info-bg);
+    --crm-wash: color-mix(in srgb, var(--success-bg) 75%, var(--surface));
+    --crm-chart-1: var(--series-positive);
+    --crm-chart-2: var(--series-info);
+    --crm-chart-3: var(--series-attention);
+    --crm-chart-4: var(--series-danger);
+    --crm-chart-5: var(--series-special);
 }
 .crm { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); color: var(--crm-text); font-size: clamp(13px, .96vw, 16px); }
 .ref-crm-shell.ref-shell .crm { gap: 12px; }
@@ -210,13 +215,38 @@
     align-items: center; min-height: 76px; padding: 9px clamp(14px,1.65vw,27px);
     border-radius: 18px; background: #edf0e0 url("images/crm-finance.webp") no-repeat right center / auto 100%; color: var(--crm-text);
 }
-[data-theme="midnight"] .ref-crm-shell.ref-shell .crm-finance { background: var(--crm-wash); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell.ref-shell .crm-finance { background: var(--crm-wash); }
 .crm-finance > div { display: flex; align-items: center; gap: 10px; }
 .crm-finance > div > .ref-icon { padding: 11px; width: clamp(45px, 3.8vw, 62px); height: clamp(45px, 3.8vw, 62px); border-radius: 50%; color: var(--crm-green); background: var(--crm-light-green); }
 .crm-finance p { margin-top: 5px; color: var(--crm-muted); }
 .crm-finance dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; }
 .crm-finance dl > div { border-left: 1px solid #b5c29f; padding-inline: clamp(8px,2vw,32px); }
 .crm-finance dd { margin: 5px 0 0; font-size: clamp(17px,1.56vw,26px); font-weight: 750; color: var(--crm-green); }
+
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm-metrics [data-tone="green"] .crm-spark { color: var(--success); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-metrics > [data-tone="amber"] > .ref-icon,
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm-metrics [data-tone="amber"] .crm-spark { color: var(--attention); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-metrics > [data-tone="rose"] > .ref-icon,
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm-metrics [data-tone="rose"] .crm-spark { color: var(--danger); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm :is(.crm-error, .errorlist, .crm-negative) { color: var(--danger); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm :focus-visible,
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm-search:focus-within { outline-color: var(--focus); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-tabs a:is([aria-current], :hover),
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm :is(.crm-segment a[aria-current], .crm-schedule .crm-panel-action) {
+    color: var(--info);
+    background: var(--info-bg);
+}
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm :is(.crm-control.is-green, .crm-near-payments .crm-panel-action, .crm-lesson-mark.is-held, .crm-week ol .is-busiest) {
+    color: var(--success);
+    background: var(--success-bg);
+}
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm .crm-control.is-yellow { color: var(--attention); background: var(--attention-bg); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm :is(.crm-panel-action, .crm-control.is-green, .crm-control.is-yellow) { border-color: var(--border); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm :is(.crm-panel-action, .crm-control.is-green, .crm-control.is-yellow):hover { border-color: currentColor; }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm-hours li i,
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm progress::-webkit-progress-value { background: var(--crm-chart-1); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm progress::-moz-progress-bar { background: var(--crm-chart-1); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .crm-finance dl > div { border-color: var(--crm-line); }
 .crm-breakdown-body { display: grid; grid-template-columns: minmax(70px,.9fr) minmax(0,1fr); gap: 10px; align-items: center; margin-top: 17px; }
 .crm-donut { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--slices)); }
 .crm-donut > div { display: grid; width: 71%; height: 71%; align-content: center; justify-items: center; background: var(--crm-surface); border-radius: 50%; font-size: .88em; overflow: hidden; text-align: center; }
@@ -265,6 +295,7 @@
 :is(tr,li):nth-child(4n+2) .crm-avatar { background: var(--crm-amber); color: var(--crm-text); }
 :is(tr,li):nth-child(4n+3) .crm-avatar { background: var(--crm-blue); color: var(--crm-text); }
 :is(tr,li):nth-child(4n+4) .crm-avatar { background: #e7dfee; color: #211535; }
+:is([data-theme="midnight"], [data-theme="graphite"]) :is(tr,li):nth-child(4n+4) .crm-avatar { background: var(--special-bg); color: var(--special); }
 .crm-row-menu { display: inline-block; vertical-align: middle; }
 .crm-row-menu summary, .crm-inline-action { display: inline-flex; cursor: pointer; padding: 4px; color: var(--crm-text); vertical-align: middle; }
 .crm-row-menu .crm-popup { top: auto; bottom: calc(100% + 3px); }

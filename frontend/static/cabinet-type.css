@@ -18,9 +18,9 @@
     --learning-meter-track: #d7e3df;
 }
 
-:root[data-theme="midnight"] {
-    --learning-meter-fill: #75d7bc;
-    --learning-meter-track: #344a4c;
+:root:is([data-theme="midnight"], [data-theme="graphite"]) {
+    --learning-meter-fill: var(--series-positive);
+    --learning-meter-track: var(--success-bg);
 }
 
 progress.learning-meter {

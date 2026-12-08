@@ -9,6 +9,8 @@
 
 ## Восстановление по email
 
+Сброс по email выключен по умолчанию. Чтобы открыть формы и включить обработчики, задайте `PASSWORD_RECOVERY_ENABLED=true` в окружении Go и Django вместе с настройками SMTP. При локальном запуске выполните `export PASSWORD_RECOVERY_ENABLED=true` перед `bash run.sh`.
+
 | Переменная | Значение |
 | --- | --- |
 | `SMTP_HOST` | Сервер SMTP |

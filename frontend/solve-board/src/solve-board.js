@@ -47,7 +47,15 @@ async function showBoard() {
             if (currentSelection !== selection) return;
             editor = mountEditor(container, setPending);
         } catch {
-            if (currentSelection === selection) showStatus("Не удалось загрузить редактор доски.");
+            if (currentSelection === selection) {
+                showStatus("Не удалось загрузить редактор доски.");
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.className = "secondary-button";
+                retry.textContent = "Обновить страницу";
+                retry.addEventListener("click", () => location.reload());
+                container.append(retry);
+            }
             return;
         }
     }

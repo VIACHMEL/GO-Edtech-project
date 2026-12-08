@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
@@ -10,6 +11,15 @@ class AppearanceTests(SimpleTestCase):
         self.assertContains(response, '<option value="cobalt">Кобальт</option>', html=True)
         self.assertContains(response, '<option value="amber">Янтарь</option>', html=True)
         self.assertContains(response, '<option value="midnight">Полночь</option>', html=True)
+        self.assertContains(response, '<option value="graphite">Графит</option>', html=True)
+
+    def test_account_appearance_offers_site_font_and_graphite_theme(self):
+        with patch("backend_client.get_json", return_value={"id": 4, "role": "teacher", "name": "Лев"}):
+            response = self.client.get("/settings/?section=appearance")
+        self.assertContains(response, 'data-theme-choice="graphite"')
+        self.assertContains(response, 'data-font-picker')
+        for name in ("default", "arial", "georgia"):
+            self.assertContains(response, f'value="{name}"')
 
     def test_appearance_is_available_in_cabinet_and_on_login(self):
         self.assert_theme_picker(self.client.get("/login/"))
@@ -22,12 +32,15 @@ class AppearanceTests(SimpleTestCase):
             {"id": 3, "title": "Граф", "prompt": "Исходное условие",
              "board": {"id": 1, "ws_path": "/ws/boards/1"}},
         ]}
-        with patch("backend_client.get_json", side_effect=[attempt, []]), patch("pages.finders.find", return_value="bundle"):
+        with (patch("backend_client.get_json", side_effect=[attempt, []]),
+              patch("pages.finders.find", return_value="bundle"),
+              patch("pages.stat", return_value=SimpleNamespace(st_mtime_ns=12345))):
             response = self.client.get("/solve/?attempt=12")
         self.assert_theme_picker(response)
         self.assertContains(response, 'id="solve-answer"', count=1)
         self.assertContains(response, 'aria-controls="solve-reader solve-board-panel"')
         self.assertContains(response, "Исходное условие")
+        self.assertContains(response, '/static/solve-board/dist/solve-board.js?v=12345')
         self.assertEqual(response["Cache-Control"], "no-store")
 
     def test_cabinet_overview_offers_actual_actions_for_each_role(self):

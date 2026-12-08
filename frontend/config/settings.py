@@ -36,3 +36,4 @@ BACKEND_BASE_URL = os.environ.get("GO_API_BASE_URL", "http://127.0.0.1:8080")
 BACKEND_TIMEOUT = 3
 
 SESSION_COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+PASSWORD_RECOVERY_ENABLED = os.environ.get("PASSWORD_RECOVERY_ENABLED", "").lower() == "true"

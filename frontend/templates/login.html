@@ -18,7 +18,7 @@
         </div>
         <div class="auth-options">
             <label class="auth-remember"><input type="checkbox" name="remember"{% if remember %} checked{% endif %}> Запомнить меня</label>
-            <a class="text-link" href="{% url 'login-help' %}">Сбросить пароль</a>
+            {% if password_recovery_enabled %}<a class="text-link" href="{% url 'login-help' %}">Сбросить пароль</a>{% endif %}
         </div>
         <button class="button" type="submit">Войти</button>
     </form>

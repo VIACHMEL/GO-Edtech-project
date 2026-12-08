@@ -51,12 +51,21 @@
                 <div><button class="secondary-button" type="submit">Изменить пароль</button></div>
             </form>
         {% else %}
-            <p class="page-subtitle">Тема сохраняется в этом браузере.</p>
+            <p class="page-subtitle">Тема и шрифт сохраняются в этом браузере.</p>
             <div class="settings-themes" aria-label="Темы оформления">
                 <button type="button" data-theme-choice="amber"><span class="theme-swatch amber" aria-hidden="true"></span>Янтарь</button>
                 <button type="button" data-theme-choice="cobalt"><span class="theme-swatch cobalt" aria-hidden="true"></span>Кобальт</button>
                 <button type="button" data-theme-choice="midnight"><span class="theme-swatch midnight" aria-hidden="true"></span>Полночь</button>
+                <button type="button" data-theme-choice="graphite"><span class="theme-swatch graphite" aria-hidden="true"></span>Графит</button>
             </div>
+            <label class="appearance-picker settings-font" hidden>
+                Шрифт сайта
+                <select data-font-picker>
+                    <option value="default">По умолчанию</option>
+                    <option value="arial">Arial</option>
+                    <option value="georgia">Georgia</option>
+                </select>
+            </label>
         {% endif %}
     </section>
 </div>

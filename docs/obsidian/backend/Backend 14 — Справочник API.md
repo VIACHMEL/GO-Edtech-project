@@ -1,6 +1,6 @@
 ---
 tags: [backend, implementation, obsidian]
-snapshot_date: 2026-12-01
+snapshot_date: 2026-12-08
 ---
 
 # Справочник API
@@ -8,7 +8,7 @@ snapshot_date: 2026-12-01
 
 [[Backend 00 — Начало|К началу]] · [[Backend 13 — Исходники и функции|Файлы и функции]] · [[Backend 14 — Справочник API|Все маршруты]]
 
-**82 зарегистрированных шаблона** из main.go, accountAPI.register и boardhttp.Register. Условный reverse proxy `/` описан отдельно в заметке 01. Здесь не подсчитаны вымышленные endpoint из предложений документации.
+**126 зарегистрированных шаблонов** из серверного маршрутизатора и модулей.go, accountAPI.register и boardhttp.Register. Условный reverse proxy `/` описан отдельно в заметке 01. Здесь не подсчитаны вымышленные endpoint из предложений документации.
 
 Все пути полные. Обычный приватный API требует Bearer; исключения cookie указаны. `?` у поля означает optional, не часть его JSON-имени. Точные типы/JSON-теги — [[Backend 15 — Структуры данных]]. Источник и ограничения — ссылка «Разбор». Указан нормальный успешный ответ; общие ошибки — [[Backend 01 — Запуск и HTTP]].
 
@@ -158,13 +158,80 @@ snapshot_date: 2026-12-01
 
 | Зарегистрированный метод и путь | Вход → выход | Обработчик |
 | --- | --- | --- |
-| `GET /api/v1/auth/telegram/config` | Публичный →200 enabled,bot_username. | `telegramConfig` |
-| `POST /api/v1/auth/telegram` | Публичный; Telegram proof →200 token привязанного аккаунта; без бота 503. | `telegramAccount` |
-| `POST /api/v1/me/telegram` | Bearer; Telegram proof →200 AccountSettings. | `telegramAccount` |
+| `POST /api/v1/auth/telegram` | Устаревший внешний маршрут. Возвращает 404 для входа через Telegram. | `accountAPI.register` |
+| `POST /api/v1/me/telegram` | Bearer. Выдаёт одноразовую ссылку подключения к боту для уведомлений. | `telegramAccount` |
 | `DELETE /api/v1/me/telegram` | Bearer, без тела →200 AccountSettings + новый token. | `telegramAccount` |
 | `POST /api/v1/auth/password/reset/request` | Публичный; email →202 `{ok:true}`, при отсутствии/занятости отправки 503. | `requestReset` |
 | `POST /api/v1/auth/password/reset/confirm` | Публичный; token,password →200 `{ok:true}`, без сессии. | `confirmReset` |
-| `POST /api/v1/assignments/{id}/remind` | Teacher/своё назначение, без тела →200 `{sent:true}`; ошибки 409/429/503. | `remind` |
+| `POST /api/v1/assignments/{id}/remind` | Teacher, собственное назначение. Необязательный UUID `operation_id` позволяет получить результат повторной операции. Успех →200 `{sent:true}`. | `remind` |
+
+## Дополнения к разделу «Аккаунт и безопасность»
+
+[[Backend 03 — Аккаунт и безопасность|Разбор модуля]]
+
+| Зарегистрированный метод и путь | Вход → выход | Обработчик |
+| --- | --- | --- |
+| `GET /api/v1/me/telegram/config` | Bearer. Возвращает состояние настройки бота для текущего аккаунта. | `telegramConfig` |
+| `POST /api/v1/admin/login` | Логин и пароль администратора. Успех возвращает отдельный административный токен. | `registerAdmin` |
+| `POST /api/v1/admin/logout` | Административный Bearer. Завершает текущий административный сеанс. | `registerAdmin` |
+| `GET /api/v1/admin/overview` | Административный Bearer. Возвращает счётчики пользователей, журнал запусков и текущие счётчики банка `bank.total`, `bank.by_source`. | `registerAdmin` |
+| `GET /api/v1/admin/users` | Административный Bearer. Возвращает страницу аккаунтов с фильтрами и курсором. | `registerAdmin` |
+| `GET /api/v1/admin/users/{id}` | Административный Bearer. Возвращает карточку указанной учётной записи. | `registerAdmin` |
+| `POST /api/v1/admin/users/{id}/actions` | Административный Bearer. Заморозка, восстановление или удаление с подтверждением ID. | `registerAdmin` |
+| `POST /api/v1/admin/users/{id}/password` | Административный Bearer, JSON `{password}`. Меняет пароль и отзывает сессии цели и токены восстановления. | `registerAdmin` |
+| `GET /api/v1/admin/imports` | Административный Bearer. Возвращает журнал запусков с фильтрами и фактические счётчики банка, независимые от фильтров. | `registerAdmin` |
+
+
+## Дополнения к разделу «Доска и синхронизация»
+
+[[Backend 08 — Доска и синхронизация|Разбор модуля]]
+
+| Зарегистрированный метод и путь | Вход → выход | Обработчик |
+| --- | --- | --- |
+| `GET /api/v1/boards/{id}/presentation` | Участник доски. Получает имя файла, слайды, общий выбор и права. | `getPresentation` |
+| `POST /api/v1/boards/{id}/presentation` | Преподаватель с правом записи. Байты PPTX и `X-Presentation-Filename`. При успехе сохраняет презентацию и сцены слайдов. | `attachPresentation` |
+| `PUT /api/v1/boards/{id}/presentation` | Участник с правом записи, JSON `{selected_slide}`. Меняет общий выбор слайда. | `selectPresentationSlide` |
+| `GET /api/v1/boards/{id}/presentation/original` | Участник с доступом к доске. Скачивает исходные байты PPTX. | `presentationOriginal` |
+
+
+## Дополнения к разделу «Статистика календарь workspace»
+
+[[Backend 09 — Статистика календарь workspace|Разбор модуля]]
+
+| Зарегистрированный метод и путь | Вход → выход | Обработчик |
+| --- | --- | --- |
+| `GET /api/v1/teacher/crm/summary` | Teacher. Сводка и агрегаты за период. | `crmHandler.summary` |
+| `PUT /api/v1/teacher/crm/settings` | Teacher. Сохраняет цели и бюджет кабинета. | `crmHandler.settings` |
+| `GET /api/v1/teacher/crm/students` | Teacher. Страница карточек владельца с балансами. | `crmHandler.students` |
+| `POST /api/v1/teacher/crm/students` | Teacher. Создаёт карточку CRM. | `crmHandler.createStudent` |
+| `GET /api/v1/teacher/crm/students/{id}` | Teacher. Открывает карточку ученика. | `crmHandler.student` |
+| `PUT /api/v1/teacher/crm/students/{id}` | Teacher. Меняет карточку с проверкой ревизии. | `crmHandler.updateStudent` |
+| `GET /api/v1/teacher/crm/entries` | Teacher. Страница финансовых записей периода по фильтрам. | `crmHandler.entries` |
+| `POST /api/v1/teacher/crm/entries` | Teacher. Добавляет занятие, оплату или расход. | `crmHandler.createEntry` |
+| `GET /api/v1/teacher/crm/entries/{id}` | Teacher. Возвращает финансовую запись. | `crmHandler.entry` |
+| `PUT /api/v1/teacher/crm/entries/{id}` | Teacher. Меняет финансовую запись с проверкой ревизии. | `crmHandler.updateEntry` |
+| `DELETE /api/v1/teacher/crm/entries/{id}` | Teacher. Отменяет запись и исключает её из расчётов. | `crmHandler.voidEntry` |
+| `GET /api/v1/teacher/google-calendar` | Teacher. Состояние подключения, уроки и доступные окна. | `googleCalendar.handle` |
+| `POST /api/v1/teacher/google-calendar/connect` | Teacher. Создаёт состояние OAuth и выдаёт адрес авторизации. | `googleCalendar.handle` |
+| `POST /api/v1/teacher/google-calendar/callback` | Teacher. Проверяет OAuth и сохраняет подключение. | `googleCalendar.handle` |
+| `POST /api/v1/teacher/google-calendar/disconnect` | Teacher. Снимает локальную привязку. | `googleCalendar.handle` |
+| `POST /api/v1/teacher/google-calendar/lessons/{id}/sync` | Teacher. Экспортирует актуальную версию собственного урока. | `googleCalendar.handle` |
+| `GET /api/v1/teacher/journal` | Teacher. Возвращает список своих учеников для журнала. | `serveJournal` |
+| `GET /api/v1/teacher/journal/{student}` | Teacher. Возвращает журнал связанного ученика. | `serveJournal` |
+| `PUT /api/v1/teacher/journal/{student}` | Teacher. Меняет профиль журнала. | `serveJournal` |
+| `PUT /api/v1/teacher/journal/{student}/lessons/{lesson}` | Teacher. Сохраняет данные и отметки урока. | `serveJournal` |
+| `PATCH /api/v1/teacher/journal/{student}/lessons` | Teacher. Обновляет набор строк своего журнала. | `serveJournal` |
+| `GET /api/v1/teacher/journal/{student}/cover` | Teacher. Читает изображение обложки по правам связи. | `serveJournal` |
+| `POST /api/v1/teacher/journal/{student}/cover` | Teacher. Сохраняет новую обложку журнала. | `serveJournal` |
+| `DELETE /api/v1/teacher/journal/{student}/cover` | Teacher. Сбрасывает пользовательскую обложку. | `serveJournal` |
+| `POST /api/v1/teacher/journal/{student}/lessons/{lesson}/materials` | Teacher. Загружает материал связанного урока. | `serveJournal` |
+| `PUT /api/v1/teacher/journal/{student}/lessons/{lesson}/materials/{material}` | Teacher. Меняет видимость материала урока. | `serveJournal` |
+| `GET /api/v1/student/journal` | Student. Возвращает журнал и доступные материалы текущего ученика. | `serveJournal` |
+| `GET /api/v1/journal/materials/{material}` | Участник с правом чтения. Получает байты материала. | `serveJournal` |
+| `GET /api/v1/teacher/lessons/{id}/room` | Teacher. Читает комнату собственного занятия. | `lessonRoom` |
+| `GET /api/v1/student/lessons/{id}/room` | Student. Читает комнату своего занятия. | `lessonRoom` |
+| `POST /api/v1/teacher/lessons/{id}/room/start` | Teacher. Запускает комнату собственного занятия. | `lessonRoom` |
+| `POST /api/v1/teacher/lessons/{id}/room/activities` | Teacher. Добавляет вариант или отдельное задание в урок. | `lessonRoom` |
 
 ## Допустимые значения action
 
@@ -191,4 +258,4 @@ snapshot_date: 2026-12-01
 ## Действия без собственного маршрута
 
 
-Экспорт PNG/SVG доски выполняет браузер. Работу над ошибками собирает Django через существующие чтения + draft. Отдельного HTTP для DisableUser, Link/UnlinkTeacherStudent, MarkExternal и управления очередью артефактов нет. DELETE workspace/lesson и полноценный CRM API не зарегистрированы.
+Экспорт PNG/SVG доски выполняет браузер. Работу над ошибками собирает Django через существующие чтения + draft. Отдельного HTTP для DisableUser, Link/UnlinkTeacherStudent, MarkExternal и управления очередью артефактов нет. Маршруты удаления урока и объекта рабочей области отсутствуют.

@@ -59,7 +59,10 @@ class BoardFixture:
                         board.dispatchEvent(new Event("solve:task-changed"));
                     });
                 </script>
-                <script type="module" src="/static/solve-board/dist/solve-board.js"></script>''')
+                <script type="module" src="/static/solve-board/dist/solve-board.js?v=fixture"></script>''')
+        elif path == "/static/solve-board/dist/solve-board.js" and not urlparse(route.request.url).query:
+            # Simulate the unversioned entry still cached from a different build.
+            route.fulfill(content_type="text/javascript", body="export {};")
         elif path.startswith("/static/"):
             route.fulfill(path=STATIC_ROOT / path.removeprefix("/static/"))
         elif path.startswith("/api/v1/boards/12/files/"):
@@ -125,33 +128,116 @@ def check_board(browser):
     file_id = next(iter(fixture.files))
     assert any(element["fileId"] == file_id for element in fixture.elements.values())
 
-    expect(viewer.get_by_role("button", name="SVG")).to_be_enabled()
+    viewer.locator(".board-actions summary").tap()
+    expect(viewer.get_by_role("button", name="Скачать доску как SVG")).to_be_enabled()
     with viewer.expect_download() as svg_file:
-        viewer.get_by_role("button", name="SVG").tap()
+        viewer.get_by_role("button", name="Скачать доску как SVG").tap()
     assert b"data:image/png;base64," in svg_file.value.path().read_bytes()
     assert fixture.downloads == [file_id]
+    viewer.locator(".board-actions summary").tap()
     with viewer.expect_download() as png_file:
-        viewer.get_by_role("button", name="PNG").tap()
+        viewer.get_by_role("button", name="Скачать доску как PNG").tap()
     assert png_file.value.path().read_bytes().startswith(png[:8])
 
     viewer.get_by_role("button", name="Увеличить масштаб").tap()
     expect(viewer.locator(".board-zoom output")).to_have_text("125%")
+    expect(viewer.locator(".board-toolbar").get_by_role("button", name="Добавить на доску")).to_be_visible()
+    expect(viewer.locator(".board-footer").get_by_role("button", name="На весь экран")).to_be_visible()
     viewer.get_by_role("button", name="На весь экран").tap()
     expect(viewer.locator(".board-editor")).to_have_attribute("data-expanded", "true")
     expect(viewer.get_by_role("button", name="Свернуть доску")).to_be_visible()
+    viewer.locator(".board-editor").get_by_role("button", name="Добавить на доску").tap()
+    sender_pin = sender.locator(".board-toolbar").get_by_role("button", name="Показать на доске")
+    expect(sender_pin).to_be_enabled()
+    pin = viewer.locator(".board-editor").get_by_role("button", name="Показать на доске")
+    expect(pin).to_be_enabled()
+    condition = [element for element in fixture.elements.values() if element.get("customData", {}).get("taskCondition") == 34]
+    assert condition and all(not element["locked"] for element in condition)
+    pin.tap()
+    assert [element for element in fixture.elements.values() if element.get("customData", {}).get("taskCondition") == 34] == condition
+
+    original = condition[0]
+    sender_pin.click()
+    surface = sender.locator(".excalidraw__canvas.interactive")
+    bounds = surface.bounding_box()
+    center_x = bounds["x"] + bounds["width"] / 2
+    center_y = bounds["y"] + bounds["height"] / 2
+    sender.mouse.move(center_x, center_y)
+    sender.mouse.down()
+    sender.mouse.move(center_x + 45, center_y + 25, steps=5)
+    sender.mouse.up()
+    expect(sender.locator(STATUS)).to_have_text("Доска синхронизирована")
+    moved = fixture.elements[original["id"]]
+    assert moved["x"] > original["x"] and moved["y"] > original["y"]
+
+    sender_pin.click()
+    zoom = int(sender.locator(".board-zoom output").inner_text().rstrip("%")) / 100
+    sender.mouse.click(center_x, center_y)
+    corner_x = center_x + moved["width"] * zoom / 2
+    corner_y = center_y + moved["height"] * zoom / 2
+    sender.mouse.move(corner_x, corner_y)
+    sender.mouse.down()
+    sender.mouse.move(corner_x - 45, corner_y - 20, steps=5)
+    sender.mouse.up()
+    expect(sender.locator(STATUS)).to_have_text("Доска синхронизирована")
+    resized = fixture.elements[original["id"]]
+    assert resized["width"] < moved["width"] and resized["height"] < moved["height"]
+
+    sender.get_by_role("button", name="На весь экран").click()
+    expect(sender.get_by_role("button", name="Свернуть доску")).to_be_visible()
+    assert sender.locator(".board-editor").evaluate("(panel) => document.fullscreenElement === panel")
+    sender.locator(".board-editor").get_by_role("button", name="Показать на доске").click()
+    assert sender.locator(".board-editor").evaluate("(panel) => document.fullscreenElement === panel")
+    sender.get_by_role("button", name="Свернуть доску").click()
+    expect(sender.get_by_role("button", name="На весь экран")).to_be_visible()
+
+    with viewer.expect_response(lambda response: response.request.method == "PUT" and response.status == 204):
+        viewer.locator(".board-editor").evaluate("""(panel, png) => {
+            const data = new DataTransfer();
+            data.items.add(new File([Uint8Array.from(png)], "clipboard.png", {type: "image/png"}));
+            panel.querySelector(".board-toolbar button").dispatchEvent(new ClipboardEvent("paste",
+                {clipboardData: data, bubbles: true, cancelable: true}));
+        }""", list(png))
+    expect(viewer.locator(STATUS)).to_have_text("Доска синхронизирована")
+    assert any(element["fileId"] != file_id and not element.get("customData") for element in fixture.elements.values())
     viewer.keyboard.press("Escape")
     expect(viewer.locator(".board-editor")).to_have_attribute("data-expanded", "false")
 
-    expect(viewer.get_by_role("button", name="Добавить на доску")).to_be_enabled()
-    sender.get_by_role("button", name="Добавить на доску").click()
-    expect(sender.get_by_role("button", name="Показать на доске")).to_be_enabled()
-    expect(viewer.get_by_role("button", name="Показать на доске")).to_be_enabled()
+    fixture.elements[original["id"]] = {**resized, "locked": True, "customData": {"taskCondition": 34}}
+    sender.reload()
+    expect(sender.locator(STATUS)).to_have_text("Доска синхронизирована")
+    sender.locator(".board-actions summary").click()
+    expect(sender.get_by_role("button", name="Разблокировать условие")).to_have_count(0)
+    expect(sender.locator(STATUS)).to_have_text("Доска синхронизирована")
+    unlocked = fixture.elements[original["id"]]
+    assert not unlocked["locked"] and unlocked["fileId"] == resized["fileId"]
+    assert all(unlocked[key] == resized[key] for key in ("x", "y", "width", "height"))
     assert not errors, errors
+
+
+def check_load_recovery(browser):
+    page = browser.new_page()
+    BoardFixture().attach(page)
+    entry = (STATIC_ROOT / "solve-board/dist/solve-board.js").read_text(encoding="utf-8")
+    editor_asset = re.search(r'import\("\./(assets/[^"\n]+\.js)"\)', entry)[1]
+    editor_url = f"{ORIGIN}/static/solve-board/dist/{editor_asset}"
+    def abort_editor(route):
+        route.abort()
+
+    page.route(editor_url, abort_editor)
+    page.goto(ORIGIN + "/solve/")
+    page.get_by_role("button", name="Второе задание").click()
+    expect(page.get_by_text("Не удалось загрузить редактор доски.")).to_be_visible()
+    page.unroute(editor_url, abort_editor)
+    page.get_by_role("button", name="Обновить страницу").click()
+    expect(page.locator(STATUS)).to_have_text("Доска синхронизирована")
+    page.close()
 
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.environ.get("PLAYWRIGHT_CHANNEL"))
+        check_load_recovery(browser)
         check_board(browser)
         browser.close()
     print("Browser board checks passed")

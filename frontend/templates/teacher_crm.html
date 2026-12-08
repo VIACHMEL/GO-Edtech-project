@@ -1,6 +1,6 @@
 {% extends "teacher_base.html" %}
 {% load static l10n %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'crm.css' %}?v=2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'crm.css' %}?v=6">{% endblock %}
 {% block content %}
 <div class="crm crm-{{ tab }}">
     <header class="crm-header">
@@ -120,10 +120,10 @@
             <h2>Топ категорий расходов</h2>
             {% if expense_categories %}
             <div class="crm-breakdown-body">
-                <div class="crm-donut" style="--slices:{% for category in expense_categories %}{{ category.color }} {{ category.start|unlocalize }}% {{ category.end|unlocalize }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+                <div class="crm-donut" style="--slices:{% for category in expense_categories %}var(--crm-chart-{{ forloop.counter }}, {{ category.color }}) {{ category.start|unlocalize }}% {{ category.end|unlocalize }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
                     <div><strong>{{ expense_categories.0.percent }}%</strong><span>{{ expense_categories.0.name }}</span></div>
                 </div>
-                <ul>{% for category in expense_categories %}<li style="--category-color:{{ category.color }}"><i></i><span>{{ category.name }}</span><b>{{ category.percent }}%</b></li>{% endfor %}</ul>
+                <ul>{% for category in expense_categories %}<li style="--category-color:var(--crm-chart-{{ forloop.counter }}, {{ category.color }})"><i></i><span>{{ category.name }}</span><b>{{ category.percent }}%</b></li>{% endfor %}</ul>
             </div>
             {% else %}<p class="crm-empty">Расходов за период нет.</p>{% endif %}
         </section>

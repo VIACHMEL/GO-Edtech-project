@@ -13,6 +13,11 @@ export default defineConfig({
             },
             output: {
                 entryFileNames: "[name].js",
+                // The lazy editor and the versioned entry share this module. Keep
+                // it hashed so the editor never imports the unversioned entry URL.
+                manualChunks: {
+                    "board-session": [fileURLToPath(new URL("./src/board-session.js", import.meta.url))],
+                },
             },
         },
     },

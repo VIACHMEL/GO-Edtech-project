@@ -98,6 +98,29 @@ func (db *DB) HasAnotherActiveAdmin(ctx context.Context, id int64) (bool, error)
 // again inside the transaction. Deleted users keep only a disabled reference
 // for historical records that depend on the user ID.
 func (db *DB) ChangeAdminAccount(ctx context.Context, actor, target, authVersion int64, action string) error {
+	return db.withAdminAccountChange(ctx, actor, authVersion, func(tx pgx.Tx) error {
+		return changeAdminAccount(ctx, tx, actor, target, action)
+	})
+}
+
+// ReplaceUserPasswordAsAdmin invalidates the target's sessions and outstanding
+// password recovery requests in the same transaction that stores the new hash.
+func (db *DB) ReplaceUserPasswordAsAdmin(ctx context.Context, actor, target, authVersion int64, passwordHash string) error {
+	return db.withAdminAccountChange(ctx, actor, authVersion, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE users SET password_hash=$2, auth_version=auth_version+1, updated_at=now(),
+			password_reset_hash=NULL, password_reset_expires_at=NULL, password_reset_requested_at=NULL
+			WHERE id=$1 AND deleted_at IS NULL`, target, passwordHash)
+		if err != nil {
+			return userDBError("replace user password as administrator", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
+}
+
+func (db *DB) withAdminAccountChange(ctx context.Context, actor, authVersion int64, change func(pgx.Tx) error) error {
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -115,6 +138,13 @@ func (db *DB) ChangeAdminAccount(ctx context.Context, actor, target, authVersion
 	if err != nil {
 		return err
 	}
+	if err := change(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func changeAdminAccount(ctx context.Context, tx pgx.Tx, actor, target int64, action string) error {
 	if actor == target && (action == "freeze" || action == "delete") {
 		var other bool
 		if err := tx.QueryRow(ctx, anotherActiveAdminSQL, actor).Scan(&other); err != nil {
@@ -128,6 +158,7 @@ func (db *DB) ChangeAdminAccount(ctx context.Context, actor, target, authVersion
 	if err := tx.QueryRow(ctx, `SELECT status FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, target).Scan(&status); err != nil {
 		return userDBError("lock administrator target", err)
 	}
+	var err error
 	switch action {
 	case "activate", "freeze":
 		next := "active"
@@ -156,5 +187,5 @@ func (db *DB) ChangeAdminAccount(ctx context.Context, actor, target, authVersion
 	if err != nil {
 		return userDBError("change administrator target", err)
 	}
-	return tx.Commit(ctx)
+	return nil
 }

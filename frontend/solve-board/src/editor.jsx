@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
-    CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, exportToSvg,
+    CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, exportToSvg, newElementWith,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { boardSocketURL, createBoardSession } from "./board-session.js";
 import { boardImageIDs, createBoardImages } from "./board-images.js";
+import { configureFreeDraw } from "./free-draw.js";
+import { SMOOTH_STROKE_DEFAULTS, smoothGeometricStrokes, StrokeControls } from "./stroke-controls.jsx";
 import { captureCondition } from "./task-condition.js";
 import { PresentationEditor } from "./presentation-editor.jsx";
 import "./editor.css";
@@ -16,6 +18,18 @@ const editorOptions = {
     tools: { image: false },
 };
 const INITIAL_STATUS = { text: "Подключаем доску…", canEdit: false, ready: false };
+
+function getBoardTheme() {
+    const theme = document.documentElement.dataset.theme;
+    return theme === "midnight" || theme === "graphite" ? "dark" : "light";
+}
+
+function FullscreenIcon({ expanded }) {
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={expanded ? "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5" : "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"} />
+    </svg>;
+}
 
 function useExpandedBoard(panel, button) {
     const [fullscreen, setFullscreen] = useState(false);
@@ -90,6 +104,13 @@ function pinnedCondition(editor, taskID) {
     return editor.getSceneElements().filter(element => element.customData?.taskCondition === taskID);
 }
 
+function conditionSelection(elements) {
+    return {
+        selectedElementIds: Object.fromEntries(elements.map(element => [element.id, true])),
+        selectedGroupIds: Object.fromEntries(elements.flatMap(element => element.groupIds ?? []).map(id => [id, true])),
+    };
+}
+
 function addConditionImages(editor, taskID, pages) {
     const scene = editor.getSceneElementsIncludingDeleted();
     const { scrollX, scrollY, zoom } = editor.getAppState();
@@ -102,8 +123,8 @@ function addConditionImages(editor, taskID, pages) {
         const id = groupID + "-" + index;
         const element = {
             id, type: "image", x, y, width: width / 1.5, height: height / 1.5,
-            fileId: file.id, status: "saved", locked: true, groupIds: [groupID],
-            customData: { taskCondition: taskID },
+            fileId: file.id, status: "saved", groupIds: [groupID],
+            customData: { taskCondition: taskID, taskConditionEditable: true },
             version: (previousVersions.get(id) ?? 0) + 1,
         };
         y += element.height + 16;
@@ -115,8 +136,10 @@ function addConditionImages(editor, taskID, pages) {
     const elements = convertToExcalidrawElements(skeletons, { regenerateIds: false });
     const ids = new Set(elements.map(element => element.id));
     editor.addFiles(pages.map(page => page.file));
+    editor.setActiveTool({ type: "selection" });
     editor.updateScene({
         elements: [...scene.filter(element => !ids.has(element.id)), ...elements],
+        appState: conditionSelection(elements),
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     return elements;
@@ -146,13 +169,14 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
     const [imagesUnavailable, setImagesUnavailable] = useState(false);
     const [addingImage, setAddingImage] = useState("");
     const [pinMessage, setPinMessage] = useState("");
-    const [pinnedTasks, setPinnedTasks] = useState(() => new Set());
+    const [pinnedTasks, setPinnedTasks] = useState(() => new Map());
     const [exporting, setExporting] = useState(false);
     const [zoom, setZoom] = useState(100);
-    const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === "midnight" ? "dark" : "light");
+    const [theme, setTheme] = useState(getBoardTheme);
     const panel = useRef(null);
     const canvas = useRef(null);
     const fullscreenButton = useRef(null);
+    const actions = useRef(null);
     const input = useRef(null);
     const session = useRef(null);
     const assets = useRef(null);
@@ -164,16 +188,16 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
     const currentTask = useRef(taskID);
     currentTask.current = taskID;
     const { fullscreen, expanded, toggle } = useExpandedBoard(panel, fullscreenButton);
+    const isExpanded = fullscreen || expanded;
 
     useEffect(() => {
         const root = document.documentElement;
-        const observer = new MutationObserver(() => {
-            setTheme(root.dataset.theme === "midnight" ? "dark" : "light");
-        });
+        const observer = new MutationObserver(() => setTheme(getBoardTheme()));
         observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
         return () => observer.disconnect();
     }, []);
     useEffect(() => () => captureRequest.current?.abort(), []);
+    useEffect(() => editor ? configureFreeDraw(editor, canvas.current) : undefined, [editor]);
 
     function fitSlide() {
         if (!slide || fittedSlide.current || !canvas.current?.clientWidth || !canvas.current?.clientHeight) return;
@@ -208,6 +232,22 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         return () => surface.removeEventListener("wheel", zoomWithWheel, true);
     }, [editor]);
     useEffect(() => { setPinMessage(""); }, [taskID]);
+    useEffect(() => {
+        if (editor && status.canEdit && pinnedTasks.has(taskID)) editCondition({ select: false });
+    }, [editor, status.canEdit, taskID, pinnedTasks]);
+
+    useEffect(() => {
+        function closeOutside(event) {
+            const menu = actions.current;
+            if (menu?.open && !menu.contains(event.target)) menu.open = false;
+        }
+        document.addEventListener("pointerdown", closeOutside);
+        document.addEventListener("focusin", closeOutside);
+        return () => {
+            document.removeEventListener("pointerdown", closeOutside);
+            document.removeEventListener("focusin", closeOutside);
+        };
+    }, []);
 
     async function refreshImages(elements, currentAssets) {
         const request = ++loadRequest.current;
@@ -224,6 +264,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
             if ((assets.current?.owner ?? null) === owner) return;
             assets.current?.images.close();
             editor.resetScene();
+            editor.updateScene({ appState: SMOOTH_STROKE_DEFAULTS, captureUpdate: CaptureUpdateAction.NEVER });
             setImagesUnavailable(false);
             setAssetMessage("");
             assets.current = owner ? { owner, images: createBoardImages(boardID, owner) } : null;
@@ -232,7 +273,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         const board = createBoardSession(url, {
             onScene(elements, { draftOwner }) {
                 setAssetOwner(draftOwner);
-                editor.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER });
+                editor.updateScene({ elements: smoothGeometricStrokes(elements), captureUpdate: CaptureUpdateAction.NEVER });
                 if (assets.current) void refreshImages(elements, assets.current);
                 if (slide && !fittedSlide.current) requestAnimationFrame(fitSlide);
             },
@@ -299,10 +340,12 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
             error => setAssetMessage(error.message || "Не удалось добавить изображение."));
     }
 
-    function revealCondition(elements, force) {
+    function revealCondition(elements) {
         if (currentTask.current !== taskID) return;
-        const container = panel.current?.closest("#solve-board");
-        container?.dispatchEvent(new CustomEvent("solve:focus-board", { detail: { force } }));
+        if (!isExpanded) {
+            const container = panel.current?.closest("#solve-board");
+            container?.dispatchEvent(new CustomEvent("solve:focus-board"));
+        }
         let retries = 8;
         function positionCondition() {
             if (!panel.current || currentTask.current !== taskID) return;
@@ -323,7 +366,8 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
     async function pinTask() {
         const existing = pinnedCondition(editor, taskID);
         if (existing.length) {
-            revealCondition(existing.slice(0, 1), true);
+            const condition = connection.current.canEdit ? editCondition() : existing;
+            revealCondition(condition);
             return;
         }
         const source = document.getElementById("solve-task-prompt");
@@ -347,19 +391,74 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
                 }
             });
         if (captureRequest.current === controller) captureRequest.current = null;
-        if (elements?.length) revealCondition(elements.slice(0, 1), false);
+        if (elements?.length) revealCondition(elements);
     }
 
-    function insertTransferredImage(event, files) {
-        if (!files?.length || event.target.closest?.("input, textarea, [contenteditable=true]")) return;
+    function insertTransferredImage(event, file) {
+        if (!file || !connection.current.canEdit || event.target.isContentEditable ||
+            event.target.closest?.("input, textarea, select")) return;
         event.preventDefault();
         event.stopPropagation();
-        void insertImage(files[0]);
+        void insertImage(file);
+    }
+
+    useEffect(() => {
+        if (!editor) return;
+        function pasteImage(event) {
+            const target = event.target;
+            const boardPanel = panel.current;
+            if (!boardPanel?.contains(target) && !(target === document.body && boardPanel?.getClientRects().length)) return;
+            const data = event.clipboardData;
+            const item = Array.from(data?.items ?? []).find(item => item.kind === "file" && item.type.startsWith("image/"));
+            const file = item?.getAsFile() ?? Array.from(data?.files ?? []).find(file => file.type.startsWith("image/"));
+            insertTransferredImage(event, file);
+        }
+        document.addEventListener("paste", pasteImage, true);
+        return () => document.removeEventListener("paste", pasteImage, true);
+    }, [editor]);
+
+    function closeActions() {
+        actions.current.open = false;
+        actions.current.querySelector("summary").focus();
+    }
+
+    function editCondition({ unlockExplicitly = false, select = true } = {}) {
+        const scene = editor.getSceneElementsIncludingDeleted();
+        const condition = [];
+        let changed = false;
+        const elements = scene.map(element => {
+            if (element.isDeleted || element.customData?.taskCondition !== taskID) return element;
+            if (!element.customData.taskConditionEditable || (unlockExplicitly && element.locked)) {
+                element = newElementWith(element, {
+                    locked: false,
+                    customData: { ...element.customData, taskConditionEditable: true },
+                });
+                changed = true;
+            }
+            condition.push(element);
+            return element;
+        });
+        if (select) editor.setActiveTool({ type: "selection" });
+        if (changed || select) {
+            editor.updateScene({
+                ...(changed ? { elements } : {}),
+                ...(select ? { appState: conditionSelection(condition.filter(element => !element.locked)) } : {}),
+                captureUpdate: changed ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
+            });
+        }
+        return condition;
+    }
+
+    function unlockCondition() {
+        if (!connection.current.canEdit) return;
+        closeActions();
+        revealCondition(editCondition({ unlockExplicitly: true }));
     }
 
     async function exportBoard(format) {
         const current = assets.current;
         if (!current || exporting) return;
+        closeActions();
         setExporting(true);
         setAssetMessage("");
         try {
@@ -387,29 +486,27 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
 
     const pinTarget = document.getElementById("solve-pin-action");
     const pinned = pinnedTasks.has(taskID);
+    const pinAction = pinTarget && !slide && <>
+        <button type="button" className="secondary-button" onClick={pinTask}
+            disabled={!editor || (!status.canEdit && !pinned) || Boolean(addingImage)}>
+            {pinned ? "Показать на доске" : "Добавить на доску"}
+        </button>
+        {pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
+    </>;
     return <div className="board-editor" data-expanded={expanded} ref={panel}>
-        {pinTarget && !slide && createPortal(<>
-            <button type="button" className="secondary-button" onClick={pinTask}
-                disabled={!editor || (!status.canEdit && !pinned) || Boolean(addingImage)}>
-                {pinned ? "Показать на доске" : "Добавить на доску"}
-            </button>
-            {pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
-        </>, pinTarget)}
+        {pinAction && !isExpanded && createPortal(pinAction, pinTarget)}
         {presentationControls}
         <p className="save-status" id="solve-board-status" role="status">{status.text}</p>
         <div className="board-toolbar" role="group" aria-label="Управление доской">
             <button type="button" className="secondary-button" disabled={!status.canEdit || addingImage}
-                onClick={() => input.current.click()}>Изображение</button>
+                onClick={() => input.current.click()} title="Можно также вставить изображение из буфера обмена">Загрузить изображение</button>
             <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={event => {
                 void insertImage(event.target.files[0]);
                 event.target.value = "";
             }} />
-            <button type="button" className="secondary-button" disabled={!status.ready || exporting}
-                onClick={() => exportBoard("png")}>PNG</button>
-            <button type="button" className="secondary-button" disabled={!status.ready || exporting}
-                onClick={() => exportBoard("svg")}>SVG</button>
-            <button type="button" className="secondary-button" ref={fullscreenButton} aria-pressed={fullscreen || expanded}
-                onClick={toggle}>{fullscreen || expanded ? "Свернуть доску" : "На весь экран"}</button>
+            {pinAction}
+        </div>
+        <div className="board-footer" role="group" aria-label="Вид и экспорт доски">
             <div className="board-zoom" role="group" aria-label="Масштаб доски">
                 <button type="button" className="secondary-button" aria-label="Уменьшить масштаб" disabled={!editor || zoom <= 10}
                     onClick={() => changeZoom(editor, 1 / 1.25)}>−</button>
@@ -418,6 +515,35 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
                     onClick={() => changeZoom(editor, 1.25)}>+</button>
                 <button type="button" className="secondary-button" disabled={!status.ready}
                     onClick={() => editor.scrollToContent(undefined, { fitToContent: true })}>Уместить</button>
+            </div>
+            <StrokeControls editor={editor} canEdit={status.canEdit} />
+            <div className="board-toolbar-actions">
+                <details className="board-actions" ref={actions} onKeyDown={event => {
+                    if (event.key !== "Escape" || !event.currentTarget.open) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeActions();
+                }}>
+                    <summary className="secondary-button board-icon-button" title="Действия с доской">
+                        <span className="board-visually-hidden">Действия с доской</span>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
+                        </svg>
+                    </summary>
+                    <div className="board-actions-list">
+                        <button type="button" disabled={!status.ready || exporting}
+                            onClick={() => exportBoard("png")}>Скачать доску как PNG</button>
+                        <button type="button" disabled={!status.ready || exporting}
+                            onClick={() => exportBoard("svg")}>Скачать доску как SVG</button>
+                        {!slide && status.canEdit && pinnedTasks.get(taskID) &&
+                            <button type="button" onClick={unlockCondition}>Разблокировать условие</button>}
+                    </div>
+                </details>
+                <button type="button" className="secondary-button board-icon-button" ref={fullscreenButton}
+                    aria-label={isExpanded ? "Свернуть доску" : "На весь экран"}
+                    title={isExpanded ? "Свернуть доску" : "На весь экран"} onClick={toggle}>
+                    <FullscreenIcon expanded={isExpanded} />
+                </button>
             </div>
         </div>
         <div className="board-recovery">
@@ -439,19 +565,22 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
             {addingImage || assetMessage || "Часть изображений недоступна."}
         </p>}
         <div className="solve-board-canvas" ref={canvas}
-            onPasteCapture={event => insertTransferredImage(event, event.clipboardData.files)}
             onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
-            onDropCapture={event => insertTransferredImage(event, event.dataTransfer.files)}>
+            onDropCapture={event => insertTransferredImage(event, event.dataTransfer.files[0])}>
             <Excalidraw excalidrawAPI={setEditor} UIOptions={editorOptions} langCode="ru-RU" gridModeEnabled
                 theme={theme} viewModeEnabled={!status.canEdit} validateEmbeddable={false}
                 onPaste={data => !boardImageIDs(data.elements || []).some(id => !Object.hasOwn(editor?.getFiles() || {}, id))}
                 onChange={(elements, appState) => {
                     session.current?.edit(elements);
-                    const nextPinnedTasks = new Set(elements
-                        .filter(element => !element.isDeleted && element.customData?.taskCondition)
-                        .map(element => element.customData.taskCondition));
+                    const nextPinnedTasks = new Map();
+                    for (const element of elements) {
+                        const task = element.customData?.taskCondition;
+                        if (!element.isDeleted && task) {
+                            nextPinnedTasks.set(task, Boolean(element.locked || nextPinnedTasks.get(task)));
+                        }
+                    }
                     setPinnedTasks(previous => previous.size === nextPinnedTasks.size &&
-                        [...previous].every(id => nextPinnedTasks.has(id)) ? previous : nextPinnedTasks);
+                        [...previous].every(([id, locked]) => nextPinnedTasks.get(id) === locked) ? previous : nextPinnedTasks);
 
                     setZoom(Math.round(appState.zoom.value * 100));
                 }} />

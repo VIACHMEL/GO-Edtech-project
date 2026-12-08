@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 import backend_client as backend
 
@@ -24,6 +24,15 @@ class AccountPagesTests(SimpleTestCase):
         self.assertNotContains(response, "telegram-widget")
         api.assert_any_call("/api/v1/me/telegram", "student-session", "POST")
 
+    @patch("backend_client.get_json")
+    def test_password_recovery_is_hidden_and_old_links_redirect(self, api):
+        self.assertNotContains(self.client.get("/login/"), "Сбросить пароль")
+        for route in ("/login/help/", "/reset-password/?token=old"):
+            self.assertRedirects(self.client.get(route), "/login/", fetch_redirect_response=False)
+            self.assertRedirects(self.client.post(route), "/login/", fetch_redirect_response=False)
+        api.assert_not_called()
+
+    @override_settings(PASSWORD_RECOVERY_ENABLED=True)
     @patch("backend_client.get_json")
     def test_recovery_preserves_delivery_error_and_keeps_tokens_out_of_referer(self, api):
         api.side_effect = backend.BackendError(503, "Восстановление по email сейчас недоступно")

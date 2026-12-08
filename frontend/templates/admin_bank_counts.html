@@ -1,0 +1,12 @@
+{% if bank %}
+<section class="admin-bank-counts" aria-labelledby="admin-bank-counts-title">
+    <h3 id="admin-bank-counts-title">Заданий в банке <strong>{{ bank.total }}</strong></h3>
+    {% if bank.sources %}
+        <dl aria-label="Задания по источникам">
+            {% for label, count in bank.sources %}
+                <div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
+            {% endfor %}
+        </dl>
+    {% endif %}
+</section>
+{% endif %}

@@ -19,12 +19,13 @@
     </section>
     <section class="admin-operation" aria-labelledby="admin-source-title">
         <header><span class="admin-operation-icon">{% include "reference_icon.html" with icon="layers" %}</span><div><h2 id="admin-source-title">Импорт банка заданий</h2><p>Последний импорт для каждого источника.</p></div></header>
+        {% include "admin_bank_counts.html" %}
         <ul class="admin-source-list">
             {% for source, label, run in import_sources %}
             <li>
                 <div><h3>{{ label }}</h3>{% if run %}<p>{{ run.started|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }} МСК · №{{ run.id }}</p>{% else %}<p>Запуски ещё не зарегистрированы</p>{% endif %}</div>
                 {% if run %}<span class="admin-status" data-status="{{ run.status }}">{{ run.status_label }}</span>{% endif %}
-                {% if run %}<p class="admin-source-counts">Добавлено {{ run.added }} · обновлено {{ run.updated }} · ошибок {{ run.errors }}</p>{% endif %}
+                {% if run %}<p class="admin-source-counts">За последний запуск: добавлено {{ run.added }} · обновлено {{ run.updated }} · ошибок {{ run.errors }}</p>{% endif %}
                 <a class="text-link" href="{% url 'admin-imports' %}?source={{ source|urlencode }}{% if run.errors %}&amp;errors=1{% endif %}">{% if run.errors %}Детали ошибок{% else %}История источника{% endif %}</a>
             </li>
             {% endfor %}

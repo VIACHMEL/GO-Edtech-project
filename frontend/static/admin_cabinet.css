@@ -3,6 +3,7 @@
 .admin-account-actions form { display: grid; justify-items: start; gap: 8px; }
 .admin-account-actions details { padding-top: 12px; border-top: 1px solid var(--border); }
 .admin-account-actions summary { cursor: pointer; font-weight: 650; color: var(--danger, var(--text-primary)); }
+.admin-account-actions .admin-password-action summary { color: var(--text-primary); }
 .admin-account-actions details form { margin-top: 10px; }
 .admin-account-actions .text-input { width: min(100%, 12rem); }
 .admin-account-actions .admin-delete-button { color: var(--danger, var(--text-primary)); }
@@ -77,6 +78,14 @@
 .admin-source-list p, .admin-source-counts { color: var(--text-muted); font-size: .8125rem; }
 .admin-source-list p { margin-top: 4px; }
 .admin-source-list :is(.admin-source-counts, .text-link) { grid-column: 1 / -1; }
+.admin-bank-counts { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.admin-operation > .admin-bank-counts { margin: 0 16px 14px; }
+.admin-bank-counts h3 { display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; }
+.admin-bank-counts h3 strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.admin-bank-counts dl { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 7px 0 0; }
+.admin-bank-counts dl div { display: flex; flex-wrap: wrap; gap: 4px 7px; overflow-wrap: anywhere; }
+.admin-bank-counts dt { color: var(--text-muted); }
+.admin-bank-counts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .admin-operation footer { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 11px 16px; border-top: 1px solid var(--border-soft); background: var(--bg-hover); }
 .admin-operation a:hover { text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 760px) { .admin-operations { grid-template-columns: minmax(0, 1fr); } }

@@ -8,6 +8,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.csrf import csrf_failure as django_csrf_failure
 
@@ -22,8 +23,9 @@ ROLES = {"admin": "Администратор", "teacher": "Преподават
 ROLE_COUNTS = {"teacher": "Преподаватели", "student": "Ученики", "admin": "Администраторы"}
 STATUSES = {"active": "Активен", "disabled": "Заморожен"}
 ACCOUNT_NOTICES = {"activate": "Доступ восстановлен.", "freeze": "Доступ заморожен.",
-                   "delete": "Учётная запись удалена."}
+                   "delete": "Учётная запись удалена.", "password": "Пароль заменён. Прежние сеансы завершены."}
 SOURCES = {"kompege.ru": "КЕГЭ", "3.shkolkovo.online": "Школково"}
+BANK_SOURCES = {**SOURCES, "giagid.ru": "ГИАгид"}
 RUN_STATES = {
     "running": "В работе", "completed": "Завершён",
     "completed_with_errors": "Завершён с ошибками", "failed": "Остановлен",
@@ -113,7 +115,31 @@ def admin_account_action(request, user_id):
     return redirect(f"{destination}?{urlencode({'changed': action})}")
 
 
-def render_cabinet(request, section, user_id, action_error=None):
+@never_cache
+@require_POST
+@sensitive_post_parameters("password", "confirm")
+@sensitive_variables("password", "token")
+def admin_account_password(request, user_id):
+    token = request.COOKIES.get(COOKIE, "")
+    if not token:
+        return redirect("admin-login")
+    password = request.POST.get("password", "")
+    if password != request.POST.get("confirm", ""):
+        error = backend.BackendError(400, "Пароли не совпадают.")
+        return render_cabinet(request, "users", user_id, password_error=error)
+    try:
+        result = backend.get_json(f"{API}users/{user_id}/password", token, "POST", {"password": password})
+    except backend.BackendError as error:
+        return render_cabinet(request, "users", user_id, password_error=error)
+    if result.get("session_revoked"):
+        response = redirect("admin-login")
+        response.delete_cookie(COOKIE, path=COOKIE_PATH, samesite="Strict")
+        return response
+    destination = reverse("admin-user", args=[user_id])
+    return redirect(f"{destination}?changed=password")
+
+
+def render_cabinet(request, section, user_id, action_error=None, password_error=None):
     token = request.COOKIES.get(COOKIE, "")
     if not token:
         return redirect("admin-login")
@@ -121,6 +147,8 @@ def render_cabinet(request, section, user_id, action_error=None):
                "statuses": STATUSES, "sources": SOURCES}
     if action_error:
         context["action_error"] = action_error.message
+    elif password_error:
+        context["password_error"] = password_error.message
     elif section == "users":
         context["notice"] = ACCOUNT_NOTICES.get(request.GET.get("changed"))
     path = API + section
@@ -150,6 +178,12 @@ def render_cabinet(request, section, user_id, action_error=None):
             context["next_url"] = "?" + urlencode({**filters, "before_id": data["next"]})
     else:
         context["runs"] = [import_labels(run) for run in data["imports"]]
+        if bank := data.get("bank"):
+            context["bank"] = {
+                "total": bank["total"],
+                "sources": [(BANK_SOURCES.get(source, source), count)
+                            for source, count in sorted(bank["by_source"].items(), key=lambda item: (-item[1], item[0]))],
+            }
         if section == "overview":
             active = data.get("active_users", {})
             context["counts"] = [
@@ -159,4 +193,5 @@ def render_cabinet(request, section, user_id, action_error=None):
             sources = data.get("sources", {run["source"]: run for run in data["imports"]})
             context["import_sources"] = [(key, label, import_labels(sources[key]) if key in sources else None)
                                          for key, label in SOURCES.items()]
-    return render(request, "admin_cabinet.html", context, status=action_error.status if action_error else 200)
+    error = action_error or password_error
+    return render(request, "admin_cabinet.html", context, status=error.status if error else 200)

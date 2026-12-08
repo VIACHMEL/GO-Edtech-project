@@ -25,6 +25,9 @@ type resetMailer struct {
 }
 
 func loadResetMailer() *resetMailer {
+	if !strings.EqualFold(os.Getenv("PASSWORD_RECOVERY_ENABLED"), "true") {
+		return nil
+	}
 	host := strings.TrimSpace(os.Getenv("SMTP_HOST"))
 	if host == "" {
 		return nil

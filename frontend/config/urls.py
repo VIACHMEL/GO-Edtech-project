@@ -1,5 +1,5 @@
 from account_ui import account_settings, password_request, password_reset
-from admin_ui import admin_account_action, admin_cabinet, admin_login, admin_logout
+from admin_ui import admin_account_action, admin_account_password, admin_cabinet, admin_login, admin_logout
 from people_ui import teacher_group_detail, teacher_groups, teacher_invite, teacher_student_detail, teacher_students
 from django.urls import path
 
@@ -29,6 +29,7 @@ urlpatterns = [
     path("admin/users/", admin_cabinet, {"section": "users"}, name="admin-users"),
     path("admin/users/<int:user_id>/", admin_cabinet, {"section": "users"}, name="admin-user"),
     path("admin/users/<int:user_id>/actions/", admin_account_action, name="admin-account-action"),
+    path("admin/users/<int:user_id>/password/", admin_account_password, name="admin-account-password"),
     path("admin/imports/", admin_cabinet, {"section": "imports"}, name="admin-imports"),
     path("login/", login),
     path("login/help/", password_request, name="login-help"),

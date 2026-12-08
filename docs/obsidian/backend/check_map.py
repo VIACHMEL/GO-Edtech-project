@@ -22,26 +22,26 @@ def without_code(text):
     return re.sub(r'`[^`\n]*`', '', text)
 
 
-snapshot = json.loads((HERE / 'source-manifest.json').read_text())
+snapshot = json.loads((HERE / 'source-manifest.json').read_text(encoding='utf-8'))
 entries = snapshot['files']
-production = {str(p.relative_to(ROOT)) for p in (ROOT / 'backend').rglob('*.go')
+production = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'backend').rglob('*.go')
               if not p.name.endswith('_test.go')}
-migrations = {str(p.relative_to(ROOT)) for p in (ROOT / 'backend/internal/db/migrations').glob('*.sql')}
+migrations = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'backend/internal/db/migrations').glob('*.sql')}
 require({entry['path'] for entry in entries} == production | migrations,
         'production/migration files differ from snapshot')
 function_count = type_count = 0
-registry = (HERE / 'Backend 13 — Исходники и функции.md').read_text()
+registry = (HERE / 'Backend 13 — Исходники и функции.md').read_text(encoding='utf-8')
 registry_sections = re.split(r'^## ', registry, flags=re.M)
 for entry in entries:
     source = ROOT / entry['path']
-    text = source.read_text()
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    text = source.read_text(encoding='utf-8')
+    digest = hashlib.sha256(source.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
     require(digest == entry['sha256'], 'changed source: ' + entry['path'])
     require((HERE / entry['note']).is_file(), 'missing module note: ' + entry['note'])
     if source.suffix != '.go':
         continue
     names = []
-    for match in re.finditer(r'^func (?:\(([^)]+)\) )?(\w+)\(', text, re.M):
+    for match in re.finditer(r'^func (?:\(([^)]+)\) )?(\w+)(?:\[[^\]\n]+\])?\(', text, re.M):
         receiver = match[1].split()[-1] + '.' if match[1] else ''
         names.append((receiver + match[2], text.count('\n', 0, match.start()) + 1))
     require(names == [(fn['name'], fn['line']) for fn in entry['functions']],
@@ -55,13 +55,25 @@ for entry in entries:
     function_count += len(names)
     type_count += len(types)
 
-routes = json.loads((HERE / 'route-manifest.json').read_text())
-patterns = []
-for source in sorted({r['source'] for r in routes}):
-    patterns += re.findall(r'"((?:GET|POST|PUT|PATCH|DELETE) /[^"\n]+)"', (ROOT / source).read_text())
+routes = json.loads((HERE / 'route-manifest.json').read_text(encoding='utf-8'))
+def registered_routes(source):
+    constants = dict(re.findall(r'^const (\w+) = "(/[^"\n]+)"$', source, re.M))
+    for line in source.splitlines():
+        # Registrations use HandleFunc, literal route lists or the CRM dispatch map.
+        # Comparisons with r.Pattern inside handlers are not registrations.
+        if line.lstrip().startswith('"') or 'mux.HandleFunc("' in line or 'range []string{' in line:
+            yield from re.findall(r'"((?:GET|POST|PUT|PATCH|DELETE) /[^"\n]+)"', line)
+            for method, name, suffix in re.findall(
+                    r'"(GET|POST|PUT|PATCH|DELETE) "\s*\+\s*(\w+)(?:\s*\+\s*"(/[^"\n]*)")?', line):
+                if name in constants:
+                    yield f'{method} {constants[name]}{suffix}'
+
+patterns = [(pattern, source) for source in sorted(production)
+            for pattern in registered_routes((ROOT / source).read_text(encoding='utf-8'))]
 require(len(set(patterns)) == len(patterns), 'duplicate route registration')
-require(set(patterns) == {r['pattern'] for r in routes}, 'route inventory differs')
-api = (HERE / 'Backend 14 — Справочник API.md').read_text()
+require(len({pattern for pattern, _ in patterns}) == len(patterns), 'route registered in multiple files')
+require(set(patterns) == {(r['pattern'], r['source']) for r in routes}, 'route inventory differs')
+api = (HERE / 'Backend 14 — Справочник API.md').read_text(encoding='utf-8')
 for route in routes:
     require('`' + route['pattern'] + '`' in api, 'missing API explanation: ' + route['pattern'])
 
@@ -89,11 +101,11 @@ def check_links(text, source):
         links += 1
 
 for p in HERE.glob('*.md'):
-    text = p.read_text()
+    text = p.read_text(encoding='utf-8')
     require(text.count('```') % 2 == 0, 'unclosed fenced block: ' + p.name)
     check_links(text, p)
 for p in HERE.glob('*.canvas'):
-    data = json.loads(p.read_text())
+    data = json.loads(p.read_text(encoding='utf-8'))
     ids = {n['id'] for n in data['nodes']}
     require(len(ids) == len(data['nodes']), 'duplicate canvas node: ' + p.name)
     nodes = [n for n in data['nodes'] if n['type'] == 'text']

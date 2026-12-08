@@ -87,7 +87,7 @@
                 </dl>
             {% endif %}
             <a class="button people-open-person" href="{{ selected_student.full_url }}{% if tab != 'overview' %}?tab={{ tab }}{% endif %}">
-                {% include "people_icon.html" with icon="expand" %} Открыть на весь экран
+                {% include "people_icon.html" with icon="person-card" %} Открыть карточку ученика
             </a>
             <a class="secondary-button people-open-person" href="{{ selected_student.full_url }}?tab=journal">Журнал занятий</a>
         </aside>

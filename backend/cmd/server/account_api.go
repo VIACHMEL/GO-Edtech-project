@@ -210,6 +210,10 @@ func (a *accountAPI) requestReset(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *accountAPI) confirmReset(w http.ResponseWriter, r *http.Request) {
+	if a.mail == nil {
+		sendJSON(w, 503, map[string]string{"error": "Восстановление по email сейчас не настроено"})
+		return
+	}
 	var input struct {
 		Token    string `json:"token"`
 		Password string `json:"password"`

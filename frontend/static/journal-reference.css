@@ -94,10 +94,15 @@
 }
 .ref-journal .journal-tag .ref-icon { width: 16px; height: 16px; }
 .ref-journal .journal-tag[data-state="planned"] { background: var(--journal-active); color: var(--journal-accent); }
-.ref-journal .journal-tag:is([data-state="completed"], [data-state="paid"], [data-state="reviewed"], [data-state="on_time"]) { background: #e2f5df; color: #164b20; }
-.ref-journal .journal-tag:is([data-state="trial"], [data-state="in_progress"]) { background: #e6effc; color: #16366a; }
-.ref-journal .journal-tag:is([data-state="partial"], [data-state="rescheduled"], [data-state="not_started"]) { background: #fff1d7; color: #7a4614; }
-.ref-journal .journal-tag:is([data-state="no_show"], [data-state="cancelled"], [data-state="unpaid"], [data-state="late"], [data-state="overdue"]) { background: #fae5eb; color: #8e213b; }
+.ref-journal .journal-tag:is([data-state="completed"], [data-state="paid"], [data-state="reviewed"], [data-state="on_time"]) { background: var(--success-bg, #e2f5df); color: var(--journal-success, #164b20); }
+.ref-journal .journal-tag:is([data-state="trial"], [data-state="in_progress"]) { background: var(--info-bg, #e6effc); color: var(--info, #16366a); }
+.ref-journal .journal-tag:is([data-state="partial"], [data-state="rescheduled"], [data-state="not_started"]) { background: var(--attention-bg, #fff1d7); color: var(--journal-warning, #7a4614); }
+.ref-journal .journal-tag:is([data-state="no_show"], [data-state="cancelled"], [data-state="unpaid"], [data-state="late"], [data-state="overdue"]) { background: var(--danger-bg, #fae5eb); color: var(--journal-danger, #8e213b); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-journal {
+    --journal-success: var(--success);
+    --journal-warning: var(--attention);
+    --journal-danger: var(--danger);
+}
 .ref-journal .journal-homework-link { margin: 0; }
 .journal-materials .journal-file { border-radius: 9px; }
 .ref-journal .journal-edit { min-width: 30px; background: transparent; color: inherit; padding: 2px 6px; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }

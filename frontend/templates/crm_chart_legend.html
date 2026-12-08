@@ -1,3 +1,3 @@
 <ul class="crm-chart-legend" aria-label="Легенда">
-    {% for item in chart.legend %}<li style="--legend-color:{{ item.color }}"><i></i>{{ item.label }}</li>{% endfor %}
+    {% for item in chart.legend %}<li data-series="{{ forloop.counter }}" style="--legend-color:var(--crm-chart-{{ forloop.counter }}, {{ item.color }})"><i></i>{{ item.label }}</li>{% endfor %}
 </ul>

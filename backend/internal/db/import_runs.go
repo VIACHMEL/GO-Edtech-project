@@ -66,6 +66,32 @@ type AdminImportRun struct {
 	ImportReport
 }
 
+type AdminBankCounts struct {
+	Total    int64            `json:"total"`
+	BySource map[string]int64 `json:"by_source"`
+}
+
+func (db *DB) AdminBankCounts(ctx context.Context) (AdminBankCounts, error) {
+	counts := AdminBankCounts{BySource: make(map[string]int64)}
+	rows, err := db.Pool.Query(ctx, `SELECT t.source_site, count(*)
+		FROM tasks t JOIN task_versions v ON v.id = t.current_version_id AND v.task_id = t.id
+		GROUP BY t.source_site`)
+	if err != nil {
+		return counts, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var source string
+		var count int64
+		if err := rows.Scan(&source, &count); err != nil {
+			return counts, err
+		}
+		counts.BySource[source] = count
+		counts.Total += count
+	}
+	return counts, rows.Err()
+}
+
 func (db *DB) AdminImportRuns(ctx context.Context, source string, onlyErrors bool, limit int) ([]AdminImportRun, error) {
 	rows, err := db.Pool.Query(ctx, `SELECT id, source, started_at, finished_at, status, added, updated, errors, details
 		FROM task_import_runs WHERE ($1 = '' OR source = $1) AND (NOT $2 OR errors > 0)

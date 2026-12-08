@@ -42,7 +42,21 @@ func TestAdminSessionIsolationAndImportDiagnostics(t *testing.T) {
 	token := decodeCRMTest[map[string]string](t, f.json("POST", adminAPI+"login", "",
 		map[string]string{"email": address, "password": password}, 200))["token"]
 	f.json("GET", "/teacher/crm/summary", token, nil, 401)
-	f.json("GET", adminAPI+"overview", token, nil, 200)
+	bankBefore := decodeCRMTest[struct{ Bank db.AdminBankCounts }](t,
+		f.json("GET", adminAPI+"overview", token, nil, 200)).Bank
+	source := fmt.Sprintf("bank-test-%d.example.invalid", admin.ID)
+	task := &db.Task{SourceURL: "https://" + source + "/task", SourceSite: source,
+		Subject: "informatics", TaskNumber: 1, ExamType: "ege", TaskType: "short_answer",
+		ContentText: "Задание", Answer: "1"}
+	saved, err := f.store.AddTask(ctx, task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.tasks = append(f.tasks, saved.TaskID)
+	task.ContentText = "Новая версия задания"
+	if next, err := f.store.AddTask(ctx, task); err != nil || next.TaskID != saved.TaskID || next.VersionID == saved.VersionID {
+		t.Fatalf("expected a new version of the same task: %+v, %v", next, err)
+	}
 	users := decodeCRMTest[struct{ Users []db.AdminUser }](t,
 		f.json("GET", adminAPI+"users?role=admin&q="+address, token, nil, 200))
 	if len(users.Users) != 1 || users.Users[0].ID != admin.ID {
@@ -66,8 +80,14 @@ func TestAdminSessionIsolationAndImportDiagnostics(t *testing.T) {
 	if !errors.Is(err, expected) {
 		t.Fatalf("track import: %v", err)
 	}
-	diagnostics := decodeCRMTest[struct{ Imports []db.AdminImportRun }](t,
+	diagnostics := decodeCRMTest[struct {
+		Imports []db.AdminImportRun
+		Bank    db.AdminBankCounts
+	}](t,
 		f.json("GET", adminAPI+"imports?source=kompege.ru&errors=1", token, nil, 200))
+	if diagnostics.Bank.Total != bankBefore.Total+1 || diagnostics.Bank.BySource[source] != 1 {
+		t.Fatalf("bank should count one task independently of import filters or versions: before=%+v after=%+v", bankBefore, diagnostics.Bank)
+	}
 	if len(diagnostics.Imports) == 0 {
 		t.Fatal("expected import diagnostics")
 	}

@@ -45,6 +45,11 @@
     font-size: 15px;
 }
 .auth-visual-caption span { color: #60513a; font-size: 13px; }
+:is([data-theme="midnight"], [data-theme="graphite"]) .auth-visual-caption {
+    background: var(--surface);
+    color: var(--text-primary);
+}
+:is([data-theme="midnight"], [data-theme="graphite"]) .auth-visual-caption span { color: var(--text-secondary); }
 .auth-content { min-width: 0; padding: 24px clamp(12px, 3vw, 38px) 28px 0; }
 .auth-switch { display: flex; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-main); }
 .auth-switch a { flex: 1; padding: 9px 6px; text-align: center; border-radius: 6px; font-weight: 600; }

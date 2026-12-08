@@ -8,7 +8,7 @@
     {% include "appearance_head.html" %}
     {% block extra_head %}{% endblock %}
     {% if student_card or active_page == 'crm' or active_page == 'assignments' or active_page == 'reviews' or active_page == 'worksheets' or active_page == 'journal' or active_page == 'statistics' and profile.role == 'student' %}
-    <link rel="stylesheet" href="{% static 'reference-screens.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'reference-screens.css' %}?v=5">
     {% endif %}
     {% block reference_head %}{% endblock %}
 </head>

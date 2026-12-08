@@ -26,6 +26,8 @@ def session(response, token):
 
 @require_http_methods(["GET", "POST"])
 def password_request(request):
+    if not settings.PASSWORD_RECOVERY_ENABLED:
+        return private(redirect("/login/"))
     email = request.POST.get("email", "").strip()
     context = {"email": email}
     status = 200
@@ -40,6 +42,8 @@ def password_request(request):
 
 @require_http_methods(["GET", "POST"])
 def password_reset(request):
+    if not settings.PASSWORD_RECOVERY_ENABLED:
+        return private(redirect("/login/"))
     token = request.POST.get("token", "") if request.method == "POST" else request.GET.get("token", "")
     context = {"token": token if len(token) <= 256 else ""}
     status = 200

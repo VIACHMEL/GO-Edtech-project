@@ -1,23 +1,33 @@
 {
-  "snapshot_date": "2026-12-01",
+  "snapshot_date": "2026-12-08",
   "branch": "frontend/backend-api-handoff",
-  "base_head": "00b2df228b3586b6d1dc566b315e5ef1c049f53c",
+  "base_head": "69e1de7b8dd2a7a0fd2f690d49d511af1ed55f5c",
   "scope": "current working tree; production Go + migration pairs; not live database",
   "files": [
     {
       "path": "backend/cmd/import-shkolkovo/main.go",
-      "sha256": "a58751d02e93a42b9f90bfb7a7b8489ec4b64f3ba8b6b456be1c8e37fe8f6ccc",
+      "sha256": "9d64775c07a8ead5aed498f31c42013dfd7d5a508bac09aa7f3bdb68e7a59005",
       "note": "Backend 10 — Импорт заданий.md",
       "functions": [
         {
           "name": "run",
           "line": 28,
-          "end": 79
+          "end": 51
+        },
+        {
+          "name": "importFile",
+          "line": 53,
+          "end": 92
+        },
+        {
+          "name": "invalidRecord",
+          "line": 94,
+          "end": 99
         },
         {
           "name": "main",
-          "line": 81,
-          "end": 86
+          "line": 101,
+          "end": 106
         }
       ],
       "types": [
@@ -145,7 +155,7 @@
     },
     {
       "path": "backend/cmd/kompege/import.go",
-      "sha256": "cba8c7ac401543d2e76950f511c288a643121c99bd5237f088ad35325d55dc0b",
+      "sha256": "4e2fd09f2554d535be45af965d81f88b2cfb0d5daed46cd5cb6c16da1a6f65c2",
       "note": "Backend 10 — Импорт заданий.md",
       "functions": [
         {
@@ -186,19 +196,19 @@
         {
           "name": "importTask",
           "line": 265,
-          "end": 280
+          "end": 281
         },
         {
           "name": "importRange",
-          "line": 282,
-          "end": 375
+          "line": 283,
+          "end": 379
         }
       ],
       "types": []
     },
     {
       "path": "backend/cmd/kompege/main.go",
-      "sha256": "c9254b03ab92d677bb47e22bb29db28f75f8aedf27088abbb1e53b6148ecc67e",
+      "sha256": "3bf7e8b9fdbe09d3c529ba38ec278c04f5fd23d39a2f4cea7054fa325e5abf01",
       "note": "Backend 10 — Импорт заданий.md",
       "functions": [
         {
@@ -239,7 +249,12 @@
         {
           "name": "run",
           "line": 104,
-          "end": 199
+          "end": 139
+        },
+        {
+          "name": "runImport",
+          "line": 141,
+          "end": 208
         }
       ],
       "types": [
@@ -251,48 +266,53 @@
     },
     {
       "path": "backend/cmd/server/account_api.go",
-      "sha256": "c0ac299a7093cdfadf29178b3f808328541c1a5ceadfba07aa922d2d85e3a8ae",
+      "sha256": "7a7578f6da8b467ce7d44f92d441dc954b16310a95261458ceefc872470907fa",
       "note": "Backend 03 — Аккаунт и безопасность.md",
       "functions": [
         {
           "name": "*accountAPI.register",
-          "line": 28,
-          "end": 39
+          "line": 29,
+          "end": 42
         },
         {
           "name": "*accountAPI.settings",
-          "line": 41,
-          "end": 71
+          "line": 44,
+          "end": 74
         },
         {
           "name": "*accountAPI.password",
-          "line": 73,
-          "end": 106
+          "line": 76,
+          "end": 109
         },
         {
           "name": "*accountAPI.telegramConfig",
-          "line": 108,
-          "end": 114
+          "line": 111,
+          "end": 121
         },
         {
           "name": "*accountAPI.telegramAccount",
-          "line": 116,
-          "end": 173
+          "line": 123,
+          "end": 161
         },
         {
           "name": "*accountAPI.requestReset",
-          "line": 175,
-          "end": 222
+          "line": 163,
+          "end": 210
         },
         {
           "name": "*accountAPI.confirmReset",
-          "line": 224,
-          "end": 258
+          "line": 212,
+          "end": 250
         },
         {
           "name": "*accountAPI.remind",
-          "line": 260,
-          "end": 343
+          "line": 252,
+          "end": 346
+        },
+        {
+          "name": "sendReminderStatus",
+          "line": 348,
+          "end": 361
         }
       ],
       "types": [
@@ -323,8 +343,26 @@
       "types": []
     },
     {
+      "path": "backend/cmd/server/admin.go",
+      "sha256": "3975e4df32dd5b61e2f1893ec8287521860b12a72a23b8a10d67cc73d0837c36",
+      "note": "Backend 03 — Аккаунт и безопасность.md",
+      "functions": [
+        {
+          "name": "createAdmin",
+          "line": 15,
+          "end": 26
+        },
+        {
+          "name": "registerAdmin",
+          "line": 28,
+          "end": 215
+        }
+      ],
+      "types": []
+    },
+    {
       "path": "backend/cmd/server/auth.go",
-      "sha256": "f597ecf3ba9b5924a0351572ab740227ebdd258a7605170d2e37f2060ca10c93",
+      "sha256": "2096a7ea1de0f4d3a7b04e99abc176816f34ef26f0db741db6418debf1cc53c3",
       "note": "Backend 03 — Аккаунт и безопасность.md",
       "functions": [
         {
@@ -340,52 +378,57 @@
         {
           "name": "login",
           "line": 69,
-          "end": 106
+          "end": 71
         },
         {
-          "name": "newToken",
-          "line": 108,
+          "name": "loginForRole",
+          "line": 73,
           "end": 114
         },
         {
-          "name": "*sessions.issue",
+          "name": "newToken",
           "line": 116,
-          "end": 131
+          "end": 122
+        },
+        {
+          "name": "*sessions.issue",
+          "line": 124,
+          "end": 139
         },
         {
           "name": "sendSession",
-          "line": 133,
-          "end": 140
+          "line": 141,
+          "end": 148
         },
         {
           "name": "currentUser",
-          "line": 142,
-          "end": 166
+          "line": 150,
+          "end": 174
         },
         {
           "name": "boardActor",
-          "line": 170,
-          "end": 186
-        },
-        {
-          "name": "logout",
-          "line": 188,
+          "line": 178,
           "end": 194
         },
         {
-          "name": "sendJSON",
+          "name": "logout",
           "line": 196,
-          "end": 201
+          "end": 202
+        },
+        {
+          "name": "sendJSON",
+          "line": 204,
+          "end": 209
         },
         {
           "name": "sendError",
-          "line": 203,
-          "end": 217
+          "line": 211,
+          "end": 225
         },
         {
           "name": "readJSON",
-          "line": 219,
-          "end": 231
+          "line": 227,
+          "end": 239
         }
       ],
       "types": [
@@ -394,17 +437,251 @@
       ]
     },
     {
+      "path": "backend/cmd/server/crm.go",
+      "sha256": "745874545aee4bf67da8497380593c84bb99af37d6555d0f443faad47079879e",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "registerCRM",
+          "line": 16,
+          "end": 33
+        },
+        {
+          "name": "crmHandler.authorize",
+          "line": 40,
+          "end": 62
+        },
+        {
+          "name": "decodeCRM",
+          "line": 64,
+          "end": 71
+        },
+        {
+          "name": "crmPeriod",
+          "line": 73,
+          "end": 83
+        },
+        {
+          "name": "crmAsOf",
+          "line": 85,
+          "end": 90
+        },
+        {
+          "name": "crmInt",
+          "line": 92,
+          "end": 101
+        },
+        {
+          "name": "crmHandler.summary",
+          "line": 103,
+          "end": 109
+        },
+        {
+          "name": "crmHandler.settings",
+          "line": 111,
+          "end": 124
+        },
+        {
+          "name": "crmHandler.students",
+          "line": 126,
+          "end": 140
+        },
+        {
+          "name": "crmHandler.student",
+          "line": 142,
+          "end": 152
+        },
+        {
+          "name": "crmHandler.createStudent",
+          "line": 154,
+          "end": 164
+        },
+        {
+          "name": "crmHandler.updateStudent",
+          "line": 166,
+          "end": 180
+        },
+        {
+          "name": "crmHandler.entries",
+          "line": 182,
+          "end": 197
+        },
+        {
+          "name": "crmHandler.entry",
+          "line": 199,
+          "end": 209
+        },
+        {
+          "name": "crmHandler.createEntry",
+          "line": 211,
+          "end": 221
+        },
+        {
+          "name": "crmHandler.updateEntry",
+          "line": 223,
+          "end": 237
+        },
+        {
+          "name": "crmHandler.voidEntry",
+          "line": 239,
+          "end": 253
+        }
+      ],
+      "types": [
+        "crmHandler"
+      ]
+    },
+    {
       "path": "backend/cmd/server/drafts.go",
-      "sha256": "98ec8bea5b9588504bbf87a2caefb7ace4388953f01d6167cc4e773d0070c01a",
+      "sha256": "b5f177271dec1e1205de2305d8603ce567041a9a8bc59d8dd5c913d927080470",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
           "name": "worksheetDraft",
-          "line": 10,
-          "end": 55
+          "line": 12,
+          "end": 79
         }
       ],
       "types": []
+    },
+    {
+      "path": "backend/cmd/server/google_calendar.go",
+      "sha256": "a51669f26a32cd9e618372ab537d19f0e927121c5e7d278e9c2932ea779bed3b",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "*googleCalendar.register",
+          "line": 21,
+          "end": 31
+        },
+        {
+          "name": "googleCalendarError",
+          "line": 33,
+          "end": 42
+        },
+        {
+          "name": "*googleCalendar.handle",
+          "line": 60,
+          "end": 136
+        },
+        {
+          "name": "googleCalendarErrorIfNeeded",
+          "line": 138,
+          "end": 142
+        },
+        {
+          "name": "*googleCalendar.beginGoogleOAuth",
+          "line": 144,
+          "end": 155
+        },
+        {
+          "name": "*googleCalendar.completeGoogleOAuth",
+          "line": 157,
+          "end": 197
+        },
+        {
+          "name": "*googleCalendar.view",
+          "line": 199,
+          "end": 243
+        },
+        {
+          "name": "*googleCalendar.sync",
+          "line": 245,
+          "end": 256
+        },
+        {
+          "name": "*googleCalendar.checkLessonTime",
+          "line": 258,
+          "end": 302
+        }
+      ],
+      "types": [
+        "googleLesson",
+        "googleCalendarView"
+      ]
+    },
+    {
+      "path": "backend/cmd/server/google_calendar_client.go",
+      "sha256": "0534ff06dd7f9a46d739698b6bff04da72e3c8ccde50c039635162686c5dac02",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "loadGoogleCalendar",
+          "line": 43,
+          "end": 66
+        },
+        {
+          "name": "*googleCalendar.enabled",
+          "line": 68,
+          "end": 68
+        },
+        {
+          "name": "googleRandom",
+          "line": 70,
+          "end": 72
+        },
+        {
+          "name": "randBytes",
+          "line": 74,
+          "end": 79
+        },
+        {
+          "name": "*googleCalendar.encrypt",
+          "line": 81,
+          "end": 84
+        },
+        {
+          "name": "*googleCalendar.decrypt",
+          "line": 86,
+          "end": 96
+        },
+        {
+          "name": "*googleCalendar.token",
+          "line": 104,
+          "end": 113
+        },
+        {
+          "name": "*googleCalendar.access",
+          "line": 115,
+          "end": 122
+        },
+        {
+          "name": "*googleCalendar.request",
+          "line": 124,
+          "end": 144
+        },
+        {
+          "name": "googleEventTime.parse",
+          "line": 160,
+          "end": 165
+        },
+        {
+          "name": "*googleCalendar.eventID",
+          "line": 167,
+          "end": 171
+        },
+        {
+          "name": "*googleCalendar.upsert",
+          "line": 175,
+          "end": 198
+        },
+        {
+          "name": "*googleCalendar.busy",
+          "line": 200,
+          "end": 242
+        },
+        {
+          "name": "freeGoogleWindows",
+          "line": 244,
+          "end": 261
+        }
+      ],
+      "types": [
+        "googleCalendar",
+        "googleToken",
+        "googleEventTime",
+        "googleEvent"
+      ]
     },
     {
       "path": "backend/cmd/server/homework.go",
@@ -420,6 +697,39 @@
           "name": "teacherOverview",
           "line": 63,
           "end": 83
+        }
+      ],
+      "types": []
+    },
+    {
+      "path": "backend/cmd/server/journal.go",
+      "sha256": "a4e2342bc7c3f74b425151257eb6041edab24939cafeda6e5da4d0527f2dd36a",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "registerJournal",
+          "line": 17,
+          "end": 34
+        },
+        {
+          "name": "serveJournal",
+          "line": 36,
+          "end": 179
+        },
+        {
+          "name": "journalUploadCover",
+          "line": 181,
+          "end": 200
+        },
+        {
+          "name": "journalMutation",
+          "line": 202,
+          "end": 208
+        },
+        {
+          "name": "journalUpload",
+          "line": 210,
+          "end": 235
         }
       ],
       "types": []
@@ -459,36 +769,41 @@
     },
     {
       "path": "backend/cmd/server/lessons.go",
-      "sha256": "a1b724320ccf8b17989685dadc52aca13705aa1dbd80702daed6ece1f1f9bec2",
+      "sha256": "3ac0898d867798642a8e78066da3215a4ec2215c39a312fab2d56257834e58c0",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
+          "name": "lessonRoom",
+          "line": 16,
+          "end": 61
+        },
+        {
           "name": "lessonDateRange",
-          "line": 15,
-          "end": 25
+          "line": 63,
+          "end": 73
         },
         {
           "name": "lessons",
-          "line": 27,
-          "end": 101
+          "line": 75,
+          "end": 182
         }
       ],
       "types": []
     },
     {
       "path": "backend/cmd/server/mail.go",
-      "sha256": "cd15ccb3f3876e1d411035248f7ffb6151c52f6efdace49d3b0dfcf05958a7ef",
+      "sha256": "e9b196daebd3997c3d3f283c8bd12e9c4727d1db194cdd1678ed66e668f49076",
       "note": "Backend 11 — Telegram и почта.md",
       "functions": [
         {
           "name": "loadResetMailer",
           "line": 27,
-          "end": 56
+          "end": 59
         },
         {
           "name": "*resetMailer.send",
-          "line": 58,
-          "end": 118
+          "line": 61,
+          "end": 119
         }
       ],
       "types": [
@@ -497,18 +812,18 @@
     },
     {
       "path": "backend/cmd/server/main.go",
-      "sha256": "be1ef01e321e7e59657f2ba31b0aeecc735c74247ef5d12eed3ce97f08abca96",
+      "sha256": "1deda71b05b660c9592427015b480d6f5aaad0a8897e0be062ed6b1e545b88ef",
       "note": "Backend 01 — Запуск и HTTP.md",
       "functions": [
         {
           "name": "main",
-          "line": 20,
-          "end": 253
+          "line": 19,
+          "end": 278
         },
         {
           "name": "health",
-          "line": 255,
-          "end": 258
+          "line": 280,
+          "end": 283
         }
       ],
       "types": []
@@ -564,76 +879,107 @@
     },
     {
       "path": "backend/cmd/server/teacher.go",
-      "sha256": "8b86c34d190a91af11fab9ae817dbd7c87bb3aa583a70ef232c500d5fce8cf5d",
+      "sha256": "43054ace02642d2fd83f479537d0a7b31e1cccd077089293b1befa1c5b7a514f",
       "note": "Backend 05 — Банк и материалы.md",
       "functions": [
         {
           "name": "me",
-          "line": 15,
-          "end": 22
+          "line": 17,
+          "end": 24
         },
         {
           "name": "teacherList",
-          "line": 24,
-          "end": 51
+          "line": 26,
+          "end": 53
         },
         {
           "name": "groupWrite",
-          "line": 53,
-          "end": 150
+          "line": 55,
+          "end": 152
         },
         {
           "name": "teacherTasks",
-          "line": 152,
-          "end": 223
+          "line": 154,
+          "end": 265
         },
         {
           "name": "publicTasks",
-          "line": 225,
-          "end": 257
+          "line": 267,
+          "end": 318
         },
         {
           "name": "pickTeacherTasks",
-          "line": 259,
-          "end": 297
+          "line": 320,
+          "end": 358
         },
         {
           "name": "optionalTaskID",
-          "line": 299,
-          "end": 308
+          "line": 360,
+          "end": 369
         }
       ],
       "types": []
     },
     {
       "path": "backend/cmd/server/telegram.go",
-      "sha256": "375bfb8f23d0773611d3232404cfcb07a40229d54deb0dcc9a3f6b4722a153cb",
+      "sha256": "aca2232fb5a4a670515bb03526ef8b839cefed4e601bd3a3198ed0c17fa4a7de",
       "note": "Backend 11 — Telegram и почта.md",
       "functions": [
         {
           "name": "loadTelegram",
-          "line": 33,
-          "end": 61
+          "line": 27,
+          "end": 55
         },
         {
           "name": "*telegramClient.call",
-          "line": 64,
-          "end": 100
-        },
-        {
-          "name": "*telegramClient.verify",
-          "line": 112,
-          "end": 136
+          "line": 58,
+          "end": 97
         }
       ],
       "types": [
-        "telegramClient",
-        "telegramLogin"
+        "telegramClient"
+      ]
+    },
+    {
+      "path": "backend/cmd/server/telegram_connect.go",
+      "sha256": "9706b40221064745dffad7b1ebe7e03a31ef64221f4d7db5e60307f350075888",
+      "note": "Backend 11 — Telegram и почта.md",
+      "functions": [
+        {
+          "name": "*accountAPI.notifyLesson",
+          "line": 21,
+          "end": 56
+        },
+        {
+          "name": "*telegramConnections.issue",
+          "line": 68,
+          "end": 89
+        },
+        {
+          "name": "*accountAPI.startTelegramConnection",
+          "line": 107,
+          "end": 119
+        },
+        {
+          "name": "*accountAPI.consumeTelegramUpdate",
+          "line": 121,
+          "end": 147
+        },
+        {
+          "name": "*accountAPI.pollTelegramConnections",
+          "line": 149,
+          "end": 190
+        }
+      ],
+      "types": [
+        "telegramLink",
+        "telegramConnections",
+        "telegramUpdate"
       ]
     },
     {
       "path": "backend/cmd/server/worksheets.go",
-      "sha256": "949959f1e5f4bdc1db93aaefab3d7bb0a47e311e19689a9ba61fc565be693268",
+      "sha256": "641697a19d8fea2ae79a36ddb40ffbb67b8026d1099004388f01c354de36dd0f",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
@@ -644,22 +990,22 @@
         {
           "name": "worksheetAction",
           "line": 75,
-          "end": 118
+          "end": 124
         },
         {
           "name": "worksheetItems",
-          "line": 120,
-          "end": 174
+          "line": 126,
+          "end": 180
         },
         {
           "name": "pathID",
-          "line": 176,
-          "end": 183
+          "line": 182,
+          "end": 189
         },
         {
           "name": "pageParameters",
-          "line": 185,
-          "end": 202
+          "line": 191,
+          "end": 208
         }
       ],
       "types": []
@@ -707,38 +1053,43 @@
     },
     {
       "path": "backend/internal/boardhttp/handler.go",
-      "sha256": "166aebe930bbbce3317ff2b751b0874ed65f5b9d197ded3551491637b81028c1",
+      "sha256": "0c855db01fc83355e44f4eb71e678efbaf586ba161dea6c70932822c0d9c1b03",
       "note": "Backend 08 — Доска и синхронизация.md",
       "functions": [
         {
           "name": "Register",
-          "line": 24,
-          "end": 32
+          "line": 26,
+          "end": 28
+        },
+        {
+          "name": "register",
+          "line": 30,
+          "end": 43
         },
         {
           "name": "*Handler.endpoint",
-          "line": 59,
-          "end": 72
+          "line": 71,
+          "end": 84
         },
         {
           "name": "*Handler.sameOrigin",
-          "line": 74,
-          "end": 80
+          "line": 86,
+          "end": 92
         },
         {
           "name": "respond",
-          "line": 82,
-          "end": 85
+          "line": 94,
+          "end": 97
         },
         {
           "name": "handleError",
-          "line": 87,
-          "end": 99
+          "line": 99,
+          "end": 111
         },
         {
           "name": "*Handler.solve",
-          "line": 101,
-          "end": 136
+          "line": 113,
+          "end": 148
         }
       ],
       "types": [
@@ -778,6 +1129,101 @@
       "types": [
         "materialLink",
         "TaskPresentation"
+      ]
+    },
+    {
+      "path": "backend/internal/boardhttp/presentation.go",
+      "sha256": "1dd43232f514fd85592b11213b5d756f05f9054a8858a66c2697507254cc01e1",
+      "note": "Backend 08 — Доска и синхронизация.md",
+      "functions": [
+        {
+          "name": "*Handler.getPresentation",
+          "line": 19,
+          "end": 30
+        },
+        {
+          "name": "readPresentation",
+          "line": 32,
+          "end": 59
+        },
+        {
+          "name": "*Handler.attachPresentation",
+          "line": 61,
+          "end": 122
+        },
+        {
+          "name": "*Handler.selectPresentationSlide",
+          "line": 124,
+          "end": 144
+        },
+        {
+          "name": "*Handler.presentationOriginal",
+          "line": 146,
+          "end": 161
+        }
+      ],
+      "types": [
+        "presentationRenderer"
+      ]
+    },
+    {
+      "path": "backend/internal/boardhttp/presentation_render.go",
+      "sha256": "50ae0f120237c32a6b6179c774a84d0fa4ae405ece00f54b96f56849b49aab85",
+      "note": "Backend 08 — Доска и синхронизация.md",
+      "functions": [
+        {
+          "name": "validatePPTX",
+          "line": 44,
+          "end": 77
+        },
+        {
+          "name": "safePresentationPart",
+          "line": 79,
+          "end": 85
+        },
+        {
+          "name": "*pptxContents.inspect",
+          "line": 87,
+          "end": 133
+        },
+        {
+          "name": "*pptxContents.inspectElement",
+          "line": 135,
+          "end": 165
+        },
+        {
+          "name": "safePresentationTarget",
+          "line": 167,
+          "end": 178
+        },
+        {
+          "name": "xmlAttr",
+          "line": 180,
+          "end": 187
+        },
+        {
+          "name": "presentationTool",
+          "line": 189,
+          "end": 202
+        },
+        {
+          "name": "presentationProfileURL",
+          "line": 204,
+          "end": 210
+        },
+        {
+          "name": "runPresentationTool",
+          "line": 212,
+          "end": 221
+        },
+        {
+          "name": "renderPPTX",
+          "line": 223,
+          "end": 292
+        }
+      ],
+      "types": [
+        "pptxContents"
       ]
     },
     {
@@ -860,6 +1306,195 @@
       ]
     },
     {
+      "path": "backend/internal/crm/entries.go",
+      "sha256": "9a75a47e8755d6526001e7932aa575e6ad5b010fd678b25a5cff78981f491e19",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "readEntry",
+          "line": 27,
+          "end": 33
+        },
+        {
+          "name": "Store.Entries",
+          "line": 35,
+          "end": 80
+        },
+        {
+          "name": "Store.Entry",
+          "line": 82,
+          "end": 84
+        },
+        {
+          "name": "creationDigest",
+          "line": 86,
+          "end": 90
+        },
+        {
+          "name": "Store.receipt",
+          "line": 92,
+          "end": 107
+        },
+        {
+          "name": "entryArgs",
+          "line": 109,
+          "end": 114
+        },
+        {
+          "name": "Store.CreateEntry",
+          "line": 116,
+          "end": 158
+        },
+        {
+          "name": "sameStudent",
+          "line": 160,
+          "end": 165
+        },
+        {
+          "name": "Store.UpdateEntry",
+          "line": 167,
+          "end": 203
+        },
+        {
+          "name": "Store.VoidEntry",
+          "line": 205,
+          "end": 225
+        }
+      ],
+      "types": [
+        "EntriesPage"
+      ]
+    },
+    {
+      "path": "backend/internal/crm/models.go",
+      "sha256": "9fbcd24e480ab339ea0aa3442f06b11915271822a5861f8f9a4220c9a78ed667",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "ParseDate",
+          "line": 23,
+          "end": 29
+        },
+        {
+          "name": "Period.Validate",
+          "line": 31,
+          "end": 44
+        },
+        {
+          "name": "*StudentInput.validate",
+          "line": 148,
+          "end": 182
+        },
+        {
+          "name": "*EntryInput.validate",
+          "line": 220,
+          "end": 264
+        },
+        {
+          "name": "withinMoney",
+          "line": 266,
+          "end": 266
+        },
+        {
+          "name": "clean",
+          "line": 268,
+          "end": 271
+        },
+        {
+          "name": "invalid",
+          "line": 273,
+          "end": 273
+        },
+        {
+          "name": "lessonCharge",
+          "line": 275,
+          "end": 284
+        }
+      ],
+      "types": [
+        "Period",
+        "Settings",
+        "Summary",
+        "WeeklyTotals",
+        "StudentActivity",
+        "ExpenseCategory",
+        "StudentInput",
+        "Student",
+        "EntryInput",
+        "Entry"
+      ]
+    },
+    {
+      "path": "backend/internal/crm/store.go",
+      "sha256": "2b7cb88714d6f8f377249ede1c69ad61f51a3db373f7f031d6ce0c2acc0805c7",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "storageError",
+          "line": 14,
+          "end": 30
+        },
+        {
+          "name": "Store.SaveSettings",
+          "line": 32,
+          "end": 43
+        },
+        {
+          "name": "Store.Summary",
+          "line": 45,
+          "end": 157
+        }
+      ],
+      "types": [
+        "Store"
+      ]
+    },
+    {
+      "path": "backend/internal/crm/students.go",
+      "sha256": "c95e628e53c7542cc25aa610c3ce70271d8181dc08221c857bf7e672555a5aba",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "readStudent",
+          "line": 34,
+          "end": 41
+        },
+        {
+          "name": "Store.Students",
+          "line": 43,
+          "end": 67
+        },
+        {
+          "name": "Store.Student",
+          "line": 69,
+          "end": 76
+        },
+        {
+          "name": "studentArgs",
+          "line": 78,
+          "end": 83
+        },
+        {
+          "name": "Store.CreateStudent",
+          "line": 90,
+          "end": 101
+        },
+        {
+          "name": "Store.UpdateStudent",
+          "line": 103,
+          "end": 140
+        },
+        {
+          "name": "Store.studentRate",
+          "line": 142,
+          "end": 151
+        }
+      ],
+      "types": [
+        "StudentsPage"
+      ]
+    },
+    {
       "path": "backend/internal/db/account_security.go",
       "sha256": "27f104dcff895068722a20dd9ed84d68f1dabf26d8e15ff78a740fc93caa5034",
       "note": "Backend 03 — Аккаунт и безопасность.md",
@@ -937,8 +1572,63 @@
       ]
     },
     {
+      "path": "backend/internal/db/admin.go",
+      "sha256": "a31a6700297302728484cf54fdc9d5ba022f4af3e60b2420cebc2df68f8b2fd3",
+      "note": "Backend 03 — Аккаунт и безопасность.md",
+      "functions": [
+        {
+          "name": "*DB.CreateAdmin",
+          "line": 14,
+          "end": 25
+        },
+        {
+          "name": "*DB.AdminUserCounts",
+          "line": 37,
+          "end": 55
+        },
+        {
+          "name": "*DB.AdminUsers",
+          "line": 57,
+          "end": 77
+        },
+        {
+          "name": "*DB.AdminUser",
+          "line": 79,
+          "end": 87
+        },
+        {
+          "name": "*DB.HasAnotherActiveAdmin",
+          "line": 91,
+          "end": 95
+        },
+        {
+          "name": "*DB.ChangeAdminAccount",
+          "line": 100,
+          "end": 104
+        },
+        {
+          "name": "*DB.ReplaceUserPasswordAsAdmin",
+          "line": 108,
+          "end": 121
+        },
+        {
+          "name": "*DB.withAdminAccountChange",
+          "line": 123,
+          "end": 145
+        },
+        {
+          "name": "changeAdminAccount",
+          "line": 147,
+          "end": 191
+        }
+      ],
+      "types": [
+        "AdminUser"
+      ]
+    },
+    {
       "path": "backend/internal/db/assignments.go",
-      "sha256": "dfe70a449b10d12e68d7c09741a17255e9db53d716db239bab2c980d2febbcc2",
+      "sha256": "9f115ac446c4c9cf95b0c3d8397c05a13a25d0fa07fac0f78a1f995e2580eec1",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [
         {
@@ -959,119 +1649,119 @@
         {
           "name": "assignmentForActor",
           "line": 64,
-          "end": 79
+          "end": 88
         },
         {
           "name": "runnableAssignment",
-          "line": 81,
-          "end": 101
+          "line": 90,
+          "end": 110
         },
         {
           "name": "sameDue",
-          "line": 103,
-          "end": 105
+          "line": 112,
+          "end": 114
         },
         {
           "name": "sameGroup",
-          "line": 106,
-          "end": 106
+          "line": 115,
+          "end": 115
         },
         {
           "name": "*DB.AssignWorksheet",
-          "line": 109,
-          "end": 118
+          "line": 118,
+          "end": 127
         },
         {
           "name": "*DB.AssignWorksheetToGroup",
-          "line": 121,
-          "end": 126
+          "line": 130,
+          "end": 135
         },
         {
           "name": "*DB.distributeWorksheet",
-          "line": 128,
-          "end": 232
+          "line": 137,
+          "end": 248
         },
         {
           "name": "*DB.GetAssignment",
-          "line": 234,
-          "end": 256
+          "line": 250,
+          "end": 272
         },
         {
           "name": "*DB.ListStudentAssignments",
-          "line": 258,
-          "end": 260
+          "line": 274,
+          "end": 276
         },
         {
           "name": "*DB.ListStudentAssignmentsByTab",
-          "line": 261,
-          "end": 263
+          "line": 277,
+          "end": 279
         },
         {
           "name": "*DB.ListTeacherAssignments",
-          "line": 264,
-          "end": 266
+          "line": 280,
+          "end": 282
         },
         {
           "name": "*DB.listAssignments",
-          "line": 267,
-          "end": 331
+          "line": 283,
+          "end": 347
         },
         {
           "name": "*DB.SetAssignmentStatus",
-          "line": 333,
-          "end": 348
+          "line": 349,
+          "end": 364
         },
         {
           "name": "*DB.CloseAssignment",
-          "line": 350,
-          "end": 352
+          "line": 366,
+          "end": 368
         },
         {
           "name": "*DB.UpdateAssignmentDeadline",
-          "line": 354,
-          "end": 366
+          "line": 370,
+          "end": 382
         },
         {
           "name": "scanAttempt",
-          "line": 369,
-          "end": 376
+          "line": 385,
+          "end": 392
         },
         {
           "name": "attemptForActor",
-          "line": 378,
-          "end": 389
+          "line": 394,
+          "end": 405
         },
         {
           "name": "createAttempt",
-          "line": 391,
-          "end": 408
+          "line": 407,
+          "end": 424
         },
         {
           "name": "*DB.StartOrResumeAttempt",
-          "line": 410,
-          "end": 441
+          "line": 426,
+          "end": 457
         },
         {
           "name": "*DB.ReopenAttempt",
-          "line": 444,
-          "end": 471
+          "line": 460,
+          "end": 487
         },
         {
           "name": "*DB.GetAttempt",
-          "line": 473,
-          "end": 480
+          "line": 489,
+          "end": 496
         },
         {
           "name": "*DB.ListAssignmentAttempts",
-          "line": 482,
-          "end": 506
+          "line": 498,
+          "end": 522
         }
       ],
       "types": []
     },
     {
       "path": "backend/internal/db/attempt_answers.go",
-      "sha256": "6d402aa86994473e41d796857fe804030016a31c218d61f6c5709ff9da0bd2e6",
+      "sha256": "86b05459bca2868404e66d20b3d8870ba255794c82721d74a1e27e72c69cd883",
       "note": "Backend 07 — Домашняя работа и проверка.md",
       "functions": [
         {
@@ -1097,42 +1787,42 @@
         {
           "name": "*DB.SubmitAttempt",
           "line": 92,
-          "end": 123
+          "end": 130
         },
         {
           "name": "teacherAttempt",
-          "line": 125,
-          "end": 134
+          "line": 132,
+          "end": 141
         },
         {
           "name": "*DB.AutoGradeAnswer",
-          "line": 137,
-          "end": 165
+          "line": 144,
+          "end": 172
         },
         {
           "name": "scoreMinor",
-          "line": 167,
-          "end": 185
+          "line": 174,
+          "end": 192
         },
         {
           "name": "*DB.ReviewAnswer",
-          "line": 188,
-          "end": 224
+          "line": 195,
+          "end": 231
         },
         {
           "name": "*DB.PublishAttemptResult",
-          "line": 226,
-          "end": 249
+          "line": 233,
+          "end": 256
         },
         {
           "name": "*DB.GetAttemptAnswers",
-          "line": 252,
-          "end": 297
+          "line": 259,
+          "end": 304
         },
         {
           "name": "*DB.GetTeacherLiveState",
-          "line": 300,
-          "end": 349
+          "line": 307,
+          "end": 356
         }
       ],
       "types": []
@@ -1194,64 +1884,112 @@
       "types": []
     },
     {
+      "path": "backend/internal/db/board_presentations.go",
+      "sha256": "e980b8ee9fe969886e6ff54d1e2f8a5bf9dc47bdbed24519cb163d07c9ebb7c0",
+      "note": "Backend 08 — Доска и синхронизация.md",
+      "functions": [
+        {
+          "name": "boardPresentationState",
+          "line": 48,
+          "end": 61
+        },
+        {
+          "name": "*DB.GetBoardPresentation",
+          "line": 63,
+          "end": 65
+        },
+        {
+          "name": "*DB.GetBoardPresentationOriginal",
+          "line": 67,
+          "end": 74
+        },
+        {
+          "name": "ValidBoardPresentationFilename",
+          "line": 76,
+          "end": 81
+        },
+        {
+          "name": "slideBackground",
+          "line": 83,
+          "end": 101
+        },
+        {
+          "name": "*DB.AttachBoardPresentation",
+          "line": 103,
+          "end": 163
+        },
+        {
+          "name": "*DB.SelectBoardPresentationSlide",
+          "line": 165,
+          "end": 197
+        }
+      ],
+      "types": [
+        "BoardPresentationSlide",
+        "BoardPresentation",
+        "BoardPresentationState",
+        "boardDisplayQuery"
+      ]
+    },
+    {
       "path": "backend/internal/db/boards.go",
-      "sha256": "58606cc4faa6922dd89010c9cf573d2f801520a3d0b2b7e4028afa1587603dbc",
+      "sha256": "89b952e3f0259cd4c3784aa20622014991d0f5f84e8c40707837c394d3cd2291",
       "note": "Backend 08 — Доска и синхронизация.md",
       "functions": [
         {
           "name": "boardEditable",
-          "line": 69,
-          "end": 86
+          "line": 70,
+          "end": 87
         },
         {
           "name": "*DB.GetSolveAttempt",
-          "line": 88,
-          "end": 146
+          "line": 89,
+          "end": 149
         },
         {
           "name": "findOrCreateBoard",
-          "line": 149,
-          "end": 160
+          "line": 152,
+          "end": 163
         },
         {
           "name": "lockBoardAttempt",
-          "line": 162,
-          "end": 172
+          "line": 165,
+          "end": 175
         },
         {
           "name": "*DB.GetBoardMeta",
-          "line": 192,
-          "end": 197
-        },
-        {
-          "name": "*DB.GetBoard",
           "line": 199,
           "end": 204
         },
         {
-          "name": "*DB.ApplyBoardOperation",
+          "name": "*DB.GetBoard",
           "line": 206,
-          "end": 301
+          "end": 211
+        },
+        {
+          "name": "*DB.ApplyBoardOperation",
+          "line": 213,
+          "end": 318
         },
         {
           "name": "parseBoardElement",
-          "line": 312,
-          "end": 338
-        },
-        {
-          "name": "parseBoardChanges",
-          "line": 340,
+          "line": 329,
           "end": 355
         },
         {
-          "name": "applyElements",
+          "name": "parseBoardChanges",
           "line": 357,
-          "end": 388
+          "end": 372
+        },
+        {
+          "name": "applyElements",
+          "line": 374,
+          "end": 405
         },
         {
           "name": "compactBoardRevisions",
-          "line": 392,
-          "end": 409
+          "line": 409,
+          "end": 426
         }
       ],
       "types": [
@@ -1267,7 +2005,7 @@
     },
     {
       "path": "backend/internal/db/dashboard.go",
-      "sha256": "bc09b162ccb4233815b5e2e1cc6e178fb98e06a5a81286b74347067d907af7ae",
+      "sha256": "9d347b2974c4730eb8d4fc5050c8918550121093cc8713074977bd7887f484f5",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
@@ -1299,6 +2037,62 @@
       ],
       "types": [
         "DB"
+      ]
+    },
+    {
+      "path": "backend/internal/db/google_calendar.go",
+      "sha256": "222e730120189c76a5a047d8d89d8df87ee5c5795efb89a88d96d705bb8384d5",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "*DB.GoogleCalendarConnection",
+          "line": 21,
+          "end": 28
+        },
+        {
+          "name": "*DB.BeginGoogleCalendarOAuth",
+          "line": 30,
+          "end": 37
+        },
+        {
+          "name": "*DB.ClaimGoogleCalendarOAuth",
+          "line": 39,
+          "end": 46
+        },
+        {
+          "name": "*DB.FinishGoogleCalendarOAuth",
+          "line": 48,
+          "end": 68
+        },
+        {
+          "name": "*DB.DisconnectGoogleCalendar",
+          "line": 70,
+          "end": 78
+        },
+        {
+          "name": "*DB.GoogleCalendarLocalBusy",
+          "line": 80,
+          "end": 91
+        },
+        {
+          "name": "*DB.GoogleCalendarExportRevision",
+          "line": 93,
+          "end": 103
+        },
+        {
+          "name": "*DB.RequestGoogleCalendarExport",
+          "line": 106,
+          "end": 118
+        },
+        {
+          "name": "*DB.SyncGoogleCalendarExport",
+          "line": 121,
+          "end": 144
+        }
+      ],
+      "types": [
+        "CalendarInterval",
+        "GoogleCalendarConnection"
       ]
     },
     {
@@ -1373,7 +2167,7 @@
     },
     {
       "path": "backend/internal/db/homework.go",
-      "sha256": "0df01ab244b131ac42f8d3da89c2c26ffef3b58aea7cce1f2a3a94844abe8fa6",
+      "sha256": "44ba5375d221218ae669b0e0799a71985069eccd1f6ca825d0365fcb61beda7b",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
@@ -1392,6 +2186,44 @@
         "HomeworkRow",
         "HomeworkFilter",
         "HomeworkPage"
+      ]
+    },
+    {
+      "path": "backend/internal/db/import_runs.go",
+      "sha256": "67d73be7d24182b5024dfdbb1d1cbfe30e013c9b1ad1910e262a7352873e9f9b",
+      "note": "Backend 10 — Импорт заданий.md",
+      "functions": [
+        {
+          "name": "*ImportReport.Saved",
+          "line": 21,
+          "end": 27
+        },
+        {
+          "name": "*ImportReport.Issue",
+          "line": 29,
+          "end": 34
+        },
+        {
+          "name": "*DB.TrackImport",
+          "line": 36,
+          "end": 58
+        },
+        {
+          "name": "*DB.AdminBankCounts",
+          "line": 74,
+          "end": 93
+        },
+        {
+          "name": "*DB.AdminImportRuns",
+          "line": 95,
+          "end": 113
+        }
+      ],
+      "types": [
+        "ImportIssue",
+        "ImportReport",
+        "AdminImportRun",
+        "AdminBankCounts"
       ]
     },
     {
@@ -1438,6 +2270,125 @@
       "types": []
     },
     {
+      "path": "backend/internal/db/journal.go",
+      "sha256": "0099a485e01b750afb8a64509fca78e03fa03b776f8abe0d8d751f4d37f6aed3",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "*DB.ListJournalStudents",
+          "line": 91,
+          "end": 99
+        },
+        {
+          "name": "journalRows",
+          "line": 101,
+          "end": 107
+        },
+        {
+          "name": "*DB.UpdateJournalProfile",
+          "line": 109,
+          "end": 137
+        },
+        {
+          "name": "journalLockLesson",
+          "line": 145,
+          "end": 148
+        },
+        {
+          "name": "*DB.GetJournal",
+          "line": 166,
+          "end": 210
+        },
+        {
+          "name": "*DB.UpdateJournalLesson",
+          "line": 212,
+          "end": 237
+        },
+        {
+          "name": "validJournalStatus",
+          "line": 239,
+          "end": 241
+        },
+        {
+          "name": "validJournalPayment",
+          "line": 243,
+          "end": 245
+        },
+        {
+          "name": "*DB.PatchJournalLessons",
+          "line": 247,
+          "end": 289
+        },
+        {
+          "name": "ensureJournalEntry",
+          "line": 291,
+          "end": 294
+        }
+      ],
+      "types": [
+        "JournalStudent",
+        "JournalProfileInput",
+        "JournalLessonInput",
+        "JournalLessonRevision",
+        "JournalLessonPatch",
+        "JournalMaterial",
+        "JournalLesson",
+        "JournalHomeworkOption",
+        "JournalView"
+      ]
+    },
+    {
+      "path": "backend/internal/db/journal_cover.go",
+      "sha256": "77d8cabdbaf998d3c9dca36a65482230db113572a17b5a627da8c03082a42d55",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "*DB.SetJournalCover",
+          "line": 11,
+          "end": 30
+        },
+        {
+          "name": "*DB.ReadJournalCover",
+          "line": 32,
+          "end": 42
+        },
+        {
+          "name": "*DB.ResetJournalCover",
+          "line": 44,
+          "end": 50
+        }
+      ],
+      "types": []
+    },
+    {
+      "path": "backend/internal/db/journal_materials.go",
+      "sha256": "0162d867bd73083d5eecc8fa28353ffadc5f94b1f102d8a3afe89facea432ebd",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "journalFileInfo",
+          "line": 16,
+          "end": 46
+        },
+        {
+          "name": "*DB.AddJournalMaterial",
+          "line": 48,
+          "end": 72
+        },
+        {
+          "name": "*DB.ShareJournalMaterial",
+          "line": 74,
+          "end": 85
+        },
+        {
+          "name": "*DB.ReadJournalMaterial",
+          "line": 87,
+          "end": 96
+        }
+      ],
+      "types": []
+    },
+    {
       "path": "backend/internal/db/learning_models.go",
       "sha256": "4d3821b8da8cd086d126608b3d875ed53bc30a30880936971200a272ca4811e4",
       "note": "Backend 07 — Домашняя работа и проверка.md",
@@ -1453,59 +2404,124 @@
       ]
     },
     {
+      "path": "backend/internal/db/lesson_room.go",
+      "sha256": "4c5606e1a1bae0d16ed285944d1fcb6dc398cd07b2e2e93b5286471168b2b067",
+      "note": "Backend 09 — Статистика календарь workspace.md",
+      "functions": [
+        {
+          "name": "authorizedLessonRoom",
+          "line": 55,
+          "end": 64
+        },
+        {
+          "name": "lessonLearners",
+          "line": 66,
+          "end": 78
+        },
+        {
+          "name": "*DB.GetLessonRoom",
+          "line": 91,
+          "end": 109
+        },
+        {
+          "name": "scanLessonActivity",
+          "line": 111,
+          "end": 115
+        },
+        {
+          "name": "*DB.StartLesson",
+          "line": 117,
+          "end": 129
+        },
+        {
+          "name": "*DB.AddLessonActivity",
+          "line": 131,
+          "end": 173
+        },
+        {
+          "name": "lessonActivityDistribution",
+          "line": 176,
+          "end": 198
+        },
+        {
+          "name": "createLessonWorksheet",
+          "line": 200,
+          "end": 217
+        }
+      ],
+      "types": [
+        "LessonActivity",
+        "LessonRoom",
+        "LessonActivityInput"
+      ]
+    },
+    {
+      "path": "backend/internal/db/lesson_telegram.go",
+      "sha256": "935f5b57510c7e8287f28f7e03cfaa6e5c8da4140779836ab20a8efa5d845a51",
+      "note": "Backend 11 — Telegram и почта.md",
+      "functions": [
+        {
+          "name": "*DB.LessonTelegramRecipients",
+          "line": 8,
+          "end": 31
+        }
+      ],
+      "types": []
+    },
+    {
       "path": "backend/internal/db/lessons.go",
-      "sha256": "a5c9bdeec5fc47434327b526f29c83f208b26227b8d2ae5e7d2aa2227f4951eb",
+      "sha256": "b4613a6dccdc69405d7c2ebd8897fd3e286af4b74562533d2640e32f905039c9",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
           "name": "scanLesson",
-          "line": 39,
-          "end": 53
+          "line": 40,
+          "end": 55
         },
         {
           "name": "*DB.ListTeacherLessons",
-          "line": 55,
-          "end": 59
+          "line": 57,
+          "end": 61
         },
         {
           "name": "*DB.ListStudentLessons",
-          "line": 61,
-          "end": 69
+          "line": 63,
+          "end": 71
         },
         {
           "name": "*DB.listLessons",
-          "line": 71,
-          "end": 87
+          "line": 73,
+          "end": 89
         },
         {
           "name": "*DB.GetTeacherLesson",
-          "line": 89,
-          "end": 97
+          "line": 91,
+          "end": 99
         },
         {
           "name": "getTeacherLesson",
-          "line": 99,
-          "end": 101
+          "line": 101,
+          "end": 103
         },
         {
           "name": "*DB.CreateLesson",
-          "line": 103,
-          "end": 105
+          "line": 105,
+          "end": 107
         },
         {
           "name": "*DB.UpdateLesson",
-          "line": 107,
-          "end": 112
+          "line": 109,
+          "end": 114
         },
         {
           "name": "*DB.saveLesson",
-          "line": 114,
-          "end": 181
+          "line": 116,
+          "end": 187
         },
         {
           "name": "lessonRecipients",
-          "line": 183,
-          "end": 215
+          "line": 189,
+          "end": 221
         }
       ],
       "types": [
@@ -1515,7 +2531,7 @@
     },
     {
       "path": "backend/internal/db/models.go",
-      "sha256": "47b2800d33576221b5940115e041a89c4fd2a63875cf80ccd9930ffb0d280223",
+      "sha256": "8f8d46c2fa69f8567674cef0dbcf29502f733a982776bb055b1d1b10f942bf17",
       "note": "Backend 05 — Банк и материалы.md",
       "functions": [
         {
@@ -1532,14 +2548,32 @@
       ]
     },
     {
+      "path": "backend/internal/db/reminders.go",
+      "sha256": "2686d6a7261910aa65f75113b694995e92f529e8aed22dfc1cf29631ca550131",
+      "note": "Backend 11 — Telegram и почта.md",
+      "functions": [
+        {
+          "name": "*DB.ReserveReminder",
+          "line": 10,
+          "end": 39
+        },
+        {
+          "name": "*DB.FinishReminder",
+          "line": 41,
+          "end": 45
+        }
+      ],
+      "types": []
+    },
+    {
       "path": "backend/internal/db/result_summary.go",
-      "sha256": "f3b274cc3976e009206ae14739789f335b8388b074f7f2cec7021d109b472b60",
+      "sha256": "9003f1e4e0a91f0b0dcc7857ee633833e57a36c483e03242b4a7f65ac77a6585",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
           "name": "*DB.GetResultSummary",
-          "line": 84,
-          "end": 206
+          "line": 95,
+          "end": 227
         }
       ],
       "types": [
@@ -1550,23 +2584,24 @@
         "ResultHistoryEntry",
         "ResultSummary",
         "ResultDay",
-        "ResultWeek"
+        "ResultWeek",
+        "ResultActivityDay"
       ]
     },
     {
       "path": "backend/internal/db/task_blocks.go",
-      "sha256": "55e0325a83aca30bc8255b8093ff0a26f5efacfc73005aac2f3503341be34f9f",
+      "sha256": "b7d211e2f01f6128c2e46fcb1c9bc54685e242b88fc984cbe26dd8add5704129",
       "note": "Backend 05 — Банк и материалы.md",
       "functions": [
         {
           "name": "taskBlock",
-          "line": 29,
-          "end": 61
+          "line": 31,
+          "end": 63
         },
         {
           "name": "*DB.TaskRelatedBlocks",
-          "line": 63,
-          "end": 122
+          "line": 65,
+          "end": 124
         }
       ],
       "types": [
@@ -1577,32 +2612,48 @@
     },
     {
       "path": "backend/internal/db/task_catalog.go",
-      "sha256": "2c5df53152b39051ea0be0b0187f47052191ca54331cfec1dc2f0db14d4e0faf",
+      "sha256": "8e5e718716222163ea80b724cecd57dbd5def00de466016ebc1aacd105b246a0",
       "note": "Backend 05 — Банк и материалы.md",
       "functions": [
         {
           "name": "*DB.ListTasks",
-          "line": 24,
-          "end": 26
+          "line": 25,
+          "end": 27
+        },
+        {
+          "name": "OGEMathSubtype",
+          "line": 37,
+          "end": 49
+        },
+        {
+          "name": "*DB.ListOGEMathSubtypes",
+          "line": 51,
+          "end": 68
+        },
+        {
+          "name": "*DB.ListOGEMathSubtypeOptions",
+          "line": 75,
+          "end": 93
         },
         {
           "name": "*DB.ListTaskCatalog",
-          "line": 33,
-          "end": 74
+          "line": 97,
+          "end": 146
         },
         {
           "name": "taskReadLimit",
-          "line": 76,
-          "end": 81
+          "line": 148,
+          "end": 153
         },
         {
           "name": "*DB.queryFilteredTasks",
-          "line": 83,
-          "end": 91
+          "line": 155,
+          "end": 163
         }
       ],
       "types": [
-        "TaskCatalogPage"
+        "TaskCatalogPage",
+        "OGEMathSubtypeOption"
       ]
     },
     {
@@ -1655,118 +2706,123 @@
     },
     {
       "path": "backend/internal/db/tasks.go",
-      "sha256": "2c9b79f737326951d7d921e42bacdeb6bb927b72759f535ce68a9fb974f7a235",
+      "sha256": "b7d12b784b7099459c062934d1a8f1107eb3e1b4a36ef77fb7415e14ef469f03",
       "note": "Backend 05 — Банк и материалы.md",
       "functions": [
         {
           "name": "validateTask",
-          "line": 51,
-          "end": 66
+          "line": 62,
+          "end": 77
         },
         {
           "name": "prepareTask",
-          "line": 69,
-          "end": 82
-        },
-        {
-          "name": "validateAndPrepareAllTasks",
-          "line": 85,
+          "line": 80,
           "end": 93
         },
         {
+          "name": "validateAndPrepareAllTasks",
+          "line": 96,
+          "end": 104
+        },
+        {
           "name": "buildTaskArgs",
-          "line": 95,
-          "end": 103
+          "line": 106,
+          "end": 114
         },
         {
           "name": "buildBatch",
-          "line": 105,
-          "end": 111
+          "line": 116,
+          "end": 122
         },
         {
           "name": "executeBatch",
-          "line": 114,
-          "end": 125
+          "line": 125,
+          "end": 139
         },
         {
           "name": "scanTask",
-          "line": 128,
-          "end": 142
+          "line": 142,
+          "end": 156
         },
         {
           "name": "rowsToTasks",
-          "line": 144,
-          "end": 160
+          "line": 158,
+          "end": 174
         },
         {
           "name": "validateArtifactKey",
-          "line": 164,
-          "end": 172
+          "line": 178,
+          "end": 186
         },
         {
           "name": "validateArtifactType",
-          "line": 179,
-          "end": 184
+          "line": 193,
+          "end": 198
         },
         {
           "name": "validateArtifactStatus",
-          "line": 191,
-          "end": 196
+          "line": 205,
+          "end": 210
         },
         {
           "name": "isUniqueViolation",
-          "line": 198,
-          "end": 201
+          "line": 212,
+          "end": 215
         },
         {
           "name": "*DB.AddTask",
-          "line": 204,
-          "end": 232
+          "line": 218,
+          "end": 246
         },
         {
           "name": "*DB.AddTasks",
-          "line": 235,
-          "end": 262
+          "line": 249,
+          "end": 252
+        },
+        {
+          "name": "*DB.AddTasksWithResults",
+          "line": 254,
+          "end": 282
         },
         {
           "name": "*DB.GetTask",
-          "line": 265,
-          "end": 283
+          "line": 285,
+          "end": 303
         },
         {
           "name": "*DB.GetTasksByIDs",
-          "line": 286,
-          "end": 305
+          "line": 306,
+          "end": 325
         },
         {
           "name": "*DB.CreatePendingArtifact",
-          "line": 309,
-          "end": 343
+          "line": 329,
+          "end": 363
         },
         {
           "name": "*DB.CompleteArtifact",
-          "line": 348,
-          "end": 384
+          "line": 368,
+          "end": 404
         },
         {
           "name": "*DB.UpdateArtifactStatus",
-          "line": 386,
-          "end": 412
+          "line": 407,
+          "end": 433
         },
         {
           "name": "*DB.MarkExternal",
-          "line": 416,
-          "end": 449
+          "line": 437,
+          "end": 470
         },
         {
           "name": "*DB.FailArtifact",
-          "line": 452,
-          "end": 475
+          "line": 473,
+          "end": 496
         },
         {
           "name": "*DB.GetArtifactsByVersionID",
-          "line": 478,
-          "end": 515
+          "line": 499,
+          "end": 536
         }
       ],
       "types": []
@@ -1809,53 +2865,53 @@
     },
     {
       "path": "backend/internal/db/teacher_people.go",
-      "sha256": "82ad7bdfeda4d9959c2bea30e624a01555a95cecd9e8795b797472ff56cab61f",
+      "sha256": "9babe5821cca5e23d46ec0a07a514d1bf7d28cb799e7fbfcf178c3889d2e2593",
       "note": "Backend 04 — Ученики и группы.md",
       "functions": [
         {
           "name": "scanStudentCard",
-          "line": 34,
-          "end": 41
+          "line": 36,
+          "end": 43
         },
         {
           "name": "*DB.GetStudentCard",
-          "line": 43,
-          "end": 46
+          "line": 45,
+          "end": 58
         },
         {
           "name": "*DB.UpdateStudentCard",
-          "line": 48,
-          "end": 57
+          "line": 60,
+          "end": 69
         },
         {
           "name": "*DB.CreateTeacherStudent",
-          "line": 59,
-          "end": 84
+          "line": 71,
+          "end": 96
         },
         {
           "name": "validGroupExam",
-          "line": 86,
-          "end": 86
+          "line": 98,
+          "end": 98
         },
         {
           "name": "*DB.CreateGroupWithMembers",
-          "line": 89,
-          "end": 132
+          "line": 101,
+          "end": 144
         },
         {
           "name": "*DB.UpdateGroupWithExam",
-          "line": 134,
-          "end": 149
+          "line": 146,
+          "end": 161
         },
         {
           "name": "*DB.ListTeacherBoardCards",
-          "line": 160,
-          "end": 189
+          "line": 172,
+          "end": 201
         },
         {
           "name": "*DB.ListGroupWork",
-          "line": 205,
-          "end": 239
+          "line": 217,
+          "end": 251
         }
       ],
       "types": [
@@ -2028,7 +3084,7 @@
     },
     {
       "path": "backend/internal/db/worksheet_drafts.go",
-      "sha256": "a98be9e1916d228d2a05ce66d9468c459e870117a41078bcfe184106153af3ee",
+      "sha256": "24c980eea6852b9007f79754999eaf14b9ed71c32d268cd3546a32d361437e36",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
@@ -2039,7 +3095,17 @@
         {
           "name": "*DB.GetWorksheetDraft",
           "line": 116,
-          "end": 138
+          "end": 118
+        },
+        {
+          "name": "*DB.GetWorksheetEditor",
+          "line": 121,
+          "end": 123
+        },
+        {
+          "name": "*DB.getWorksheetTasks",
+          "line": 125,
+          "end": 147
         }
       ],
       "types": [
@@ -2050,113 +3116,124 @@
     },
     {
       "path": "backend/internal/db/worksheets.go",
-      "sha256": "2b87880f50f27781a6940ef7a025333ab72f190dce9620c32eb6226ccb8872c7",
+      "sha256": "77675a5182cd174d23da693d7568b73e4661be99b13525804e33efbb446ed1d4",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
           "name": "scanWorksheet",
-          "line": 57,
-          "end": 61
+          "line": 58,
+          "end": 62
         },
         {
           "name": "worksheetError",
-          "line": 63,
-          "end": 77
+          "line": 64,
+          "end": 78
         },
         {
           "name": "worksheetText",
-          "line": 79,
-          "end": 86
+          "line": 80,
+          "end": 87
         },
         {
           "name": "worksheetIDs",
-          "line": 88,
-          "end": 93
+          "line": 89,
+          "end": 94
         },
         {
           "name": "*DB.CreateWorksheet",
-          "line": 96,
-          "end": 105
+          "line": 97,
+          "end": 106
         },
         {
           "name": "*DB.GetWorksheet",
-          "line": 108,
-          "end": 113
+          "line": 109,
+          "end": 114
         },
         {
           "name": "*DB.ListWorksheets",
-          "line": 116,
-          "end": 118
+          "line": 117,
+          "end": 119
         },
         {
           "name": "*DB.ListFilteredWorksheets",
-          "line": 120,
-          "end": 153
+          "line": 121,
+          "end": 166
         },
         {
           "name": "*DB.mutateWorksheet",
-          "line": 155,
-          "end": 178
+          "line": 168,
+          "end": 191
+        },
+        {
+          "name": "*DB.DeleteWorksheet",
+          "line": 193,
+          "end": 205
+        },
+        {
+          "name": "*DB.CountTeacherWorksheets",
+          "line": 214,
+          "end": 223
         },
         {
           "name": "*DB.UpdateWorksheet",
-          "line": 181,
-          "end": 201
-        },
-        {
-          "name": "*DB.PublishWorksheet",
-          "line": 204,
-          "end": 214
-        },
-        {
-          "name": "*DB.ArchiveWorksheet",
-          "line": 217,
-          "end": 225
-        },
-        {
-          "name": "*DB.CloneWorksheet",
-          "line": 228,
+          "line": 226,
           "end": 246
         },
         {
+          "name": "*DB.PublishWorksheet",
+          "line": 249,
+          "end": 259
+        },
+        {
+          "name": "*DB.ArchiveWorksheet",
+          "line": 262,
+          "end": 270
+        },
+        {
+          "name": "*DB.CloneWorksheet",
+          "line": 273,
+          "end": 291
+        },
+        {
           "name": "*DB.UpdateWorksheetItem",
-          "line": 251,
-          "end": 269
+          "line": 296,
+          "end": 314
         },
         {
           "name": "*DB.AddWorksheetItem",
-          "line": 272,
-          "end": 303
+          "line": 317,
+          "end": 348
         },
         {
           "name": "*DB.ListWorksheetItems",
-          "line": 306,
-          "end": 328
+          "line": 351,
+          "end": 373
         },
         {
           "name": "*DB.RemoveWorksheetItem",
-          "line": 331,
-          "end": 346
+          "line": 376,
+          "end": 391
         },
         {
           "name": "*DB.ReorderWorksheetItems",
-          "line": 349,
-          "end": 374
+          "line": 394,
+          "end": 419
         },
         {
           "name": "publishWorksheet",
-          "line": 376,
-          "end": 394
+          "line": 421,
+          "end": 439
         }
       ],
       "types": [
         "Worksheet",
-        "WorksheetItem"
+        "WorksheetItem",
+        "WorksheetCounts"
       ]
     },
     {
       "path": "backend/internal/db/workspace.go",
-      "sha256": "e7c290a47c1efded7ef39e32eeeaa097f9e98d0ab20cdd7cac03f3a27f305526",
+      "sha256": "05cee26efa66f3c70b0e3588f5bf17b62a355115bc47e89370b890b5f47c7250",
       "note": "Backend 09 — Статистика календарь workspace.md",
       "functions": [
         {
@@ -2177,42 +3254,52 @@
         {
           "name": "workspaceFileInfo",
           "line": 119,
-          "end": 147
+          "end": 121
+        },
+        {
+          "name": "boundedWorkspaceFileInfo",
+          "line": 123,
+          "end": 150
+        },
+        {
+          "name": "workspaceFileName",
+          "line": 152,
+          "end": 159
         },
         {
           "name": "scanWorkspaceItem",
-          "line": 149,
-          "end": 167
+          "line": 161,
+          "end": 179
         },
         {
           "name": "*DB.ListWorkspaceItems",
-          "line": 169,
-          "end": 192
+          "line": 181,
+          "end": 204
         },
         {
           "name": "*DB.GetWorkspaceItem",
-          "line": 194,
-          "end": 203
+          "line": 206,
+          "end": 215
         },
         {
           "name": "*DB.CreateWorkspaceItem",
-          "line": 205,
-          "end": 217
+          "line": 217,
+          "end": 229
         },
         {
           "name": "*DB.UpdateWorkspaceItem",
-          "line": 219,
-          "end": 245
+          "line": 231,
+          "end": 257
         },
         {
           "name": "*DB.CreateWorkspaceFile",
-          "line": 247,
-          "end": 264
+          "line": 259,
+          "end": 276
         },
         {
           "name": "*DB.ReadWorkspaceFile",
-          "line": 266,
-          "end": 274
+          "line": 278,
+          "end": 286
         }
       ],
       "types": [
@@ -2433,7 +3520,7 @@
     },
     {
       "path": "backend/internal/worksheetdata/dto.go",
-      "sha256": "3373ccb346a5485bdc5dbeefbf159d1f7c8bef052cf96005235666f3dcc8f189",
+      "sha256": "fd36753f08930880c115e8b93e123c2f9f45678eeb2e117f0d05e62d664faeed",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [],
       "types": [
@@ -2451,7 +3538,7 @@
     },
     {
       "path": "backend/internal/worksheetdata/service.go",
-      "sha256": "17410099760ad8775207950e9391c43d8e1062953f3fe6f76210d6ce0770b215",
+      "sha256": "a8882d6385692ad4f67dbe5f50e71bfd63a9e7b2fa90c5232fdd8919142f9d41",
       "note": "Backend 06 — Варианты и конструктор.md",
       "functions": [
         {
@@ -2477,62 +3564,62 @@
         {
           "name": "*Service.ListFilteredWorksheets",
           "line": 44,
-          "end": 54
+          "end": 58
         },
         {
           "name": "*Service.UpdateWorksheet",
-          "line": 57,
-          "end": 59
+          "line": 61,
+          "end": 63
         },
         {
           "name": "*Service.PublishWorksheet",
-          "line": 62,
-          "end": 71
+          "line": 66,
+          "end": 75
         },
         {
           "name": "*Service.ArchiveWorksheet",
-          "line": 74,
-          "end": 76
+          "line": 78,
+          "end": 80
         },
         {
           "name": "*Service.CloneWorksheet",
-          "line": 79,
-          "end": 85
+          "line": 83,
+          "end": 89
         },
         {
           "name": "*Service.AddWorksheetItem",
-          "line": 88,
-          "end": 100
+          "line": 92,
+          "end": 104
         },
         {
           "name": "*Service.UpdateWorksheetItem",
-          "line": 103,
-          "end": 105
+          "line": 107,
+          "end": 109
         },
         {
           "name": "*Service.RemoveWorksheetItem",
-          "line": 108,
-          "end": 110
+          "line": 112,
+          "end": 114
         },
         {
           "name": "*Service.ReorderWorksheetItems",
-          "line": 113,
-          "end": 115
+          "line": 117,
+          "end": 119
         },
         {
           "name": "ToWorksheetDTO",
-          "line": 118,
-          "end": 132
+          "line": 122,
+          "end": 137
         },
         {
           "name": "ToWorksheetItemDTO",
-          "line": 135,
-          "end": 147
+          "line": 140,
+          "end": 152
         },
         {
           "name": "ToWorksheetDetailDTO",
-          "line": 150,
-          "end": 157
+          "line": 155,
+          "end": 162
         }
       ],
       "types": [
@@ -2721,13 +3808,143 @@
     },
     {
       "path": "backend/internal/db/migrations/000019_submission_deadline.down.sql",
-      "note": "Backend 02 — Данные и миграции.md",
-      "sha256": "e182ea5a0cb4b387940440108b3a5e64210607c64dc72d580c1442e80b27141d"
+      "sha256": "e182ea5a0cb4b387940440108b3a5e64210607c64dc72d580c1442e80b27141d",
+      "note": "Backend 02 — Данные и миграции.md"
     },
     {
       "path": "backend/internal/db/migrations/000019_submission_deadline.up.sql",
-      "note": "Backend 02 — Данные и миграции.md",
-      "sha256": "9c9d7d7fdd987bcc0a7120631bb997813456275108bd70ec20d92883aedb5ba8"
+      "sha256": "9c9d7d7fdd987bcc0a7120631bb997813456275108bd70ec20d92883aedb5ba8",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000020_live_lessons.down.sql",
+      "sha256": "d3372a61513c7e8c059908e73b3ed667280bbd29903aba0db07e9334982c4a71",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000020_live_lessons.up.sql",
+      "sha256": "a6147d1258fa3dfd1e853fa3ec1428b2bcf2c545ddf5092acdedb20d5f366d5d",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000021_reminder_operations.down.sql",
+      "sha256": "71f74a26527cfcf56a47cb84285df64045070159ae2a7de8786acc63c77d2a4c",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000021_reminder_operations.up.sql",
+      "sha256": "f97618cc4323bb11a50e34a67e9f55e98ac436ce91a8b9fe83fc02e765c43792",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000022_board_presentations.down.sql",
+      "sha256": "ecafb3376a4d7091e4bf90945a91d3f8bb49dd53904b88550a20e1f256253cce",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000022_board_presentations.up.sql",
+      "sha256": "1742f678b868fd388cd0a999026f4973f5d325afbfd09af33c3d33a98c79144e",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000023_lesson_journal.down.sql",
+      "sha256": "a4356fd8b523e055c45817f7af3bf12b2c479129315dcf1034e1e79a41952954",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000023_lesson_journal.up.sql",
+      "sha256": "c73c43ad5bcd6b4010a22dc68ad649ce3e98160803bc2c7f002b1dcfc5668d99",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000024_google_calendar.down.sql",
+      "sha256": "0e06e28df0680efc69b42494625b7d376a576624511bedfb0ef816d7e0ff18a3",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000024_google_calendar.up.sql",
+      "sha256": "a2d09d778f9d8955e0469c8b218816d97ae23f490032487246db634357b419c3",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000025_teacher_crm.down.sql",
+      "sha256": "6813cc493a997d74084fb1f0fafb298f4fb543cfe59d532caaab858a7ebb6c80",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000025_teacher_crm.up.sql",
+      "sha256": "e037b166d4e345277ad1a8bb376a5dd213ce149f0e48b687d9e991d6eea7feab",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000026_import_runs.down.sql",
+      "sha256": "9fda967fe5b5601f657409be1ffbd01ff89804ea352c43843a2cc5ae3f316063",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000026_import_runs.up.sql",
+      "sha256": "b373e5d94103293af3aca17f6ee07198ea41bb5adf103a54758e51182d8ed18d",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000027_group_lesson_activities.down.sql",
+      "sha256": "853cc65e377c26d058259935467f1fa2333b88a5b6b648244b9dbcf011f0f880",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000027_group_lesson_activities.up.sql",
+      "sha256": "235b2732f408af4e67eaf6c8872856de296c977632abe4a41a0e5e448212608f",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000028_student_study_terms.down.sql",
+      "sha256": "a49010e617b5024aaa55fb1f61cc315185e3dbe73b63e8e0f3630098686ab1bf",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000028_student_study_terms.up.sql",
+      "sha256": "4882c2f704475f22bc1f771994e0b7c94c363266bd30b5fc5eca13bd7dfc6172",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000029_deleted_worksheets.down.sql",
+      "sha256": "bffef580b582da2ef75f2f92756d660c741341d542f5e7cce4f1967a72f951b2",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000029_deleted_worksheets.up.sql",
+      "sha256": "8bbaf7492e1bf01320b970e0ec58db580ea37daf38693ed05744d242803127ae",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000030_journal_reference.down.sql",
+      "sha256": "e3637be48a21d344169606436dc159135edf663fcd4fd0cfccf486cf8a0b5683",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000030_journal_reference.up.sql",
+      "sha256": "435a9441cd34b31104ce7444b4cdc162735cc8c8bc06f2b393087c31981a72be",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000031_crm_expense_details.down.sql",
+      "sha256": "b98ead2d7d9baad48baae8fc8075f93c9e0a858568d216506ef385d42e817457",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000031_crm_expense_details.up.sql",
+      "sha256": "6bb1859ad7136c725eb50ed2b10adc32a7d193455ba411816a479c874c4e30db",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000032_deleted_accounts.down.sql",
+      "sha256": "a34a5165a83e20b6bf2b9bbd9db9f50746ba77ec3eb7f841c9c53cd55f09c9c4",
+      "note": "Backend 02 — Данные и миграции.md"
+    },
+    {
+      "path": "backend/internal/db/migrations/000032_deleted_accounts.up.sql",
+      "sha256": "8ae44037452b6641a54e97f435315253c92d06fafb9839a3721f669e3f126208",
+      "note": "Backend 02 — Данные и миграции.md"
     }
   ]
 }

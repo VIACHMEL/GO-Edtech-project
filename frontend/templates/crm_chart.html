@@ -23,8 +23,8 @@
                         <li>
                             <span class="crm-bucket">{{ group.label }}</span>
                             {% for bar in group.bars %}
-                            <span class="crm-plot-bar" title="{{ group.label }} · {{ bar.label }}: {{ bar.display }}"
-                                  style="--series:{{ forloop.counter0 }};--bar-color:{{ bar.color }};--top:{{ bar.top|unlocalize }}%;--height:{{ bar.height|unlocalize }}%">
+                            <span class="crm-plot-bar" data-series="{{ forloop.counter }}" title="{{ group.label }} · {{ bar.label }}: {{ bar.display }}"
+                                  style="--series:{{ forloop.counter0 }};--bar-color:var(--crm-chart-{{ forloop.counter }}, {{ bar.color }});--top:{{ bar.top|unlocalize }}%;--height:{{ bar.height|unlocalize }}%">
                                 <span class="visually-hidden">{{ bar.label }}: {{ bar.display }}</span>
                             </span>
                             {% endfor %}

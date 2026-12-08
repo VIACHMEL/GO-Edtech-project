@@ -72,8 +72,8 @@ for (const button of modeButtons) {
     });
 }
 compactLayout.addEventListener("change", updateView);
-boardContainer.addEventListener("solve:focus-board", event => {
-    if (compactLayout.matches || event.detail.force) {
+boardContainer.addEventListener("solve:focus-board", () => {
+    if (compactLayout.matches) {
         focusedMode = "board";
         updateView();
         boardPanel.focus();

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ variant.title }} · GO</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'solve.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'solve.css' %}?v=3">
 </head>
 <body class="solve-page">
     <a class="skip-link" href="#solve-main">Перейти к заданию</a>
@@ -46,7 +46,7 @@
                 <button type="button" class="solve-answer-tab" data-solve-mode="answer" aria-controls="solve-dock" aria-pressed="false">Ответ</button>
             </div>
         </div>
-        <div class="solve-workspace" id="solve-workspace" data-view="reader" data-board-ready="{{ board_assets_ready|yesno:'true,false' }}">
+        <div class="solve-workspace" id="solve-workspace" data-view="reader" data-board-ready="{{ board_version|yesno:'true,false' }}">
             <section class="solve-task-details" id="solve-reader" aria-labelledby="solve-task-title">
                 <div class="solve-reading">
                     <div class="solve-task-heading">
@@ -61,7 +61,7 @@
                 </div>
             </section>
             <div class="solve-divider" id="solve-divider" role="separator" tabindex="0" aria-label="Ширина условия"
-                aria-controls="solve-reader" aria-orientation="vertical" aria-valuemin="34" aria-valuemax="62" aria-valuenow="46" hidden></div>
+                aria-controls="solve-reader" aria-orientation="vertical" aria-valuemin="26" aria-valuemax="60" aria-valuenow="34" hidden></div>
             <section class="solve-board" id="solve-board-panel" aria-labelledby="solve-board-heading" tabindex="-1" hidden>
                 <h2 id="solve-board-heading">Доска</h2>
                 <div id="solve-board" data-current-index="0">
@@ -104,9 +104,9 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=4" defer></script>
-    {% if board_assets_ready %}
-        <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}"></script>
+    <script src="{% static 'solve.js' %}?v=5" defer></script>
+    {% if board_version %}
+        <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}?v={{ board_version }}"></script>
     {% endif %}
 </body>
 </html>
