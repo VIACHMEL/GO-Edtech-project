@@ -20,6 +20,7 @@ from statistics_ui import result_history
 from task_bank import pick_bank_tasks, teacher_bank, teacher_generate, teacher_worksheet_action, teacher_worksheets
 from journal_ui import journal
 from workspace_ui import teacher_workspace, teacher_workspace_download
+from card_ui import teacher_card, public_card
 
 
 urlpatterns = [
@@ -90,4 +91,6 @@ urlpatterns = [
     path("teacher/journal/", journal, {"role": "teacher"}, name="teacher-journal"),
     path("teacher/journal/<int:student>/", journal, {"role": "teacher"}, name="teacher-journal-student"),
     path("student/journal/", journal, {"role": "student"}, name="student-journal"),
+    path("teacher/card/", teacher_card, name="teacher_card"),
+    path("v/<str:slug>/", public_card, name="public_card"),
 ]

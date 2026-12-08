@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Визитка репетитора</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            line-height: 1.6;
+            transition: background 0.3s, color 0.3s;
+        }
+        
+        /* --- Шрифты --- */
+        body.font-sans { font-family: 'Inter', -apple-system, sans-serif; }
+        body.font-serif { font-family: 'Georgia', serif; }
+        
+        /* --- Палитры --- */
+        body.theme-light {
+            --bg: #f8f9fa; --text: #333; --card-bg: #ffffff; --accent: #0d6efd;
+            background-color: var(--bg); color: var(--text);
+        }
+        body.theme-warm {
+            --bg: #fdfbf7; --text: #333; --card-bg: #ffffff; --accent: #d97736;
+            background-color: var(--bg); color: var(--text);
+        }
+        body.theme-dark {
+            --bg: #1a1a1a; --text: #f0f0f0; --card-bg: #2a2a2a; --accent: #4a90e2;
+            background-color: var(--bg); color: var(--text);
+        }
+
+        /* --- Блоки --- */
+        .block {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .block-hero {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .block-hero h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        h2 {
+            margin-top: 0;
+            color: var(--accent);
+        }
+        p {
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body class="theme-{{ card.theme.palette|default:'light' }} font-{{ card.theme.font|default:'sans' }}">
+    {% if not card.blocks %}
+        <div style="text-align:center; color:#888; margin-top:50px;">
+            <h2>Здесь пока пусто</h2>
+        </div>
+    {% endif %}
+
+    {% for block in card.blocks %}
+        <div class="block block-{{ block.type }}">
+            {% if block.type == 'hero' %}
+                <h1>{{ block.data.title|default:"Имя репетитора" }}</h1>
+                <p>{{ block.data.text }}</p>
+            {% else %}
+                <h2>{{ block.data.title|default:block.type }}</h2>
+                <p>{{ block.data.text }}</p>
+            {% endif %}
+        </div>
+    {% endfor %}
+</body>
+</html>

@@ -66,6 +66,7 @@ func main() {
 	}
 	account.register(mux)
 	registerCRM(mux, store, sessionStore)
+	newCardAPI(store, sessionStore).register(mux)
 	uploadRoot := os.Getenv("UPLOAD_DIR")
 	if uploadRoot == "" {
 		uploadRoot = "../data/uploads"
