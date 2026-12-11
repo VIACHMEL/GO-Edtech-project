@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>GO EdTech</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#efbf52"/>
+  <path d="M30 24c-2-2-4-3-7-3-6 0-10 5-10 11s4 11 10 11c3 0 5-1 7-3v-8h-8M51 32c0 6-4 11-9 11s-9-5-9-11 4-11 9-11 9 5 9 11Z" fill="none" stroke="#26251f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -215,3 +215,63 @@
         flex: 1 1 140px;
     }
 }
+
+.material-create {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 10px;
+}
+.material-create-tile {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 62px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-primary);
+}
+.material-create-tile:is(:hover, :focus-visible) {
+    border-color: var(--focus);
+    background: var(--bg-hover);
+}
+.material-create-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    aspect-ratio: 1;
+    background: var(--bg-active);
+    color: var(--text-primary);
+    border-radius: 7px;
+}
+.material-create-action { color: var(--text-secondary); font-size: 18px; }
+.material-library-head { padding-bottom: 12px; border-bottom: 1px solid var(--border-soft); }
+.material-empty-state {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    padding: 12px 0 2px;
+}
+.material-empty-state strong { color: var(--text-primary); font-size: 15px; }
+.material-empty-state p { margin-top: 4px; }
+.material-field input[type=file] { min-height: 44px; padding: 5px; }
+.material-field ::file-selector-button {
+    padding: 6px 10px;
+    color: var(--text-primary);
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    margin-right: 8px;
+    cursor: pointer;
+}
+.material-editor .material-actions:last-child { border-top: 1px solid var(--border-soft); padding-top: 14px; }
+@media (max-width: 940px) { .material-create { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 420px) {
+    .material-create-tile { grid-template-columns: auto minmax(0,1fr); gap: 7px; padding: 8px; }
+    .material-create-tile .material-create-action { display: none; }
+    .material-create-icon { width: 27px; }
+}

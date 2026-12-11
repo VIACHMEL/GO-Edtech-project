@@ -12,11 +12,13 @@ SECRET_KEY = get_random_secret_key()
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
+TIME_ZONE = "UTC"
+USE_TZ = True
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
 INSTALLED_APPS = ["django.contrib.staticfiles"]
-MIDDLEWARE = ["django.middleware.csrf.CsrfViewMiddleware"]
+MIDDLEWARE = ["django.middleware.csrf.CsrfViewMiddleware", "timezone_ui.BrowserTimezone"]
 CSRF_FAILURE_VIEW = "admin_ui.csrf_failure"
 DATABASES = {}
 
@@ -25,6 +27,7 @@ TEMPLATES = [
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": False,
+        "OPTIONS":{"libraries":{"task_materials":"condition_filters"},"context_processors":["timezone_ui.timezone_context"]},
     }
 ]
 STATIC_URL = "/static/"

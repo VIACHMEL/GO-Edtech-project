@@ -28,6 +28,27 @@ import (
 
 const googleCalendarScope = "https://www.googleapis.com/auth/calendar.events.owned"
 
+// A logical operation can refresh an access token, inspect the calendar and create or update an event.
+// Keep the overall budget below Django's 15-second deadline; individual calls remain bounded.
+const googleFlowTimeout = 12 * time.Second
+
+var (
+	errGoogleSetup     = errors.New("Google не принял настройки приложения. Попросите администратора проверить OAuth-клиент и включить Google Calendar API.")
+	errGoogleReconnect = errors.New("Google не подтвердил доступ к календарю. Отключите календарь, если он ещё подключён, и подключите его заново с разрешением на события.")
+	errGoogleGrant     = errors.New("google oauth grant rejected")
+)
+
+func googleProblemCode(err error) string {
+	switch {
+	case errors.Is(err, errGoogleSetup):
+		return "google_setup"
+	case errors.Is(err, errGoogleReconnect):
+		return "google_reconnect"
+	default:
+		return ""
+	}
+}
+
 var errGoogleUnavailable = errors.New("Google Календарь недоступен. Повторите попытку или проверьте подключение.")
 
 type googleCalendar struct {
@@ -42,23 +63,36 @@ type googleCalendar struct {
 
 func loadGoogleCalendar(store *db.DB, sessions *sessions) *googleCalendar {
 	client := &googleCalendar{store: store, sessions: sessions,
-		clientID: os.Getenv("GOOGLE_CALENDAR_CLIENT_ID"), clientSecret: os.Getenv("GOOGLE_CALENDAR_CLIENT_SECRET"),
-		redirectURL: os.Getenv("GOOGLE_CALENDAR_REDIRECT_URL"),
+		clientID: strings.TrimSpace(os.Getenv("GOOGLE_CALENDAR_CLIENT_ID")), clientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CALENDAR_CLIENT_SECRET")),
+		redirectURL: strings.TrimSpace(os.Getenv("GOOGLE_CALENDAR_REDIRECT_URL")),
 		consentURL:  "https://accounts.google.com/o/oauth2/v2/auth", tokenURL: "https://oauth2.googleapis.com/token",
 		apiURL: "https://www.googleapis.com/calendar/v3",
-		client: &http.Client{Timeout: 2500 * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client: &http.Client{Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
-	key, err := base64.StdEncoding.DecodeString(os.Getenv("GOOGLE_CALENDAR_ENCRYPTION_KEY"))
+	rawKey := strings.TrimSpace(os.Getenv("GOOGLE_CALENDAR_ENCRYPTION_KEY"))
+	key, err := base64.StdEncoding.DecodeString(rawKey)
 	redirect, redirectErr := url.Parse(client.redirectURL)
-	if client.clientID == "" || client.clientSecret == "" || err != nil || len(key) != 32 || redirectErr != nil ||
-		redirect.User != nil || redirect.Host == "" || redirect.RawQuery != "" || redirect.Fragment != "" ||
+	var problems []string
+	if client.clientID == "" {
+		problems = append(problems, "GOOGLE_CALENDAR_CLIENT_ID (не задан)")
+	}
+	if client.clientSecret == "" {
+		problems = append(problems, "GOOGLE_CALENDAR_CLIENT_SECRET (не задан)")
+	}
+	if err != nil || len(key) != 32 {
+		problems = append(problems, "GOOGLE_CALENDAR_ENCRYPTION_KEY (нужен Base64 от 32 байт)")
+	}
+	if redirectErr != nil || redirect.User != nil || redirect.Host == "" || redirect.RawQuery != "" || redirect.ForceQuery || redirect.Fragment != "" ||
 		redirect.Path != "/teacher/calendar/google/callback/" ||
 		(redirect.Scheme != "https" && !(redirect.Scheme == "http" && (redirect.Hostname() == "localhost" || redirect.Hostname() == "127.0.0.1"))) {
-		if client.clientID != "" || client.clientSecret != "" || client.redirectURL != "" {
-			log.Print("Google Календарь отключён: неполная или некорректная конфигурация")
-		}
+		problems = append(problems, "GOOGLE_CALENDAR_REDIRECT_URL (нужен полный URI возврата)")
+	}
+	if len(problems) > 0 {
+		// Only fixed setting names/instructions, never values, callback parameters or provider bodies.
+		log.Printf("google-calendar: интеграция отключена; проверьте %s", strings.Join(problems, ", "))
 		return client
 	}
+	log.Print("google-calendar: конфигурация Go загружена")
 	block, _ := aes.NewCipher(key)
 	client.secrets, _ = cipher.NewGCM(block)
 	client.eventKey = key
@@ -106,7 +140,17 @@ func (g *googleCalendar) token(ctx context.Context, fields url.Values) (googleTo
 	fields.Set("client_secret", g.clientSecret)
 	var token googleToken
 	status, err := g.request(ctx, http.MethodPost, g.tokenURL, "", "application/x-www-form-urlencoded", strings.NewReader(fields.Encode()), &token)
-	if err != nil || status != http.StatusOK || token.Access == "" {
+	if errors.Is(err, errGoogleGrant) {
+		if fields.Get("grant_type") == "refresh_token" {
+			return googleToken{}, errGoogleReconnect
+		}
+		// Expired or already used code: the teacher can restart consent without changing server settings.
+		return googleToken{}, db.ErrValidation
+	}
+	if err != nil {
+		return googleToken{}, err
+	}
+	if status != http.StatusOK || token.Access == "" {
 		return googleToken{}, errGoogleUnavailable
 	}
 	return token, nil
@@ -137,10 +181,62 @@ func (g *googleCalendar) request(ctx context.Context, method, endpoint, access, 
 		return 0, errGoogleUnavailable
 	}
 	defer response.Body.Close()
+	if err := g.providerError(endpoint, response); err != nil {
+		return response.StatusCode, err
+	}
 	if output != nil && response.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(output) != nil {
 		return 0, errGoogleUnavailable
 	}
 	return response.StatusCode, nil
+}
+
+// Inspect only allowlisted machine codes. Raw provider messages can contain user or client data.
+func (g *googleCalendar) providerError(endpoint string, response *http.Response) error {
+	switch response.StatusCode {
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden:
+	default:
+		return nil
+	}
+	decoder := json.NewDecoder(io.LimitReader(response.Body, 16<<10))
+	if endpoint == g.tokenURL {
+		var problem struct {
+			Code string `json:"error"`
+		}
+		if decoder.Decode(&problem) == nil {
+			switch problem.Code {
+			case "invalid_grant":
+				return errGoogleGrant
+			case "invalid_client", "unauthorized_client", "redirect_uri_mismatch":
+				return errGoogleSetup
+			}
+		}
+	} else if response.StatusCode == http.StatusForbidden {
+		var problem struct {
+			Error struct {
+				Errors  []struct{ Reason string } `json:"errors"`
+				Details []struct{ Reason string } `json:"details"`
+			} `json:"error"`
+		}
+		if decoder.Decode(&problem) == nil {
+			for _, item := range problem.Error.Errors {
+				switch item.Reason {
+				case "accessNotConfigured":
+					return errGoogleSetup
+				case "insufficientPermissions":
+					return errGoogleReconnect
+				}
+			}
+			for _, item := range problem.Error.Details {
+				switch item.Reason {
+				case "SERVICE_DISABLED":
+					return errGoogleSetup
+				case "ACCESS_TOKEN_SCOPE_INSUFFICIENT":
+					return errGoogleReconnect
+				}
+			}
+		}
+	}
+	return nil
 }
 
 type googleEventTime struct {
@@ -191,7 +287,10 @@ func (g *googleCalendar) upsert(ctx context.Context, access string, teacher int6
 			status, err = patch()
 		}
 	}
-	if err != nil || status != http.StatusOK && status != http.StatusCreated {
+	if err != nil {
+		return err
+	}
+	if status != http.StatusOK && status != http.StatusCreated {
 		return errGoogleUnavailable
 	}
 	return nil
@@ -213,7 +312,10 @@ func (g *googleCalendar) busy(ctx context.Context, access string, from, to time.
 			Items []googleEvent `json:"items"`
 		}
 		status, err := g.request(ctx, http.MethodGet, g.apiURL+primaryEvents+"?"+query.Encode(), access, "", nil, &data)
-		if err != nil || status != http.StatusOK || data.Zone == "" {
+		if err != nil {
+			return nil, err
+		}
+		if status != http.StatusOK || data.Zone == "" {
 			return nil, errGoogleUnavailable
 		}
 		zone, err := time.LoadLocation(data.Zone)

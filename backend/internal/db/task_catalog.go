@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -29,10 +30,27 @@ func (db *DB) ListTasks(ctx context.Context, filter TaskFilter) ([]*Task, error)
 const catalogDifficultyRank = `CASE (` + taskDifficultySQL + `)
 	WHEN 'base' THEN 1 WHEN 'advanced' THEN 2 WHEN 'high' THEN 3 ELSE 4 END`
 
-const catalogSubtype = `COALESCE(
+const rawCatalogSubtype = `COALESCE(
 	NULLIF(left(btrim(CASE WHEN jsonb_typeof(t.metadata->'subtype')='string' THEN t.metadata->>'subtype' END), 200), ''),
 	NULLIF(left(btrim(CASE WHEN jsonb_typeof(t.metadata->'section_title')='string' THEN t.metadata->>'section_title' END), 200), ''),
 	'')`
+
+const sourceTypeFields = `№[[:space:]]*([0-9]+)[[:space:]]*[.][[:space:]]*тип[[:space:]]*([0-9]+)([^→]*)$`
+const sourceOrdinal = `^[0-9]+([.][0-9]+)*[.)]?[[:space:]]+`
+
+var fipiType = regexp.MustCompile(`(?i)` + sourceTypeFields)
+var ordinal = regexp.MustCompile(sourceOrdinal)
+var familySequence = regexp.MustCompile(`[-–][[:space:]]*[0-9]+$`)
+
+// The same rules are used for both SQL facets/filtering and returned card labels.
+const catalogSubtype = `CASE
+    WHEN ` + rawCatalogSubtype + ` ~* '` + sourceTypeFields + `' THEN
+        btrim(regexp_replace(` + rawCatalogSubtype + `, '^.*` + sourceTypeFields + `', 'Задание \1 · тип \2\3', 'i'))
+    WHEN t.task_number BETWEEN 1 AND 5 AND ` + rawCatalogSubtype + `<>'' THEN
+        '1–5 · ' || btrim(regexp_replace(regexp_replace(btrim(split_part(` + rawCatalogSubtype + `,'→',1)), '` + sourceOrdinal + `', ''), '[-–][[:space:]]*[0-9]+$', ''))
+    WHEN ` + rawCatalogSubtype + ` LIKE '%→%' AND ` + rawCatalogSubtype + ` ILIKE '%фипи%' THEN
+        'Задание ' || t.task_number::text || ' · ' || btrim(regexp_replace(btrim(substr(` + rawCatalogSubtype + `, strpos(` + rawCatalogSubtype + `, '→') + 1)),'` + sourceOrdinal + `',''))
+    ELSE ` + rawCatalogSubtype + ` END `
 
 func OGEMathSubtype(task *Task) string {
 	if task.Subject != "math" || task.ExamType != "oge" {
@@ -42,7 +60,18 @@ func OGEMathSubtype(task *Task) string {
 		value, _ := task.Metadata[field].(string)
 		if value = strings.Trim(value, " "); value != "" {
 			runes := []rune(value)
-			return string(runes[:min(200, len(runes))])
+			raw := string(runes[:min(200, len(runes))])
+			if m := fipiType.FindStringSubmatch(raw); m != nil {
+				return strings.TrimSpace("Задание " + m[1] + " · тип " + m[2] + m[3])
+			}
+			if task.TaskNumber >= 1 && task.TaskNumber <= 5 {
+				family := ordinal.ReplaceAllString(strings.TrimSpace(strings.SplitN(raw, "→", 2)[0]), "")
+				return "1–5 · " + strings.TrimSpace(familySequence.ReplaceAllString(family, ""))
+			}
+			if _, leaf, ok := strings.Cut(raw, "→"); ok && strings.Contains(strings.ToLower(raw), "фипи") {
+				return fmt.Sprintf("Задание %d · %s", task.TaskNumber, ordinal.ReplaceAllString(strings.TrimSpace(leaf), ""))
+			}
+			return raw
 		}
 	}
 	return ""

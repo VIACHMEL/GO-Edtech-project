@@ -9,7 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+type LessonParticipant struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 type LessonActivity struct {
+	StudentID    int64  `json:"student_id"`
+	Status       string `json:"status"`
 	AssignmentID int64  `json:"assignment_id"`
 	WorksheetID  int64  `json:"worksheet_id"`
 	AttemptID    int64  `json:"attempt_id"`
@@ -20,17 +27,19 @@ type LessonActivity struct {
 }
 
 type LessonRoom struct {
-	ID          int64            `json:"id"`
-	Title       string           `json:"title"`
-	Participant string           `json:"participant"`
-	Individual  bool             `json:"individual"`
-	StartAt     time.Time        `json:"start_at"`
-	EndAt       time.Time        `json:"end_at"`
-	StartedAt   *time.Time       `json:"started_at"`
-	Activities  []LessonActivity `json:"activities"`
+	Participants []LessonParticipant `json:"participants,omitempty"`
+	ID           int64               `json:"id"`
+	Title        string              `json:"title"`
+	Participant  string              `json:"participant"`
+	Individual   bool                `json:"individual"`
+	StartAt      time.Time           `json:"start_at"`
+	EndAt        time.Time           `json:"end_at"`
+	StartedAt    *time.Time          `json:"started_at"`
+	Activities   []LessonActivity    `json:"activities"`
 }
 
 type LessonActivityInput struct {
+	StudentID   int64 `json:"student_id,omitempty"`
 	WorksheetID int64 `json:"worksheet_id"`
 	TaskID      int64 `json:"task_id"`
 }
@@ -79,13 +88,13 @@ func lessonLearners(ctx context.Context, tx pgx.Tx, lesson int64) ([]int64, erro
 
 const activityQuery = `SELECT a.id,a.worksheet_id,p.id,a.lesson_task_id,w.title,
 	(SELECT count(*) FROM worksheet_items i WHERE i.worksheet_id=w.id),
-	CASE WHEN $2='teacher' AND l.group_id IS NOT NULL THEN s.name ELSE '' END
+	CASE WHEN $2='teacher' AND l.group_id IS NOT NULL THEN s.name ELSE '' END,s.id,p.status
 	FROM assignments a JOIN worksheets w ON w.id=a.worksheet_id
 	JOIN lessons l ON l.id=a.lesson_id AND l.teacher_id=a.assigned_by
 	JOIN lesson_participants lp ON lp.lesson_id=l.id AND lp.student_id=a.student_id
 	JOIN users s ON s.id=lp.student_id AND s.status='active' AND s.role='student'
 	JOIN teacher_students ts ON ts.student_id=s.id AND ts.teacher_id=l.teacher_id AND ts.status='active'
-	JOIN LATERAL (SELECT id FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) p ON true
+	JOIN LATERAL (SELECT id,status FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) p ON true
 	WHERE a.lesson_id=$1 AND (($2='teacher' AND l.teacher_id=$3) OR ($2='student' AND a.student_id=$3))`
 
 func (db *DB) GetLessonRoom(ctx context.Context, actor, id int64, role string) (LessonRoom, error) {
@@ -93,7 +102,20 @@ func (db *DB) GetLessonRoom(ctx context.Context, actor, id int64, role string) (
 	err := db.learningTx(ctx, actor, role, func(tx pgx.Tx) error {
 		var err error
 		room, err = authorizedLessonRoom(ctx, tx, actor, id, role, false)
-		if err != nil || room.StartedAt == nil {
+		if err != nil {
+			return err
+		}
+		if role == "teacher" && !room.Individual {
+			rows, e := tx.Query(ctx, `SELECT r.id,r.name FROM lessons l JOIN LATERAL (SELECT learner.id,learner.name `+activeLessonLearners+`) r ON true WHERE l.id=$1 ORDER BY r.name,r.id`, id)
+			if e != nil {
+				return e
+			}
+			room.Participants, e = pgx.CollectRows(rows, pgx.RowToStructByPos[LessonParticipant])
+			if e != nil {
+				return e
+			}
+		}
+		if room.StartedAt == nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, activityQuery+" ORDER BY a.id", id, role, actor)
@@ -110,7 +132,7 @@ func (db *DB) GetLessonRoom(ctx context.Context, actor, id int64, role string) (
 
 func scanLessonActivity(row pgx.Row) (LessonActivity, error) {
 	var item LessonActivity
-	err := row.Scan(&item.AssignmentID, &item.WorksheetID, &item.AttemptID, &item.TaskID, &item.Title, &item.TaskCount, &item.StudentName)
+	err := row.Scan(&item.AssignmentID, &item.WorksheetID, &item.AttemptID, &item.TaskID, &item.Title, &item.TaskCount, &item.StudentName, &item.StudentID, &item.Status)
 	return item, err
 }
 
@@ -129,7 +151,7 @@ func (db *DB) StartLesson(ctx context.Context, teacher, id int64) error {
 }
 
 func (db *DB) AddLessonActivity(ctx context.Context, teacher, id int64, in LessonActivityInput) (LessonActivity, error) {
-	if in.TaskID < 0 || in.WorksheetID < 0 || (in.TaskID == 0) == (in.WorksheetID == 0) {
+	if in.StudentID < 0 || in.TaskID < 0 || in.WorksheetID < 0 || (in.TaskID == 0) == (in.WorksheetID == 0) {
 		return LessonActivity{}, ErrValidation
 	}
 	var activity LessonActivity
@@ -144,6 +166,19 @@ func (db *DB) AddLessonActivity(ctx context.Context, teacher, id int64, in Lesso
 		students, err := lessonLearners(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		if in.StudentID != 0 {
+			found := false
+			for _, member := range students {
+				if member == in.StudentID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return ErrNotFound
+			}
+			students = []int64{in.StudentID}
 		}
 		worksheet, distribution, err := lessonActivityDistribution(ctx, tx, teacher, id, in)
 		if err != nil {
@@ -165,8 +200,8 @@ func (db *DB) AddLessonActivity(ctx context.Context, teacher, id int64, in Lesso
 				return err
 			}
 		}
-		activity, err = scanLessonActivity(tx.QueryRow(ctx, activityQuery+" AND a.distribution_id=$4 ORDER BY a.id LIMIT 1",
-			id, "teacher", teacher, distribution))
+		activity, err = scanLessonActivity(tx.QueryRow(ctx, activityQuery+" AND a.distribution_id=$4 AND ($5::bigint=0 OR a.student_id=$5) ORDER BY a.id LIMIT 1",
+			id, "teacher", teacher, distribution, in.StudentID))
 		return err
 	})
 	return activity, err

@@ -1,6 +1,7 @@
 {% extends base_template %}
 {% load static %}
 {% block extra_head %}{% if teacher_homework %}<link rel="stylesheet" href="{% static 'homework-reference.css' %}?v=2">{% endif %}{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'work-inbox.css' %}?v=1">{% endblock %}
 {% block content %}
 {% if teacher_homework %}
     <div class="records-page records-homework homework-reference{% if selected %} homework-detail-page{% else %} homework-list-page{% endif %}">
@@ -9,37 +10,7 @@
 {% elif selected and not review_mode %}
     {% include "homework_detail.html" %}
 {% elif review_mode %}
-    <div class="records-page records-homework">
-        <div class="page-heading work-section-heading"><h1>{{ page_title }}</h1></div>
-        <nav class="filter-tabs" aria-label="Проверка работ">
-            <a class="filter-tab{% if homework_tab == 'review' %} active{% endif %}" href="?tab=review{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">На проверку</a>
-            <a class="filter-tab{% if homework_tab == 'reviewed' %} active{% endif %}" href="?tab=reviewed{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">Проверенные</a>
-            <a class="filter-tab{% if homework_tab == 'lesson' %} active{% endif %}" href="?tab=lesson{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}">На уроке</a>
-        </nav>
-        {% if homework_tab == 'lesson' %}<p class="page-subtitle">Открытые попытки учеников. Чтобы посмотреть текущие ответы и доску, откройте попытку.</p>{% endif %}
-        <div class="ref-table-tools">
-            <form class="learning-toolbar records-filters" method="get">
-                <input type="hidden" name="tab" value="{{ homework_tab }}">
-                <label><span class="visually-hidden">Ученик</span><select class="text-input" name="student"><option value="">Все ученики</option>{% for student in students %}<option value="{{ student.id }}"{% if filter_student_id == student.id|stringformat:"s" %} selected{% endif %}>{{ student.name }}</option>{% endfor %}</select></label>
-                <button class="secondary-button" type="submit">Показать</button>
-            </form>
-        </div>
-        <section class="learning-panel learning-table table-scroll" aria-label="{{ page_title }}">
-            <table class="data-table">
-                <thead><tr><th scope="col">Ученик</th><th scope="col">Работа</th><th scope="col">{% if homework_tab == 'lesson' %}Прогресс{% else %}Сдано, МСК{% endif %}</th><th scope="col">Действия</th></tr></thead>
-                <tbody>{% for work in assignments %}<tr>
-                {% if homework_tab == 'lesson' %}
-                    <td>{% include "homework_student.html" %}</td><td>{{ work.worksheet_title }}{% include "homework_subject.html" %}</td>
-                    <td>{% include "homework_progress.html" %}</td><td>{% if work.attempt_id %}<a class="secondary-button" href="/solve/?attempt={{ work.attempt_id }}">Открыть доску</a>{% endif %}</td>
-                {% else %}
-                    <td>{% include "homework_student.html" %}</td><td><a href="{{ work.open_url }}">{{ work.worksheet_title }}</a>{% include "homework_subject.html" %}</td><td>{{ work.local_submitted|default:"—" }}</td>
-                    <td>{% if work.attempt_id %}<a class="secondary-button" href="{% url 'teacher-review' work.attempt_id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% if homework_tab == 'reviewed' %}Открыть{% else %}Проверить{% endif %}</a>{% else %}<a class="secondary-button" href="{{ work.open_url }}">Попытки</a>{% endif %}</td>
-                {% endif %}
-                </tr>{% empty %}<tr><td colspan="4">{% if homework_tab == 'lesson' %}На этой странице нет открытых попыток.{% else %}В этой очереди пока нет работ.{% endif %}</td></tr>{% endfor %}</tbody>
-            </table>
-        </section>
-        {% if selected %}<section class="learning-panel assignment-attempts" aria-label="Попытки"><h2>{{ selected.worksheet_title }}</h2>{% include "homework_attempts.html" %}</section>{% endif %}
-    </div>
+    {% include "homework_review_queue.html" %}
 {% else %}
     {% include "student_work_list.html" %}
 {% endif %}
@@ -48,7 +19,7 @@
     {% if next_page %}<a class="secondary-button" href="{{ next_page }}">Следующие работы</a>{% endif %}
 </nav>{% endif %}{% endif %}
 {% endblock %}
-{% block scripts %}
+{% block scripts %}<script defer src="{% static 'work-inbox.js' %}"></script>
 <script src="{% static 'learning-dialogs.js' %}" defer></script>
 {% if is_teacher %}<script src="{% static 'reference-records.js' %}" defer></script>{% endif %}
 {% if teacher_homework %}<script src="{% static 'homework-reference.js' %}" defer></script>{% endif %}

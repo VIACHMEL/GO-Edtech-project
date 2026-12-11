@@ -10,8 +10,8 @@
                 <span>{% if lesson.individual %}Индивидуальный урок{% else %}Групповой урок{% endif %}{% if lesson.person %} · {{ lesson.person }}{% endif %}</span>
             </div>
             <div class="lesson-agenda-actions lesson-row-actions">
-                {% if lesson.edit_url %}<a class="secondary-button" href="{{ lesson.edit_url }}" aria-label="Изменить занятие {{ lesson.title }}">Изменить</a>{% endif %}
-                <a class="secondary-button" href="{{ lesson.room_url }}" aria-label="Открыть урок {{ lesson.title }}">Открыть урок</a>
+                {% if lesson.edit_url %}<a class="secondary-button lesson-edit-icon" title="Изменить занятие" href="{{ lesson.edit_url }}" aria-label="Изменить занятие {{ lesson.title }}">{% include "reference_icon.html" with icon="edit" %}</a>{% endif %}
+                <a class="lesson-open" href="{{ lesson.room_url }}" aria-label="Открыть урок {{ lesson.title }}">Открыть урок <span aria-hidden="true">→</span></a>
             </div>
         </li>
         {% endfor %}

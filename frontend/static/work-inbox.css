@@ -1,0 +1,148 @@
+/* Homework uses a two-line register: one person/work per row, dates never buried in metadata. */
+.work-inbox,.work-agenda,.work-issue-page,.work-detail-page{--work-rule:var(--border-soft);--work-quiet:var(--text-secondary);--work-paper:var(--surface);--work-inset:color-mix(in srgb,var(--surface) 66%,var(--bg-hover));color:var(--text-primary);min-width:0}
+.work-inbox{display:grid;gap:0;max-width:84rem}
+.work-inbox *,.work-agenda *,.work-issue-page *,.work-detail-page *{box-sizing:border-box}
+.work-inbox :where(p,h2,ol,ul),.work-agenda :where(ol,ul){margin:0;padding:0}
+.wi-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin:6px 0 24px}
+.workspace #main .wi-heading h1{font:inherit;font-weight:720;letter-spacing:-.04em;font-size:clamp(1.75rem,2.4vw,2.4rem);line-height:1.13;margin:0}
+.work-inbox .wi-next{display:inline-flex;align-items:center;gap:13px;min-height:40px;padding-inline:16px}
+.wi-bar{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:6px 20px;border-bottom:1px solid var(--work-rule);margin:0 0 18px}
+.wi-tabs{display:flex;align-items:stretch;gap:clamp(8px,2vw,24px);max-width:100%;flex-wrap:wrap}
+.wi-tabs a{display:inline-flex;align-items:center;gap:5px;border-bottom:2px solid transparent;padding:8px 0 12px;color:var(--work-quiet);font-size:.92rem;font-weight:550;line-height:1.35;text-decoration:none}
+.wi-tabs a[aria-current]{color:var(--text-primary);border-color:var(--text-primary)}
+.wi-tabs small,.wa-head small{display:inline-grid;place-items:center;min-width:1.25rem;height:1.25rem;border-radius:4px;padding-inline:4px;background:var(--bg-active);color:var(--text-primary);font:600 .75rem/1 inherit;font-variant-numeric:tabular-nums}
+.wi-filter,.work-inbox .homework-sort{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 5px}
+.wi-filter label{display:flex;align-items:center;gap:7px;color:var(--work-quiet)}
+.wi-filter svg{width:17px;height:17px;flex:none}
+.wi-filter select,.work-inbox .homework-sort select{font:inherit;font-size:.88rem;color:var(--text-primary);background:var(--work-paper);border:1px solid var(--work-rule);border-radius:7px;padding:7px 8px;max-width:100%;min-height:36px;width:auto}
+.wi-filter button[hidden],.work-inbox [data-enhanced-submit][hidden],.homework-reference [data-enhanced-submit][hidden]{display:none}
+.wi-list,.work-agenda{border:1px solid var(--work-rule);border-radius:12px;background:var(--work-paper);overflow:clip}
+.wi-list ul,.work-agenda ul{padding:0;margin:0;list-style:none}
+.wi-grid,.wa-grid{display:grid;align-items:center;gap:14px 22px;padding:12px 20px}
+.wi-grid{grid-template-columns:minmax(0,1fr) minmax(9rem,.3fr) minmax(7.5rem,auto)}
+.wi-list-head,.wa-head{font-size:.78rem;color:var(--work-quiet);font-weight:550;min-height:39px;background:var(--work-inset);border-bottom:1px solid var(--work-rule);padding-block:8px}
+.wi-list li,.work-agenda li{min-height:68px}
+.wi-list li + li,.work-agenda li + li{border-top:1px solid var(--work-rule)}
+.wi-list li:focus-within,.wi-list li:hover,.work-agenda li:focus-within,.work-agenda li:hover{background:var(--work-inset)}
+.wi-person{display:flex;align-items:center;gap:13px;min-width:0}
+.wi-avatar{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:var(--bg-hover);color:var(--text-secondary);font:650 .83rem/1 system-ui,sans-serif}
+.wi-name,.wi-worksheet,.wa-title a,.wa-title .bank-meta{display:block}
+.wi-name,.wa-title a{font-size:1rem;font-weight:650;line-height:1.3;letter-spacing:-.015em}
+.wi-worksheet,.wa-title .bank-meta{font-size:.84rem;line-height:1.35;color:var(--work-quiet);margin-top:3px}
+.wi-time{color:var(--text-primary);font-size:.88rem;line-height:1.38;font-variant-numeric:tabular-nums}
+.wi-time small{display:block;color:var(--work-quiet);font-size:.8rem}
+.wi-person>div,.wa-title,.wa-state,.wi-time{min-width:0;overflow-wrap:anywhere}
+.wi-action,.wa-open a{display:inline-flex;align-items:center;justify-content:flex-end;gap:9px;justify-self:end;min-height:38px;color:var(--text-primary);font-size:.86rem;font-weight:600;white-space:nowrap}
+.wi-action span,.wa-open a span{color:var(--work-quiet);font-size:1.06em}
+.work-inbox a,.work-agenda a{text-decoration:none}
+.work-inbox :is(.wi-action,.wi-worksheet):hover,.wa-open a:hover,.wa-title a:hover{text-decoration:underline;text-underline-offset:3px}
+.work-inbox :focus-visible,.work-agenda :focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.wi-empty,.wi-attempts{padding:28px 20px;border:1px solid var(--work-rule);border-radius:12px;background:var(--work-paper)}
+.work-agenda .wi-empty{border:0}
+.wi-empty svg{width:24px;height:24px;color:var(--work-quiet)}
+.wi-empty h2{margin:8px 0 4px;font-size:1.12rem}.wi-empty p,.wi-empty a{margin:0;font-size:.92rem}
+.wi-attempts{margin-top:12px}
+.wa-grid{grid-template-columns:minmax(92px,.26fr) minmax(0,1.35fr) minmax(8.7rem,.53fr) minmax(6.7rem,auto)}
+.wa-head small{display:inline-flex;margin-left:4px}
+.wa-date{border-inline-end:1px solid var(--work-rule);line-height:1.15;display:flex;align-items:center;min-width:0}
+.wa-date time{display:block;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.wa-date time span{font-size:1.25rem;font-weight:650;letter-spacing:-.045em}
+.wa-date time b{font-size:.86rem;font-weight:550}
+.wa-date small{display:block;margin-top:3px;font-size:.75rem;color:var(--work-quiet)}
+.wa-undated{font-size:.83rem;color:var(--work-quiet)}
+.wa-title a,.wa-open a{color:var(--text-primary)}
+.wa-state{display:grid;align-items:center;justify-items:start;gap:6px}
+.wa-state .grading-status{display:inline-flex;gap:6px;align-items:center;color:var(--work-quiet);font-size:.85rem;font-weight:550;line-height:1.3;border:0;padding:0;margin:0;background:transparent}
+.wa-state .grading-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.wa-state .is-correct{color:var(--success)}.wa-state .assignment-overdue,.wa-state .is-incorrect,.work-agenda [data-late] .wa-date time{color:var(--danger)}
+.wa-count{display:inline-flex;align-items:center;gap:7px;color:var(--work-quiet);font-variant-numeric:tabular-nums;font-size:.83rem}
+.wa-count progress{appearance:none;display:block;width:52px;height:4px;border:0;border-radius:3px;overflow:hidden;background:var(--bg-hover);accent-color:var(--success)}
+.wa-count progress::-webkit-progress-bar{background:var(--bg-hover)}.wa-count progress::-webkit-progress-value{background:var(--success)}.wa-count progress::-moz-progress-bar{background:var(--success)}
+.wa-open{text-align:end}.wa-open a{padding:1px 0}
+.work-agenda-page .homework-sort label{font-size:.85rem;color:var(--work-quiet);font-weight:550}
+.work-issue-page{max-width:72rem}
+.work-issue-page #assignment-issue{grid-template-columns:minmax(0,1.65fr) minmax(235px,1fr);align-items:start;gap:18px}
+.work-issue-page .assignment-issue>.learning-panel,.work-detail-page .learning-panel{border:1px solid var(--work-rule);border-radius:12px;background:var(--work-paper);box-shadow:none;padding:clamp(16px,2vw,26px)}
+.work-issue-page .assignment-issue>section{display:grid;gap:16px}
+.work-issue-page .assignment-issue h2,.work-detail-page h2{font-size:1.15rem;line-height:1.3;margin:0 0 6px}
+.work-issue-page .assignment-issue label{display:block;min-width:0;margin:0;font-weight:550;font-size:.93rem}
+.work-issue-page .assignment-issue label small{font-weight:400;color:var(--work-quiet)}
+.work-issue-page .assignment-issue .text-input{display:block;width:100%;margin-top:6px;min-height:42px}
+.work-issue-page .wi-form-divider{border-top:1px solid var(--work-rule);padding-top:16px}
+.work-issue-page .wi-form-divider h3{margin:0;font-size:1.03rem}
+.work-issue-page #assignment-issue-summary,.work-detail-page .homework-rules dl{display:grid;gap:0;margin:10px 0 18px}
+.work-issue-page #assignment-issue-summary>div,.work-detail-page .homework-rules dl>div{display:grid;grid-template-columns:minmax(5rem,.75fr) minmax(0,1.2fr);align-items:baseline;gap:8px;padding:9px 0;border-bottom:1px solid var(--work-rule);min-width:0}
+.work-issue-page #assignment-issue-summary dt,.work-detail-page .homework-rules dt{color:var(--work-quiet)}
+.work-issue-page #assignment-issue-summary dd,.work-detail-page .homework-rules dd{margin:0;overflow-wrap:anywhere}
+.work-detail-page{max-width:70rem}.work-detail-page .learning-split{align-items:start}.work-detail-page .homework-attempt-panel>form{margin-top:18px}
+.work-detail-page .study-page-heading{padding-bottom:0}
+.work-issue-page dialog[open]{border-radius:14px;border:1px solid var(--border-soft);width:min(28rem,calc(100% - 24px));padding:22px;background:var(--surface);color:var(--text-primary)}
+@media(max-width:850px){.wi-grid,.wa-grid{gap:9px 14px;padding-inline:15px}.wa-grid{grid-template-columns:86px minmax(0,1fr) 8rem auto}.wi-grid{grid-template-columns:minmax(0,1fr) 8.5rem auto}}
+@media(max-width:680px){
+ .wi-heading{margin:2px 0 15px}.wi-bar{align-items:flex-start;gap:9px;margin-bottom:12px}.wi-tabs{width:100%;gap:16px}.wi-tabs a{font-size:.85rem;padding-bottom:7px}
+ .wi-filter,.work-inbox .homework-sort{margin-bottom:8px}.wi-grid,.wa-grid{gap:5px 10px;padding:13px 12px}
+ .wi-list-head,.wa-head{display:none}.wi-grid{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"person action" "date action"}
+ .wi-person{grid-area:person;gap:8px}.wi-avatar{width:29px;height:29px;font-size:.72rem}.wi-time{grid-area:date;padding-left:37px}.wi-time time{display:flex;gap:5px;flex-wrap:wrap;color:var(--work-quiet);font-size:.79rem}
+ .wi-time small{font-size:inherit}.wi-action{grid-area:action}.wi-action,.wa-open a{font-size:.82rem;gap:4px;white-space:normal;text-align:right}
+ .wa-grid{grid-template-columns:65px minmax(0,1fr);grid-template-areas:"date title" "date status" "date link";align-items:center}
+ .wa-date{grid-area:date;align-self:stretch}.wa-date time small{max-width:54px}.wa-title{grid-area:title}.wa-state{grid-area:status;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+ .wa-open{grid-area:link;text-align:left}.wa-open a{min-height:29px}.wi-name,.wa-title a{font-size:.94rem}.wi-worksheet,.wa-title .bank-meta{font-size:.8rem}
+ .work-issue-page #assignment-issue{grid-template-columns:minmax(0,1fr)}.work-issue-page .assignment-issue>.learning-panel{padding:16px}
+}
+@media(max-width:380px){.wi-tabs{gap:9px}.wi-tabs a{font-size:.79rem}.wi-avatar{display:none}.wi-time{padding-left:0}.wi-grid{grid-template-columns:minmax(0,1fr) 5.4rem}}
+
+
+.wi-batches{display:grid;gap:14px}
+.wi-batch-head{display:flex;align-items:center;gap:12px;padding:12px 19px;border-bottom:1px solid var(--work-rule);background:var(--work-inset)}
+.wi-batch-icon{width:32px;height:36px;border:1px solid var(--work-rule);border-radius:5px;display:grid;place-items:center;background:var(--work-paper);color:var(--work-quiet);flex:none}
+.wi-batch-icon svg{width:17px;height:17px}
+.wi-batch-head h2{margin:0;color:var(--text-primary);font-size:1.04rem;line-height:1.3;letter-spacing:-.018em;font-weight:650}
+.wi-batch-head .bank-meta{display:block;font-size:.79rem;margin-top:1px;color:var(--work-quiet)}
+.wi-batch-head>small{margin-left:auto;color:var(--work-quiet);font-size:.8rem;white-space:nowrap}
+.wi-batch .wi-grid{min-height:53px;padding-block:8px;grid-template-columns:minmax(0,1.35fr) minmax(8rem,.65fr) minmax(7rem,auto)}
+.wi-batch .wi-person .wi-worksheet{font-size:.77rem;line-height:1.25;color:var(--work-quiet)}
+.wi-batch .wi-person .wi-name{font-size:.93rem}
+.wa-profile-groups{display:grid;gap:16px}
+.wa-profile-batch h3{display:flex;gap:7px;align-items:center;margin:0 0 7px;font-size:.98rem;font-weight:650}
+.wa-profile-batch h3 small{font-size:.76rem;font-weight:600;background:var(--bg-hover);padding:2px 6px;border-radius:4px}
+.wa-profile-batch[data-kind=late] h3,.wa-profile-batch[data-kind=late] h3 small{color:var(--danger)}
+.wa-profile-batch[data-kind=late] .work-agenda{border-inline-start:3px solid var(--danger)}
+.wa-profile-batch .wa-grid{min-height:64px}
+@media(min-width:1050px){
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) {display:grid;grid-template-columns:minmax(245px,.8fr) minmax(0,1.9fr);gap:20px;align-items:start}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-grid{grid-template-columns:74px minmax(0,1fr) auto;grid-template-areas:"date title link" "date state link";gap:5px 12px}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-date{grid-area:date}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-title{grid-area:title}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-open{grid-area:link}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-state{grid-area:state;display:flex;align-items:center;gap:7px}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-profile-batch[data-kind=late] .wa-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"date" "title" "state" "link";gap:10px;padding-block:16px}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-profile-batch[data-kind=late] .wa-date{border:0}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-profile-batch[data-kind=late] .wa-date time{display:flex;align-items:baseline;gap:5px}
+ .wa-profile-groups:has(.wa-profile-batch:first-child[data-kind=late]:nth-last-child(2)) .wa-profile-batch[data-kind=late] .wa-open{text-align:left}
+}
+@media(max-width:680px){
+ .wi-batch-head{padding:9px 12px;gap:8px}.wi-batch-icon{display:none}.wi-batch-head h2{font-size:.93rem}
+ .wi-batch .wi-grid{grid-template-columns:minmax(0,1fr) auto}.wi-batch-head>small{font-size:.74rem}
+}
+
+
+
+.homework-reference .wi-local-tools{position:relative;font-size:.88rem}
+.homework-reference .wi-local-tools>summary{cursor:pointer;min-height:36px;border:1px solid var(--border-soft);border-radius:8px;display:flex;align-items:center;padding:0 12px;gap:6px;list-style:none;background:var(--surface)}
+.homework-reference .wi-local-tools>summary::after{content:"⌄";font-size:1.04em}
+.homework-reference .wi-local-tools>div{position:absolute;inset:auto 0 auto auto;z-index:4;display:grid;gap:8px;background:var(--surface);border:1px solid var(--border-soft);border-radius:9px;padding:12px;min-width:190px}
+.homework-reference .wi-local-tools>div>span{font-size:.77rem;color:var(--text-secondary)}
+.homework-reference .wi-local-tools:not([open])>div{display:none}
+.homework-reference.homework-list-page .homework-tools{gap:7px;align-items:center}
+.homework-reference .homework-server-filters select{max-width:100%}
+.homework-reference.homework-list-page .homework-tools :is(select[name="student"],select[name="tab"],select[name="sort"]){min-width:0;width:auto;padding-inline-end:25px}
+.homework-reference.homework-list-page .homework-view-switch{margin-inline-start:auto}
+.wa-group-register li{display:grid;align-items:center;gap:12px 20px;grid-template-columns:minmax(0,1.3fr) minmax(7rem,.4fr) auto;padding:12px 16px}
+.wa-group-register small,.wa-group-meter>span{display:block;font-size:.81rem;color:var(--work-quiet);margin-top:4px}
+.wa-group-meter progress{width:min(100%,8rem);height:5px;accent-color:var(--success)}
+@media(max-width:680px){
+ .wa-group-register li{grid-template-columns:minmax(0,1fr) auto}
+ .wa-group-register .wa-group-meter{grid-row:2;grid-column:1}
+ .wa-group-register .wi-action{grid-row:1/3;grid-column:2}
+ .homework-reference .wi-local-tools>div{left:0;right:auto}
+}

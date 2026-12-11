@@ -1,0 +1,31 @@
+{% if can_publish %}
+    <dialog class="learning-dialog" id="publish-result" aria-labelledby="publish-result-title">
+        <div class="learning-dialog-head">
+            <h2 id="publish-result-title">Подтвердить проверку?</h2>
+            <form method="dialog"><button class="secondary-button" aria-label="Закрыть">×</button></form>
+        </div>
+        <p>Ученик увидит {{ score_summary.score }} из {{ score_summary.max_score }} баллов и комментарии преподавателя.</p>
+        <div class="review-actions">
+            <form method="dialog"><button class="secondary-button">Отмена</button></form>
+            <form method="post" action="{% url 'teacher-publish-result' attempt.id %}?{{ review_query }}">
+                {% csrf_token %}<button class="button" type="submit">Опубликовать</button>
+            </form>
+        </div>
+    </dialog>
+    {% endif %}
+
+    {% if can_create_correction %}
+    <form id="correction-form" class="review-correction" method="post" action="{% url 'teacher-create-correction' attempt.id %}?{{ review_query }}">
+        {% csrf_token %}
+        <div class="review-correction-heading">
+            <span class="review-correction-icon">{% include "reference_icon.html" with icon="target" %}</span>
+            <div><h2>Работа над ошибками</h2><p>Выберите задания с ошибками, чтобы сформировать новый вариант для повторной отработки.</p></div>
+        </div>
+        <div class="review-correction-items">
+        {% for answer in incorrect_answers %}
+            <label><input type="checkbox" name="item" value="{{ answer.worksheet_item_id }}" checked> Задание № {{ answer.position }}</label>
+        {% endfor %}
+        </div>
+        <button class="button" type="submit">{% include "teacher_review_icon.html" with icon="shuffle" %}Собрать вариант</button>
+    </form>
+    {% endif %}

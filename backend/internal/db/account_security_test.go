@@ -53,6 +53,12 @@ func TestTelegramBindingIsUniqueAndProofIsSingleUseSQLIntegration(t *testing.T) 
 	if _, err := f.db.LinkTelegram(f.ctx, other.ID, other.AuthVersion, proof("duplicate")); !errors.Is(err, ErrConflict) {
 		t.Fatalf("Telegram ID linked to a second account: %v", err)
 	}
+	if _, err := f.db.LoginTelegram(f.ctx, proof("notification-only")); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("notification binding allowed sign-in without opt-in: %v", err)
+	}
+	if _, err := f.db.SetTelegramLogin(f.ctx, student.ID, student.AuthVersion, true); err != nil {
+		t.Fatal(err)
+	}
 	login := proof("login")
 	got, err := f.db.LoginTelegram(f.ctx, login)
 	if err != nil || got.ID != student.ID {

@@ -1,11 +1,12 @@
 {% extends base_template %}
 {% load static tz i18n %}
 {% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'lesson-agenda.css' %}">{% endblock %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'teaching-surfaces.css' %}">{% endblock %}
 {% block content %}
 {% language "ru" %}
 <div class="lesson-agenda">
     <header class="page-heading">
-        <div><h1>Уроки</h1><p class="page-subtitle">Расписание занятий · московское время</p></div>
+        <div><h1>Уроки</h1><p class="page-subtitle">Расписание и комнаты занятий</p></div>
         <div class="lesson-agenda-actions">
             <a class="secondary-button" href="{{ calendar_url }}">Календарь</a>
             {% if create_url %}<a class="button" href="{{ create_url }}">Запланировать занятие</a>{% endif %}
@@ -16,18 +17,20 @@
         <div>
             <p class="lesson-next-label">{% if next_lesson.in_progress_window %}Сейчас по расписанию{% else %}Ближайший урок{% endif %}</p>
             <h2 id="lesson-next-title">{{ next_lesson.title }}</h2>
-            <p><time datetime="{{ next_lesson.start|date:'c' }}">{{ next_lesson.start|timezone:"Europe/Moscow"|date:"j E, H:i" }}</time>–{{ next_lesson.end_time }}{% if next_lesson.person %} · {{ next_lesson.person }}{% endif %}</p>
+            <p><time datetime="{{ next_lesson.start|date:'c' }}">{{ next_lesson.start|localtime|date:"j E, H:i" }}</time>–{{ next_lesson.end_time }}{% if next_lesson.person %} · {{ next_lesson.person }}{% endif %}</p>
         </div>
         <a class="button" href="{{ next_lesson.room_url }}">Открыть комнату</a>
     </section>
     {% endif %}
-    <div class="lesson-month">
+    <div class="schedule-toolbar"><div class="lesson-month">
         <h2>{{ first|date:"F Y" }}</h2>
         <nav class="lesson-agenda-actions" aria-label="Месяц занятий">
-            <a class="secondary-button" href="?month={{ previous }}" aria-label="Предыдущий месяц"><span aria-hidden="true">‹</span></a>
-            {% if not is_current_month %}<a class="secondary-button" href="{% url active_page_url %}">Текущий месяц</a>{% endif %}
-            <a class="secondary-button" href="?month={{ following }}" aria-label="Следующий месяц"><span aria-hidden="true">›</span></a>
+            <a class="secondary-button" href="?month={{ previous }}&amp;recipient={{ selected_recipient|urlencode }}" aria-label="Предыдущий месяц"><span aria-hidden="true">‹</span></a>
+            {% if not is_current_month %}<a class="secondary-button" href="{% url active_page_url %}">Перейти на текущий месяц</a>{% endif %}
+            <a class="secondary-button" href="?month={{ following }}&amp;recipient={{ selected_recipient|urlencode }}" aria-label="Следующий месяц"><span aria-hidden="true">›</span></a>
         </nav>
+    </div>
+    {% if teacher and recipients %}<form class="agenda-filter" method="get"><input type="hidden" name="month" value="{{ first|date:'Y-m' }}"><label for="agenda-recipient">Ученик или группа</label><select class="text-input" name="recipient" id="agenda-recipient"><option value="">Все участники</option>{% for key,name in recipients %}<option value="{{ key }}"{% if key == selected_recipient %} selected{% endif %}>{{ name }}</option>{% endfor %}</select><button class="secondary-button">Показать</button></form>{% endif %}
     </div>
     <section aria-labelledby="upcoming-lessons" class="lesson-period">
         <h3 id="upcoming-lessons">Предстоящие</h3>

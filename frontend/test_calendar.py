@@ -18,6 +18,7 @@ LESSON = {
 
 class CalendarLessonTests(SimpleTestCase):
     def setUp(self):
+        self.client.cookies["edtech_tz"]="Europe/Moscow"
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json", side_effect=[STUDENT, [], [LESSON | {"teacher_name": "Ирина"}]])

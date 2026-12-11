@@ -89,6 +89,7 @@ func (s Store) Summary(ctx context.Context, teacher int64, period Period) (Summa
  SELECT COALESCE(jsonb_agg(jsonb_build_object(
    'id',s.id,'name',s.name,'subject',s.subject,'billing',s.billing,'paid',COALESCE(a.paid,0),'charged',COALESCE(a.charged,0),
    'minutes',COALESCE(a.minutes,0),'held',COALESCE(a.held,0),'balance',COALESCE(b.balance,0),
+   'rate_minor',COALESCE(p.rate_kopecks,s.rate_minor),'lesson_minutes',s.lesson_minutes,
    'advance_minutes',GREATEST(COALESCE(b.balance,0),0)*60/NULLIF(COALESCE(p.rate_kopecks,s.rate_minor),0),
    'last_paid',COALESCE(a.last_paid::text,''),'planned_minor',COALESCE(a.planned_minor,0),
    'next_planned',COALESCE(a.next_planned::text,'')) ORDER BY s.id),'[]'::jsonb) AS rows

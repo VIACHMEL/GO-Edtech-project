@@ -60,12 +60,32 @@ func lessonRoom(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 	}
 }
 
-func lessonDateRange(rawFrom, rawTo string) (time.Time, time.Time, error) {
-	if lessonLocationErr != nil {
-		return time.Time{}, time.Time{}, lessonLocationErr
+// Older clients omit the optional IANA zone and retain Moscow calendar dates.
+func calendarLocation(name string) (*time.Location, error) {
+	if name == "" {
+		return lessonLocation, lessonLocationErr
 	}
-	from, fromErr := time.ParseInLocation(time.DateOnly, rawFrom, lessonLocation)
-	to, toErr := time.ParseInLocation(time.DateOnly, rawTo, lessonLocation)
+	if len(name) > 90 || name == "Local" {
+		return nil, db.ErrValidation
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, db.ErrValidation
+	}
+	return loc, nil
+}
+
+func lessonDateRange(rawFrom, rawTo string, zones ...string) (time.Time, time.Time, error) {
+	zone := ""
+	if len(zones) > 0 {
+		zone = zones[0]
+	}
+	loc, err := calendarLocation(zone)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	from, fromErr := time.ParseInLocation(time.DateOnly, rawFrom, loc)
+	to, toErr := time.ParseInLocation(time.DateOnly, rawTo, loc)
 	if fromErr != nil || toErr != nil || from.Year() < 1 || !from.Before(to) || to.After(from.AddDate(0, 0, 31)) {
 		return time.Time{}, time.Time{}, db.ErrValidation
 	}
@@ -107,7 +127,7 @@ func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *ses
 			return
 		}
 		query := r.URL.Query()
-		from, to, err := lessonDateRange(query.Get("from"), query.Get("to"))
+		from, to, err := lessonDateRange(query.Get("from"), query.Get("to"), query.Get("timezone"))
 		if err != nil {
 			sendError(w, err)
 			return
@@ -134,7 +154,7 @@ func lessons(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *ses
 		previous, err := store.GetTeacherLesson(r.Context(), user.ID, id)
 		notify = err == nil && (!previous.StartAt.Equal(input.StartAt) || !previous.EndAt.Equal(input.EndAt))
 	}
-	googleCtx, cancelGoogle := context.WithTimeout(r.Context(), 2500*time.Millisecond)
+	googleCtx, cancelGoogle := context.WithTimeout(r.Context(), googleFlowTimeout)
 	defer cancelGoogle()
 	connection, googleAccess, exported, err := google.checkLessonTime(googleCtx, user.ID, id, input)
 	if errors.Is(err, db.ErrRevisionConflict) {

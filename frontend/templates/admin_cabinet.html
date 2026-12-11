@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ title|default:"Администратор" }} · GO EdTech</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'admin_cabinet.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'admin_cabinet.css' %}?v=6">
 </head>
 <body class="admin-body">
     <a class="skip-link" href="#main">Перейти к содержимому</a>
@@ -47,7 +47,7 @@
                         <dt>Логин</dt><dd>{{ selected.username|default:"—" }}</dd>
                         <dt>Роль</dt><dd>{{ selected.role_label }}</dd>
                         <dt>Состояние</dt><dd>{{ selected.status_label }}</dd>
-                        <dt>Регистрация</dt><dd>{% if selected.registered %}<time datetime="{{ selected.created_at }}">{{ selected.registered|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }} МСК</time>{% else %}—{% endif %}</dd>
+                        <dt>Регистрация</dt><dd>{% if selected.registered %}<time datetime="{{ selected.created_at }}">{{ selected.registered|localtime|date:"d.m.Y · H:i" }}</time>{% else %}—{% endif %}</dd>
                     </dl>
                 </section>
                 <section class="admin-panel admin-account-actions" aria-labelledby="account-access">
@@ -80,7 +80,7 @@
                                 <button class="button" name="action" value="activate">Восстановить доступ</button>
                             {% endif %}
                         </form>
-                        <details{% if action_error and request.POST.action == "delete" %} open{% endif %}>
+                        <details class="admin-delete-action"{% if action_error and request.POST.action == "delete" %} open{% endif %}>
                             <summary>Удалить учётную запись</summary>
                             <form method="post" action="{% url 'admin-account-action' selected.id %}">
                                 {% csrf_token %}
@@ -102,11 +102,13 @@
                 </form>
                 {% if accounts %}
                 <div class="admin-table" tabindex="0" role="region" aria-label="Список пользователей">
-                    <table>
-                        <thead><tr><th scope="col">Имя</th><th scope="col">Почта</th><th scope="col">Роль</th><th scope="col">Состояние</th></tr></thead>
-                        <tbody>{% for user in accounts %}<tr>
-                            <th scope="row"><a href="{% url 'admin-user' user.id %}">{{ user.name }}</a></th>
-                            <td>{{ user.email }}</td><td>{{ user.role_label }}</td><td><span class="admin-status" data-status="{{ user.status }}">{{ user.status_label }}</span></td>
+                    <table class="admin-users-table" role="table" aria-label="Учётные записи">
+                        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Имя</th><th scope="col" role="columnheader">Почта</th><th scope="col" role="columnheader">Роль</th><th scope="col" role="columnheader">Состояние</th></tr></thead>
+                        <tbody role="rowgroup">{% for user in accounts %}<tr role="row">
+                            <th scope="row" role="rowheader"><a href="{% url 'admin-user' user.id %}">{{ user.name }}</a></th>
+                            <td role="cell" class="admin-user-email">{{ user.email }}</td>
+                            <td role="cell" class="admin-user-role">{{ user.role_label }}</td>
+                            <td role="cell"><span class="admin-status" data-status="{{ user.status }}">{{ user.status_label }}</span></td>
                         </tr>{% endfor %}</tbody>
                     </table>
                 </div>
@@ -125,7 +127,7 @@
             {% for run in runs %}
                 <article class="admin-panel admin-run">
                     <div class="admin-run-heading"><div><h3>{{ run.source_label }}</h3>
-                    <p>{% if run.started %}<time datetime="{{ run.started_at }}">{{ run.started|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }} МСК</time> · {% endif %}запуск №{{ run.id }}</p></div>
+                    <p>{% if run.started %}<time datetime="{{ run.started_at }}">{{ run.started|localtime|date:"d.m.Y · H:i" }}</time> · {% endif %}запуск №{{ run.id }}</p></div>
                     <span class="admin-status" data-status="{{ run.status }}">{{ run.status_label }}</span></div>
                     <ul class="admin-run-counts"><li>Добавлено: {{ run.added }}</li><li>Обновлено: {{ run.updated }}</li><li>Ошибок: {{ run.errors }}</li></ul>
                     {% if run.details %}

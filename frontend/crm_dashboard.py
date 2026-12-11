@@ -107,12 +107,12 @@ def four_week_view(weeks):
 
 def chart_for(tab, buckets, month_mode, expense_categories):
     titles = {"summary": "Выручка и прибыль", "students": "Динамика занятий по неделям", "lessons": "Динамика занятий",
-              "payments": "Занятия", "expenses": "Расходы по категориям по неделям"}
+              "payments": "Оплаты и стоимость занятий", "expenses": "Расходы по категориям по неделям"}
     series = {
         "summary": [("income", "Выручка", "#52754d"), ("net", "Прибыль", "#a8bd87")],
         "students": [("held", "Проведено", "#52754d"), ("planned", "Запланировано", "#a8bd87")],
         "lessons": [("held", "Проведено", "#52754d"), ("planned", "Запланировано", "#a8bd87")],
-        "payments": [("charged", "Завершённые занятия", "#52754d"), ("planned_minor", "Запланированные занятия", "#a8bd87")],
+        "payments": [("income", "Поступило", "#52754d"), ("charged", "Стоимость проведённых уроков", "#a8bd87")],
         "expenses": [(item["name"], item["name"], item["color"]) for item in expense_categories],
     }[tab]
     has_totals = tab in {"students", "lessons"}

@@ -11,7 +11,7 @@
             <div class="stats-result-main">
                 <a class="stats-result-title" href="{{ row.url }}">{{ row.title }}</a>
                 <div class="stats-result-meta">
-                    <time datetime="{{ row.submitted|date:'c' }}">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y · H:i" }}</time>
+                    <time datetime="{{ row.submitted|date:'c' }}">{{ row.submitted|localtime|date:"d.m.Y · H:i" }}</time>
                     <span>Попытка {{ row.attempt_no }}</span>
                     {% if row.is_late %}<span class="stats-result-late">Сдано с опозданием</span>{% endif %}
                 </div>

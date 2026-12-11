@@ -19,6 +19,7 @@ const (
 )
 
 type Assignment struct {
+	LessonID       *int64
 	CanRemind      bool
 	MaxAttempts    int
 	ID             int64

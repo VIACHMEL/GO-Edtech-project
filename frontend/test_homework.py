@@ -8,6 +8,7 @@ from backend_client import BackendError
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class HomeworkTests(SimpleTestCase):
     def setUp(self):
+        self.client.cookies["edtech_tz"]="Europe/Moscow"
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")

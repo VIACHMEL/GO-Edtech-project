@@ -28,6 +28,7 @@ const taskTitle = document.getElementById("solve-task-title");
 const taskKind = document.getElementById("solve-task-kind");
 let currentIndex = 0;
 let busy = false;
+let submitted = false;
 let focusedMode = "reader";
 const answers = {};
 const savedAnswers = new Map();
@@ -38,7 +39,11 @@ for (const task of variant.tasks) {
     savedAnswers.set(task.id, task.answer_text);
     revisions.set(task.id, task.answer_revision);
 }
-solveStatus.textContent = canAnswer ? "Ответы загружены с сервера" : "Ответы доступны для просмотра";
+function answerStatus(message, tone = "quiet") {
+    solveStatus.textContent = message;
+    solveStatus.dataset.tone = tone;
+}
+answerStatus(canAnswer ? "Изменений нет" : "Только просмотр");
 function unsavedAnswers() {
     return variant.tasks.some(task => answers[task.id] !== savedAnswers.get(task.id));
 }
@@ -104,7 +109,7 @@ divider.addEventListener("keydown", event => {
     resizeReader(widths[event.key]);
 });
 window.addEventListener("beforeunload", event => {
-    if (unsavedAnswers() || busy || boardContainer.dataset.pending === "true") {
+    if (!submitted && (unsavedAnswers() || busy || boardContainer.dataset.pending === "true")) {
         event.preventDefault(); event.returnValue = "";
     }
 });
@@ -144,7 +149,7 @@ function updateNavigator() {
         else button.removeAttribute("aria-current");
     }
     progress.value = answeredCount();
-    progressText.textContent = progress.value + " из " + variant.tasks.length;
+    progressText.textContent = "Ответы: " + progress.value + " из " + variant.tasks.length;
 }
 
 async function refreshLessonAnswers() {
@@ -199,7 +204,8 @@ function showTask(index) {
     const task = variant.tasks[currentIndex];
     taskKind.textContent = [task.topic, task.kind].filter(Boolean).join(" · ");
     taskKind.hidden = !taskKind.textContent;
-    taskTitle.textContent = task.title || "Задание " + (index + 1);
+    taskTitle.textContent = !task.title || /^Позиция\s+\d+$/i.test(task.title)
+        ? "Задание №" + (index + 1) : task.title;
     // condition_html генерирует Go из разрешённых тегов и локальных ссылок.
     if (task.condition_html) {
         prompt.innerHTML = task.condition_html;
@@ -212,18 +218,14 @@ function showTask(index) {
     for (const img of prompt.querySelectorAll("img[src]")) {
         const url = img.getAttribute("src");
         inlineImages.add(url);
-        const link = document.createElement("a");
-        link.className = "solve-condition-image";
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener";
-        link.setAttribute("aria-label", img.alt ? "Открыть рисунок: " + img.alt : "Открыть рисунок");
-        img.replaceWith(link);
-        link.append(img);
     }
     materials.replaceChildren();
     for (const material of task.materials || []) {
-        if (material.inline && inlineImages.has(material.url)) continue;
+        if (material.inline) {
+            if (!inlineImages.has(material.url)) { const img = document.createElement("img"); img.className="task-figure"; img.src=material.url; img.alt=material.name; prompt.append(img); inlineImages.add(material.url); }
+            continue;
+        }
+        if (material.image_file) continue;
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.href = material.url;
@@ -231,12 +233,15 @@ function showTask(index) {
         item.append(link);
         materials.append(item);
     }
-    materials.hidden = !materials.childElementCount;
+    const documentsPanel = document.getElementById("solve-documents") || materials;
+    documentsPanel.hidden = !materials.childElementCount;
     showPhotos(task);
     answerInput.value = answers[task.id] || "";
-    answerInput.disabled = !canAnswer || busy;
+    answerInput.readOnly = !canAnswer;
+    answerInput.disabled = busy;
     previousButton.disabled = index === 0;
-    nextButton.disabled = index === variant.tasks.length - 1;
+    nextButton.textContent = index === variant.tasks.length - 1 && canAnswer ? "Сдать вариант" : "Следующее задание";
+    nextButton.disabled = index === variant.tasks.length - 1 && !canAnswer;
     updateNavigator();
     updateView();
     boardContainer.dataset.currentIndex = index;
@@ -244,21 +249,34 @@ function showTask(index) {
     reader.scrollTop = 0;
 }
 
+function navigateToTask(index) {
+    const fromAnswer = compactLayout.matches && focusedMode === "answer" && index !== currentIndex;
+    showTask(index);
+    if (fromAnswer && index === currentIndex) {
+        focusedMode = "reader";
+        updateView();
+        reader.setAttribute("tabindex", "-1");
+        reader.focus({preventScroll: true});
+        reader.scrollIntoView({block: "nearest"});
+    }
+}
+
 answerInput.addEventListener("input", function () {
     answers[variant.tasks[currentIndex].id] = answerInput.value;
-    solveStatus.textContent = unsavedAnswers() ? "Есть несохранённые ответы" : "Нет несохранённых ответов";
+    answerStatus(unsavedAnswers() ? "Не сохранено" : "Изменений нет", unsavedAnswers() ? "pending" : "quiet");
     updateNavigator();
 });
 for (const button of document.querySelectorAll("[data-task-index]")) {
     button.addEventListener("click", function () {
-        showTask(Number(button.dataset.taskIndex));
+        navigateToTask(Number(button.dataset.taskIndex));
     });
 }
 previousButton.addEventListener("click", function () {
-    if (currentIndex > 0) showTask(currentIndex - 1);
+    if (currentIndex > 0) navigateToTask(currentIndex - 1);
 });
 nextButton.addEventListener("click", function () {
-    if (currentIndex < variant.tasks.length - 1) showTask(currentIndex + 1);
+    if (currentIndex < variant.tasks.length - 1) navigateToTask(currentIndex + 1);
+    else if (canAnswer && !busy) finishButton.click();
 });
 async function attemptRequest(path, body, query = "") {
     const cookie = document.cookie.split(";").map(value => value.trim())
@@ -303,10 +321,11 @@ async function saveAttemptAnswers() {
 }
 
 function updateControls() {
-    answerInput.disabled = !canAnswer || busy;
+    answerInput.readOnly = !canAnswer;
+    answerInput.disabled = busy;
     if (photoInput) photoInput.disabled = !canAnswer || busy;
     saveAnswersButton.disabled = !canAnswer || busy;
-    finishButton.disabled = Boolean(variant.lesson_id) || !canAnswer || busy;
+    finishButton.disabled = !canAnswer || busy;
     document.getElementById("solve-confirm").disabled = busy;
     document.getElementById("solve-continue").disabled = busy;
 }
@@ -315,14 +334,14 @@ photoInput?.addEventListener("change", async function () {
     const file = photoInput.files[0];
     if (!file || busy || !canAnswer) return;
     if (file.size > 8 * 1024 * 1024) {
-        solveStatus.textContent = "Фото должно быть не больше 8 МиБ.";
+        answerStatus("Фото должно быть не больше 8 МиБ.", "error");
         photoInput.value = "";
         return;
     }
     const task = variant.tasks[currentIndex];
     busy = true;
     updateControls();
-    solveStatus.textContent = "Загружаем фото…";
+    answerStatus("Загружаем фото…", "pending");
     try {
         await saveTaskAnswer(task);
         const query = "?expected_revision=" + revisions.get(task.id);
@@ -331,9 +350,9 @@ photoInput?.addEventListener("change", async function () {
         task.photo_urls.push("/attempts/" + variant.id + "/answers/" + task.id
             + "/photos/" + encodeURIComponent(result.filename) + "/");
         if (task === variant.tasks[currentIndex]) showPhotos(task);
-        solveStatus.textContent = "Фото прикреплено";
+        answerStatus("Фото прикреплено", "saved");
     } catch (error) {
-        solveStatus.textContent = error.message;
+        answerStatus(error.message, "error");
     } finally {
         photoInput.value = "";
         busy = false;
@@ -348,9 +367,9 @@ saveAnswersButton.addEventListener("click", async function () {
     updateControls();
     try {
         await saveAttemptAnswers();
-        solveStatus.textContent = unsavedAnswers() ? "Есть несохранённые ответы" : "Ответы сохранены на сервере";
+        answerStatus(unsavedAnswers() ? "Есть несохранённые ответы" : "Ответы сохранены", unsavedAnswers() ? "pending" : "saved");
     } catch (error) {
-        solveStatus.textContent = error.message;
+        answerStatus(error.message, "error");
     } finally {
         busy = false;
         updateNavigator();
@@ -366,8 +385,14 @@ function answeredCount() {
     return count;
 }
 finishButton.addEventListener("click", function () {
-    if (variant.lesson_id || !canAnswer || busy) return;
-    document.getElementById("finish-summary").textContent = "Заполнено ответов: " + answeredCount() + " из " + variant.tasks.length + ".";
+    if (!canAnswer || busy) return;
+    const count = answeredCount();
+    const meter = document.getElementById("finish-meter");
+    if (meter) {
+        meter.hidden = false;
+        meter.value = count;
+    }
+    document.getElementById("finish-summary").textContent = "Заполнено ответов: " + count + " из " + variant.tasks.length + ".";
     finishDialog.showModal();
 });
 document.getElementById("solve-continue").addEventListener("click", function () {
@@ -377,8 +402,10 @@ finishDialog.addEventListener("cancel", function (event) {
     if (busy) event.preventDefault();
 });
 document.getElementById("solve-confirm").addEventListener("click", async function () {
-    if (variant.lesson_id || busy || !canAnswer) return;
+    if (busy || !canAnswer) return;
     if (boardContainer.dataset.pending === "true") {
+        const meter = document.getElementById("finish-meter");
+        if (meter) meter.hidden = true;
         document.getElementById("finish-summary").textContent = "Дождитесь подтверждения сохранения рисунка перед сдачей.";
         return;
     }
@@ -387,11 +414,14 @@ document.getElementById("solve-confirm").addEventListener("click", async functio
     try {
         await saveAttemptAnswers();
         await attemptRequest("/submit");
+        submitted = true;
         canAnswer = false;
         finishDialog.close();
         solveStatus.textContent = "Работа сдана";
-        window.location.assign("/student/attempts/" + variant.id + "/result/");
+        window.location.assign(variant.lesson_id ? "/student/lessons/" + variant.lesson_id + "/" : "/student/attempts/" + variant.id + "/result/");
     } catch (error) {
+        const meter = document.getElementById("finish-meter");
+        if (meter) meter.hidden = true;
         document.getElementById("finish-summary").textContent = error.message;
     } finally {
         busy = false;
@@ -408,4 +438,10 @@ if (variant.tasks.length) {
     if (answerInput.dataset.liveUrl) refreshLessonAnswers();
 } else {
     updateView();
+    answerPanel.hidden = true;
+    modes.hidden = true;
+    progress.parentElement.hidden = true;
+    position.hidden = true;
+    finishButton.hidden = true;
+    answerStatus("");
 }

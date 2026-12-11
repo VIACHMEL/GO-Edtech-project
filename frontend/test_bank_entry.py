@@ -79,3 +79,13 @@ class BankEntryTests(SimpleTestCase):
         self.assertContains(response, "Условие первого соседа")
         self.assertContains(response, "<p>Условие второго соседа</p>")
         self.assertNotContains(response, 'href="/teacher/bank/?id=42"')
+
+    @patch("backend_client.get_json")
+    def test_untagged_number_keeps_tasks_and_explains_empty_facet(self, api):
+        api.side_effect = [self.teacher, {
+            "tasks": [self.task], "next_before_id": None,
+            "subtype_options": [{"name": "1–5 · Дороги", "numbers": [1, 2, 3, 4, 5]}],
+        }]
+        response = self.client.get("/teacher/bank/?subject=math&exam_type=oge&task_number=12")
+        self.assertContains(response, "Нет заданий с указанным подтипом")
+        self.assertContains(response, "ID 42")

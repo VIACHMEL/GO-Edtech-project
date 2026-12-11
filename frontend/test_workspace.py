@@ -19,6 +19,14 @@ class WorkspaceTests(SimpleTestCase):
     def setUp(self):
         self.client.cookies["go_session"] = "session"
 
+    @patch("backend_client.get_json", side_effect=[PROFILE, []])
+    def test_empty_library_keeps_each_creation_action_available(self, api):
+        response = self.client.get("/teacher/workspace/")
+        self.assertContains(response, "Библиотека пока пуста")
+        for kind in ("note", "document", "table", "file"):
+            self.assertContains(response, f'href="/teacher/workspace/?new={kind}"', count=1)
+        api.assert_any_call(API + "?limit=21", "session")
+
     @patch("backend_client.get_json", side_effect=[PROFILE, TABLE])
     def test_open_material_from_go(self, api):
         response = self.client.get("/teacher/workspace/7/")

@@ -123,8 +123,8 @@ func (s *Service) ListStudentAssignments(ctx context.Context, studentID, beforeI
 	return s.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, "")
 }
 
-func (s *Service) ListStudentAssignmentsByTab(ctx context.Context, studentID, beforeID int64, limit int, tab string) ([]AssignmentDTO, error) {
-	as, err := s.Store.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, tab)
+func (s *Service) ListStudentAssignmentsByTab(ctx context.Context, studentID, beforeID int64, limit int, tab string, sorts ...string) ([]AssignmentDTO, error) {
+	as, err := s.Store.ListStudentAssignmentsByTab(ctx, studentID, beforeID, limit, tab, sorts...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func (s *Service) SubmitAttempt(ctx context.Context, studentID, attemptID int64)
 // преобразует назначение из БД в DTO
 func ToAssignmentDTO(a *db.Assignment) AssignmentDTO {
 	return AssignmentDTO{
-		CanRemind:      a.CanRemind,
+		LessonID: a.LessonID, CanRemind: a.CanRemind,
 		ID:             a.ID,
 		WorksheetID:    a.WorksheetID,
 		WorksheetTitle: a.WorksheetTitle,

@@ -9,10 +9,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,8 +88,16 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 	var exported googleEvent
 	var inserts, patches, authorizations int
 	var challenge string
+	var simulateRemoteLatency bool
 	var exchangeStarted, exchangeRelease chan struct{}
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if simulateRemoteLatency {
+			select {
+			case <-time.After(1100 * time.Millisecond):
+			case <-r.Context().Done():
+				return
+			}
+		}
 		if r.URL.Path == "/token" {
 			_ = r.ParseForm()
 			switch r.Form.Get("grant_type") {
@@ -181,7 +191,10 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 	var lesson db.Lesson
 	decoded(t, f.json("POST", "/teacher/lessons", teacher, input, 201), &lesson)
 	export := fmt.Sprintf("%s/lessons/%d/sync", path, lesson.ID)
+	// One click performs a token exchange, an event lookup/update, and (on first export) an insert.
+	simulateRemoteLatency = true
 	f.json("POST", export, teacher, nil, 200)
+	simulateRemoteLatency = false
 	input.ExpectedRevision = &lesson.Revision
 	input.StartAt = from.Add(15 * time.Minute)
 	f.json("PUT", fmt.Sprintf("/teacher/lessons/%d", lesson.ID), teacher, input, 200)
@@ -196,6 +209,25 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 	if !status.Connected || status.AvailabilityError || len(status.Windows) != 2 || len(status.Lessons) != 1 || status.Lessons[0].SyncStatus != "synced" {
 		t.Fatalf("invalid integration page: %+v", status)
 	}
+	// The exported December 4 Moscow lesson belongs to December 3 in California.
+	// Spring/fall transitions must choose 09:00 and 21:00 wall time, not add elapsed hours to midnight.
+	for _, tt := range []struct {
+		day, start, end string
+		lessonCount     int
+	}{
+		{"2030-12-03", "2030-12-03T17:00:00Z", "2030-12-04T05:00:00Z", 1},
+		{"2026-03-08", "2026-03-08T16:00:00Z", "2026-03-09T04:00:00Z", 0},
+		{"2026-11-01", "2026-11-01T17:00:00Z", "2026-11-02T05:00:00Z", 0},
+	} {
+		var local googleCalendarView
+		decoded(t, f.json("GET", path+"?day="+tt.day+"&timezone=America%2FLos_Angeles", teacher, nil, 200), &local)
+		start, _ := time.Parse(time.RFC3339, tt.start)
+		end, _ := time.Parse(time.RFC3339, tt.end)
+		if len(local.Lessons) != tt.lessonCount || len(local.Windows) != 1 || !local.Windows[0].Start.Equal(start) || !local.Windows[0].End.Equal(end) {
+			t.Errorf("wrong local day or 09–21 availability for %s: %+v", tt.day, local)
+		}
+	}
+	f.json("GET", path+"?day=2030-12-04&timezone=Mars%2FUnknown", teacher, nil, 400)
 	f.json("POST", path+"/disconnect", teacher, nil, 200)
 	f.json("POST", "/teacher/lessons", teacher, input, 201)
 
@@ -230,5 +262,62 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 	decoded(t, f.json("GET", path+"?day=2030-12-04", teacher, nil, 200), &status)
 	if status.Connected {
 		t.Fatal("Google calendar reconnected after disconnect")
+	}
+}
+
+func TestGoogleCalendarConfigurationReportsFieldNotSecret(t *testing.T) {
+	var output bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&output)
+	t.Cleanup(func() { log.SetOutput(previous) })
+	t.Setenv("GOOGLE_CALENDAR_CLIENT_ID", "demo_CLIENT_CANARY")
+	t.Setenv("GOOGLE_CALENDAR_CLIENT_SECRET", "demo_SECRET_CANARY")
+	t.Setenv("GOOGLE_CALENDAR_REDIRECT_URL", "https://demo.invalid/teacher/calendar/google/callback/")
+	t.Setenv("GOOGLE_CALENDAR_ENCRYPTION_KEY", "demo_INVALID_KEY_CANARY")
+	if loadGoogleCalendar(nil, nil).enabled() {
+		t.Fatal("bad key enabled integration")
+	}
+	if got := output.String(); !strings.Contains(got, "GOOGLE_CALENDAR_ENCRYPTION_KEY") || strings.Contains(got, "CANARY") {
+		t.Fatal("startup diagnostic must name the bad setting but never its value")
+	}
+	t.Setenv("GOOGLE_CALENDAR_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)))
+	if !loadGoogleCalendar(nil, nil).enabled() {
+		t.Fatal("valid four settings must enable integration")
+	}
+}
+
+func TestGoogleCalendarProviderErrorsTellTeacherWhatToDo(t *testing.T) {
+	for _, tt := range []struct {
+		name, payload, grant, code string
+		status                     int
+	}{
+		{"oauth client", `{"error":"invalid_client","error_description":"SECRET-CANARY"}`, "authorization_code", "google_setup", 401},
+		{"expired refresh", `{"error":"invalid_grant","error_description":"SECRET-CANARY"}`, "refresh_token", "google_reconnect", 400},
+		{"calendar API off", `{"error":{"errors":[{"reason":"accessNotConfigured"}],"message":"SECRET-CANARY"}}`, "events", "google_setup", 403},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.payload))
+			}))
+			defer provider.Close()
+			g := googleCalendar{client: provider.Client(), tokenURL: provider.URL + "/token", apiURL: provider.URL}
+			var err error
+			if tt.grant == "events" {
+				_, err = g.busy(context.Background(), "fixture", time.Now(), time.Now().Add(time.Hour), "")
+			} else {
+				_, err = g.token(context.Background(), url.Values{"grant_type": {tt.grant}})
+			}
+			if err == nil {
+				t.Fatal("provider failure lost")
+			}
+			response := httptest.NewRecorder()
+			googleCalendarError(response, err)
+			var problem map[string]string
+			_ = json.NewDecoder(response.Body).Decode(&problem)
+			if response.Code != http.StatusServiceUnavailable || problem["code"] != tt.code || problem["error"] == "" || strings.Contains(problem["error"], "CANARY") {
+				t.Errorf("wrong or unsafe public repair hint, status=%d, code=%q", response.Code, problem["code"])
+			}
+		})
 	}
 }

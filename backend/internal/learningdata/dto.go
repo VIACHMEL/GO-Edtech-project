@@ -8,6 +8,7 @@ import (
 
 // информация о выданном ученику задании
 type AssignmentDTO struct {
+	LessonID       *int64               `json:"lesson_id,omitempty"`
 	CanRemind      bool                 `json:"can_remind"`
 	ID             int64                `json:"id"`
 	WorksheetID    int64                `json:"worksheet_id"`

@@ -87,3 +87,12 @@ document.querySelectorAll("[data-people-dialog]").forEach((dialog) => {
         window.location.assign(dialog.dataset.cancel);
     });
 });
+
+// A long group roster should not push the actual student list below a phone's first screen.
+// Native details remains usable with JavaScript disabled.
+document.querySelectorAll("[data-group-picker]").forEach((picker) => {
+    const compact = window.matchMedia("(max-width: 840px)");
+    const changeLayout = () => { picker.open = !compact.matches; };
+    compact.addEventListener("change", changeLayout);
+    changeLayout();
+});

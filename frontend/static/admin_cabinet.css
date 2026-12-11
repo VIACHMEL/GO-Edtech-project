@@ -5,7 +5,8 @@
 .admin-account-actions summary { cursor: pointer; font-weight: 650; color: var(--danger, var(--text-primary)); }
 .admin-account-actions .admin-password-action summary { color: var(--text-primary); }
 .admin-account-actions details form { margin-top: 10px; }
-.admin-account-actions .text-input { width: min(100%, 12rem); }
+.admin-account-actions .text-input { width: min(100%, 26rem); }
+.admin-account-actions form > p { max-width: 62ch; }
 .admin-account-actions .admin-delete-button { color: var(--danger, var(--text-primary)); }
 .admin-header, .admin-page { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
 .admin-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 18px; }
@@ -92,4 +93,31 @@
 @media (max-width: 355px) {
     .admin-brand-name { display: none; }
     .admin-source-list li { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+}
+.admin-delete-action { border-color: var(--danger-bg, var(--border)); }
+.admin-delete-action[open] { background: var(--bg-hover); padding: 12px; border-radius: 8px; }
+.admin-users-table .admin-user-email { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+    .admin-users-table, .admin-users-table tbody { display: block; }
+    .admin-users-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .admin-users-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) auto;
+        padding: 12px 14px;
+        gap: 5px 12px;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+    }
+    .admin-users-table tbody tr:last-child { border-bottom: 0; }
+    .admin-users-table tbody :is(th,td) { padding: 0; border: 0; }
+    .admin-users-table [scope=row], .admin-users-table .admin-user-email { grid-column: 1/-1; }
+    .admin-users-table .admin-user-email, .admin-users-table .admin-user-role { color: var(--text-secondary); }
+    .admin-users-table .admin-user-role { margin-top: 3px; overflow-wrap: anywhere; }
 }

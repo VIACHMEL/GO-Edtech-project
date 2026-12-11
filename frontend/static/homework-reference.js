@@ -39,10 +39,7 @@ for (const toolbar of document.querySelectorAll("[data-homework-tools]")) {
         if (sorter.value === "name") {
             ordered.sort((first, second) => first.row.dataset.title.localeCompare(second.row.dataset.title, "ru"));
         }
-        ordered.forEach(({ row }, index) => {
-            row.classList.toggle("homework-highlight", index === 0);
-            body.append(row);
-        });
+        ordered.forEach(({ row }) => body.append(row));
     });
     for (const button of states) button.addEventListener("click", () => {
         for (const state of states) state.setAttribute("aria-pressed", String(state === button));

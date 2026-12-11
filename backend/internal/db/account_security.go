@@ -9,18 +9,19 @@ import (
 )
 
 type AccountSettings struct {
-	Username          string `json:"username"`
-	TelegramLinked    bool   `json:"telegram_linked"`
-	TelegramUsername  string `json:"telegram_username"`
-	TelegramReminders bool   `json:"telegram_reminders"`
+	Username             string `json:"username"`
+	TelegramLinked       bool   `json:"telegram_linked"`
+	TelegramLoginEnabled bool   `json:"telegram_login_enabled"`
+	TelegramUsername     string `json:"telegram_username"`
+	TelegramReminders    bool   `json:"telegram_reminders"`
 }
 
-const accountColumns = `email, COALESCE(username, ''), telegram_id IS NOT NULL, COALESCE(telegram_username, ''), telegram_reminders`
+const accountColumns = `email, COALESCE(username, ''), telegram_id IS NOT NULL, COALESCE(telegram_username, ''), telegram_reminders, telegram_login_enabled`
 
 func scanAccount(row pgx.Row, authVersion *int64) (*AccountSettings, error) {
 	var account AccountSettings
 	var email string
-	columns := []any{&email, &account.Username, &account.TelegramLinked, &account.TelegramUsername, &account.TelegramReminders}
+	columns := []any{&email, &account.Username, &account.TelegramLinked, &account.TelegramUsername, &account.TelegramReminders, &account.TelegramLoginEnabled}
 	if authVersion != nil {
 		columns = append(columns, authVersion)
 	}
@@ -69,6 +70,20 @@ func (db *DB) UpdateAccountSettings(ctx context.Context, id, version int64, user
 		return nil, userDBError("commit username update", err)
 	}
 	return account, nil
+}
+
+// Disable revokes existing sessions, including an approved login not yet collected.
+func (db *DB) SetTelegramLogin(ctx context.Context, id, version int64, enabled bool) (int64, error) {
+	var next int64
+	err := db.Pool.QueryRow(ctx, `UPDATE users SET telegram_login_enabled=$3,
+  auth_version=auth_version+CASE WHEN telegram_login_enabled AND NOT $3 THEN 1 ELSE 0 END,
+  updated_at=NOW() WHERE id=$1 AND auth_version=$2 AND status='active'
+  AND role IN ('teacher','student') AND (NOT $3 OR telegram_id IS NOT NULL)
+  RETURNING auth_version`, id, version, enabled).Scan(&next)
+	if err != nil {
+		return 0, userDBError("set Telegram login preference", err)
+	}
+	return next, nil
 }
 
 type TelegramProof struct {
@@ -127,7 +142,7 @@ func (db *DB) LoginTelegram(ctx context.Context, proof TelegramProof) (*UserCred
 	}
 	user, err := scanCredentials("get linked Telegram account", tx.QueryRow(ctx, `UPDATE users
 		SET telegram_username = NULLIF($2, '')
-		WHERE telegram_id = $1 AND status = 'active' AND role IN ('teacher', 'student')
+		WHERE telegram_id = $1 AND telegram_login_enabled AND status = 'active' AND role IN ('teacher', 'student')
 		RETURNING `+userCredentialColumns, proof.ID, proof.Username))
 	if err != nil {
 		return nil, err
@@ -141,7 +156,7 @@ func (db *DB) LoginTelegram(ctx context.Context, proof TelegramProof) (*UserCred
 func (db *DB) UnlinkTelegram(ctx context.Context, id, version int64) (*AccountSettings, int64, error) {
 	var newVersion int64
 	account, err := scanAccount(db.Pool.QueryRow(ctx, `UPDATE users
-		SET telegram_id = NULL, telegram_username = NULL, telegram_reminders = FALSE,
+		SET telegram_id = NULL, telegram_username = NULL, telegram_reminders = FALSE, telegram_login_enabled = FALSE,
 			auth_version = auth_version + 1, updated_at = NOW()
 		WHERE id = $1 AND auth_version = $2 AND status = 'active'
 		RETURNING `+accountColumns+`, auth_version`, id, version), &newVersion)
@@ -216,7 +231,7 @@ func (db *DB) ConsumePasswordReset(ctx context.Context, tokenHash, passwordHash 
 	tag, err := db.Pool.Exec(ctx, `UPDATE users
 		SET password_hash = $2, auth_version = auth_version + 1, updated_at = NOW(),
 			password_reset_hash = NULL, password_reset_expires_at = NULL,
-			telegram_id = NULL, telegram_username = NULL, telegram_reminders = FALSE
+			telegram_id = NULL, telegram_username = NULL, telegram_reminders = FALSE, telegram_login_enabled = FALSE
 		WHERE password_reset_hash = $1 AND password_reset_expires_at > clock_timestamp()
 			AND status = 'active' AND role IN ('teacher','student')`, tokenHash, passwordHash)
 	if err != nil {

@@ -9,8 +9,9 @@ from django.template.loader import render_to_string
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
-from learning_ui import MOSCOW, request_error
+from learning_ui import request_error
 
 
 FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty", "sort", "subtype")
@@ -323,7 +324,7 @@ def teacher_worksheets(request):
         worksheet["difficulty_label"] = WORKSHEET_DIFFICULTIES.get(worksheet.get("difficulty"), WORKSHEET_DIFFICULTIES["unknown"])
         worksheet["clone_title"] = f"Копия · {worksheet['title']}"[:WORKSHEET_TITLE_LIMIT]
         if worksheet.get("updated_at"):
-            worksheet["updated_label"] = parse_datetime(worksheet["updated_at"]).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
+            worksheet["updated_label"] = parse_datetime(worksheet["updated_at"]).astimezone(get_current_timezone()).strftime("%d.%m.%Y, %H:%M")
     response = render(request, "teacher_worksheets.html", {
         "profile": profile, "page_title": "Варианты", "active_page": "worksheets",
         "worksheets": worksheets[:20], "total": result.get("total"),

@@ -1,10 +1,11 @@
 {% extends "teacher_base.html" %}
 {% load static tz i18n %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% endblock %}
 {% block content %}
-{% language 'ru' %}{% timezone 'Europe/Moscow' %}
+{% language 'ru' %}{% localtime on %}
 <div class="people-page groups-page">
     <div class="page-heading people-heading">
-        <div><h1>Группы</h1><p class="page-subtitle">Подготовка к экзаменам и занятия по классам</p></div>
+        <div><h1>Группы</h1><p class="page-subtitle">Состав групп и ближайшие занятия</p></div>
         <a class="button" href="{{ new_url }}"><span aria-hidden="true">＋</span> Создать группу</a>
     </div>
     <nav class="people-tabs people-mobile-tabs" aria-label="Ученики и группы">
@@ -49,7 +50,7 @@
         </article>
         {% endfor %}
     </section>
-    {% else %}<p class="people-card people-empty">{% if query or exam or subject %}По этим фильтрам групп нет{% else %}Групп пока нет{% endif %}</p>{% endif %}
+    {% else %}<p class="people-card people-empty">{% if query or exam or subject or status == 'archived' %}Групп не найдено. <a class="text-link" href="{% url 'teacher-groups' %}">Сбросить фильтры</a>{% else %}Групп пока нет{% endif %}</p>{% endif %}
 
     {% if show_form %}
     <dialog class="people-dialog" open data-people-dialog data-cancel="{{ cancel_url }}" aria-labelledby="group-form-title">
@@ -62,17 +63,17 @@
             {% csrf_token %}<input type="hidden" name="action" value="create">
             <label class="people-span">Название<input name="name" required maxlength="160" value="{{ values.name }}" placeholder="ОГЭ · Математика" autofocus></label>
             {% include "people_group_fields.html" with form_subject=values.subject form_exam=values.exam %}
-            <fieldset class="people-span people-member-pick"><legend>Участники</legend>
-                <details><summary>Выбрать учеников</summary>
+            <fieldset class="people-span people-member-pick"><legend>Участники <small>Необязательно</small></legend>
+                <details><summary>Выбрать учеников <span aria-hidden="true">⌄</span></summary><div class="group-member-choices">
                     {% for student in students %}{% with key=student.id|stringformat:"s" %}<label><input type="checkbox" name="members" value="{{ key }}"{% if key in selected_members %} checked{% endif %}> {{ student.name }}</label>{% endwith %}
                     {% empty %}<p>Приглашённых учеников пока нет</p>{% endfor %}
-                </details>
+                </div></details>
             </fieldset>
             <div class="people-dialog-actions people-span"><a class="secondary-button" href="{{ cancel_url }}">Отмена</a><button class="button" type="submit">Создать группу</button></div>
         </form>
     </dialog>
     {% endif %}
 </div>
-{% endtimezone %}{% endlanguage %}
+{% endlocaltime %}{% endlanguage %}
 {% endblock %}
 {% block scripts %}{{ block.super }}<script src="{% static 'people-redesign.js' %}" defer></script>{% endblock %}

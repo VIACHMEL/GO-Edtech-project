@@ -1,0 +1,26 @@
+<section class="crm-editor" aria-labelledby="crm-card"><header class="crm-editor-heading">
+    <a class="crm-back" href="?tab=students&amp;start={{ period.start }}&amp;end={{ period.end }}#student-register-title">← К списку учеников</a>
+    <h2 id="crm-card">{% if editing %}{{ student_form.name.value }}{% else %}Новая карточка ученика{% endif %}</h2>
+</header>
+<form method="post" class="crm-edit-body">{% csrf_token %}{{ student_form.non_field_errors }}
+{% for field in student_form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
+<fieldset class="crm-form-group"><legend>Об ученике</legend><p class="crm-group-note">Когда и по какому предмету вы занимаетесь.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.name %}
+{% include "crm_field.html" with field=student_form.subject %}
+{% include "crm_field.html" with field=student_form.status %}
+{% include "crm_field.html" with field=student_form.platform_student_id %}
+{% include "crm_field.html" with field=student_form.started_on %}
+{% include "crm_field.html" with field=student_form.ended_on %}</div></fieldset><fieldset class="crm-form-group"><legend>Тариф и расписание</legend><p class="crm-group-note">Эти условия используются при расчёте новых записей. Суммы прошлых уроков не меняются.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.billing %}
+{% include "crm_field.html" with field=student_form.rate %}
+{% include "crm_field.html" with field=student_form.lesson_minutes %}
+{% include "crm_field.html" with field=student_form.package_lessons %}
+{% include "crm_field.html" with field=student_form.weekly_minutes %}</div></fieldset>{% if profile_terms_url %}<a class="crm-back" href="{{ profile_terms_url }}">Изменить ставку и нагрузку в учебной карточке →</a>{% endif %}<fieldset class="crm-form-group"><legend>Контакты и заметки</legend><p class="crm-group-note">Как связаться с учеником или родителем.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.phone %}
+{% include "crm_field.html" with field=student_form.parent_contact %}
+{% include "crm_field.html" with field=student_form.telegram %}
+{% include "crm_field.html" with field=student_form.vk %}
+{% include "crm_field.html" with field=student_form.note %}</div></fieldset><footer class="crm-edit-actions"><button class="crm-control is-green">Сохранить карточку</button>
+    <a href="?tab=students&amp;start={{ period.start }}&amp;end={{ period.end }}#student-register-title">Отмена</a></footer>
+</form>
+{% if card_stats %}<div class="crm-card-facts"><h3>За всё время, по сегодня</h3><dl>
+<div><dt>Ученик заплатил</dt><dd>{{ card_stats.paid }}</dd></div><div><dt>Стоимость проведённых уроков</dt><dd>{{ card_stats.charged }}</dd></div><div><dt>Время занятий</dt><dd>{{ card_stats.held }}</dd></div>
+{% if card_stats.last_paid %}<div><dt>Последняя оплата</dt><dd>{{ card_stats.last_paid }}</dd></div>{% endif %}</dl></div>{% endif %}
+</section>

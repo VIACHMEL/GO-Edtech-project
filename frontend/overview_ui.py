@@ -8,8 +8,8 @@ from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.translation import override
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
-from learning_ui import MOSCOW
 from statistics_ui import history_rows
 
 
@@ -29,8 +29,8 @@ def schedule(role, token, now):
     upcoming = []
     today_count = 0
     for lesson in lessons:
-        start = parse_datetime(lesson["start_at"]).astimezone(MOSCOW)
-        end = parse_datetime(lesson["end_at"]).astimezone(MOSCOW)
+        start = parse_datetime(lesson["start_at"]).astimezone(get_current_timezone())
+        end = parse_datetime(lesson["end_at"]).astimezone(get_current_timezone())
         today_count += int(start.date() == now.date())
         if end <= now:
             continue
@@ -48,7 +48,7 @@ def schedule(role, token, now):
 
 
 def overview_context(role, token):
-    now = datetime.now(MOSCOW)
+    now = datetime.now(get_current_timezone())
     upcoming, today_count = schedule(role, token, now)
     with override("ru"):
         today_label = date_format(now, "l, j E").capitalize()
@@ -70,7 +70,7 @@ def overview_context(role, token):
     for work in assignments:
         if work["status"] != "active" or work.get("attempt_status") not in (None, "", "draft"):
             continue
-        deadline = parse_datetime(work["due_at"]).astimezone(MOSCOW) if work.get("due_at") else None
+        deadline = parse_datetime(work["due_at"]).astimezone(get_current_timezone()) if work.get("due_at") else None
         current.append({**work, "deadline": deadline, "deadline_passed": bool(deadline and deadline < now),
                         "due_label": deadline.strftime("%d.%m, %H:%M") if deadline else "Без срока",
                         "open_url": f"/student/assignments/?assignment={work['id']}"})

@@ -1,0 +1,18 @@
+{{ entry_form.non_field_errors }}
+{% for field in entry_form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
+<div class="crm-field-grid">
+{% for field in entry_form.visible_fields %}
+    {% include "crm_field.html" %}
+    {% if field.name == "student_id" %}
+        <div class="crm-payment-calc" data-payment-calculator data-today="{{ payment_today }}" data-bound="{{ entry_form.is_bound|yesno:'yes,no' }}" hidden>
+            <label for="crm-lesson-count">Число занятий для расчёта</label>
+            <input id="crm-lesson-count" name="lesson_count" type="number" min="1" max="365" step="1" inputmode="numeric" value="{{ payment_count_input }}">
+            <small data-payment-preview aria-live="polite"></small>
+            <button type="button" class="crm-control" data-apply-payment>Подставить дату и сумму</button>
+        </div>
+        <small class="crm-entry-note">Для расчёта берём ставку ученика и дату последнего занятия. Проверьте сумму и дату получения денег перед сохранением.</small>
+        <noscript><p>Чтобы подставить условия без JavaScript, откройте «Добавить оплату» в строке нужного ученика или заполните дату и сумму вручную.</p></noscript>
+    {% endif %}
+{% endfor %}
+</div>
+{{ payment_defaults|json_script:"crm-payment-defaults" }}

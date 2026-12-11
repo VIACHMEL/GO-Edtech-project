@@ -8,8 +8,9 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
-from learning_ui import MOSCOW, homework_navigation, request_error
+from learning_ui import homework_navigation, request_error
 from reviews_ui import render_private, score_text
 from task_bank import EXAMS, SUBJECTS, task_topic
 
@@ -37,7 +38,7 @@ def read_published_comments(assignments, start, end, token):
         for attempt in attempts:
             if attempt["status"] != "reviewed" or not attempt.get("result_published_at"):
                 continue
-            submitted = parse_datetime(attempt["submitted_at"] or attempt["result_published_at"]).astimezone(MOSCOW)
+            submitted = parse_datetime(attempt["submitted_at"] or attempt["result_published_at"]).astimezone(get_current_timezone())
             if (start and submitted.date() < start) or (end and submitted.date() > end):
                 continue
             candidates.append((submitted, attempt["id"], assignment, attempt["attempt_no"]))
@@ -103,7 +104,7 @@ def summary_context(params, role, token, navigation, *, student_id=None):
     data = backend.get_json(path + ("?" + urlencode(query) if query else ""), token)
     students = {student["id"]: student["name"] for student in backend.get_teacher_students(token=token)["students"]} if teacher and student_id is None else {}
     page_url = reverse("teacher-student-detail", args=[student_id]) if student_id is not None else reverse("teacher-statistics" if teacher else "student-statistics")
-    today = datetime.now(MOSCOW).date()
+    today = datetime.now(get_current_timezone()).date()
     period = {key: navigation[key] for key in ("from", "to") if key in navigation}
     quick = {"tab": "statistics"} if student_id is not None else {"student": selected} if selected is not None else {}
     if student_id is not None:
@@ -239,7 +240,7 @@ def statistics_range_query(student_id, start, end):
 
 
 def card_statistics(params, token, student_id=None):
-    today = datetime.now(MOSCOW).date()
+    today = datetime.now(get_current_timezone()).date()
     start, end = result_period(params)
     all_time = not start and not end and (params.get("period") == "all" or student_id is None)
     if not start and not end and not all_time:

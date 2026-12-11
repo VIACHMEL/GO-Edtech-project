@@ -5,6 +5,9 @@ from django.test import SimpleTestCase
 
 
 class LessonListTests(SimpleTestCase):
+    def setUp(self):
+        self.client.cookies["edtech_tz"]="Europe/Moscow"
+
     @patch("lesson_ui.datetime")
     @patch("lesson_ui.backend.get_json")
     def test_lesson_list_opens_individual_and_group_rooms(self, api, clock):

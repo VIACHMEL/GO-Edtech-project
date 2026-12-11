@@ -10,9 +10,10 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
 from calendar_ui import lesson_events, month_url
-from learning_ui import MOSCOW, answer_photo_urls, request_error
+from learning_ui import answer_photo_urls, request_error
 from reviews_ui import render_private
 from task_bank import EXAMS, SUBJECTS
 
@@ -25,7 +26,7 @@ def activity_id(value):
 
 @require_GET
 def lesson_list(request, role):
-    now = datetime.now(MOSCOW)
+    now = datetime.now(get_current_timezone())
     today = now.date()
     try:
         month = request.GET.get("month", "")
@@ -42,6 +43,17 @@ def lesson_list(request, role):
         lessons = lesson_events(role, token, first, following)
     except backend.BackendError as error:
         return request_error(error)
+    recipient_names={}
+    if role=="teacher":
+        for event in lessons:
+            recipient_names[event["recipient_key"]]=event.get("person") or "Без имени"
+            for member in event.get("participants",[]):
+                recipient_names["student:"+str(member["id"])]=member["name"]
+    recipients=sorted(recipient_names.items(),key=lambda p:p[1].casefold())
+    selected = request.GET.get("recipient", "") if role == "teacher" else ""
+    if selected:
+        lessons = [x for x in lessons if x["recipient_key"] == selected or
+                   any("student:"+str(p["id"])==selected for p in x.get("participants",[]))]
     upcoming = {}
     past = {}
     for event in lessons:
@@ -54,7 +66,7 @@ def lesson_list(request, role):
     return render_private(request, "lesson_list.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": "Уроки",
         "active_page": "lessons", "active_page_url": f"{role}-lessons", "first": first, "today": today,
-        "upcoming_days": upcoming.items(), "past_days": reversed(list(past.items())),
+        "recipients":recipients,"selected_recipient":selected,"upcoming_days": upcoming.items(), "past_days": reversed(list(past.items())),
         "next_lesson": next((event for event in lessons if event["end"] > now), None),
         "is_current_month": first <= today < following, "teacher": role == "teacher",
         "previous": previous.isoformat()[:7], "following": following.isoformat()[:7],
@@ -103,7 +115,11 @@ def lesson_room(request, role, lesson):
                 if action == "start":
                     backend.get_json(path + "/start", token, "POST", {})
                 elif action in {"worksheet_id", "task_id"}:
-                    backend.get_json(path + "/activities", token, "POST", {action: activity_id(request.POST.get(action, ""))})
+                    data = {action: activity_id(request.POST.get(action, ""))}
+                    if request.POST.get("student_id"):
+                        data["student_id"] = activity_id(request.POST["student_id"])
+                        room_url += "?" + urlencode({"student":data["student_id"]})
+                    backend.get_json(path + "/activities", token, "POST", data)
                 else:
                     raise backend.BackendError(400, "Неизвестное действие.")
                 return redirect(room_url)
@@ -115,7 +131,16 @@ def lesson_room(request, role, lesson):
         room["starts"] = parse_datetime(room["start_at"])
         room["ends"] = parse_datetime(room["end_at"])
         activities = room["activities"]
-        if teacher and room.get("individual") is False:
+        roster = room.get("participants",[]) if teacher else []
+        selected_student = None
+        if roster:
+            for person in roster:
+                words=(person.get("name") or "Ученик").split()
+                person["short_name"]=words[0]
+                person["initials"]="".join(x[0].upper() for x in words[:2])
+            selected_student = next((p for p in roster if str(p["id"])==str(request.GET.get("student") or request.POST.get("student_id"))),roster[0])
+            activities=[a for a in activities if a["student_id"]==selected_student["id"]]
+        elif teacher and room.get("individual") is False:
             grouped = {}
             for activity in activities:
                 item = grouped.setdefault(activity["worksheet_id"], {**activity, "student_attempts": []})
@@ -133,7 +158,7 @@ def lesson_room(request, role, lesson):
     response = render(request, "lesson_room.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": room["title"],
         "active_page": "lessons", "room": room, "room_url": room_url, "teacher": teacher, "variants": variants,
-        "activities": activities,
+        "activities": activities,"roster":roster,"selected_student":selected_student,
         "tasks": tasks, "filters": filters, "subjects": SUBJECTS, "exams": EXAMS, "error_message": error_message,
     }, status=response_status)
     response["Cache-Control"] = "no-store"

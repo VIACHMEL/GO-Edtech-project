@@ -31,6 +31,7 @@ type HomeworkRow struct {
 }
 
 type HomeworkFilter struct {
+	Sort         string
 	StudentID    int64
 	BeforeID     int64
 	Limit        int
@@ -55,6 +56,9 @@ func (db *DB) ListTeacherHomework(ctx context.Context, teacher, student, before 
 func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter HomeworkFilter) (HomeworkPage, error) {
 	var page HomeworkPage
 	student, before, limit, tab := filter.StudentID, filter.BeforeID, filter.Limit, filter.Tab
+	if !validDeadlineSort(filter.Sort) {
+		return page, ErrValidation
+	}
 	switch tab {
 	case "deliveries", "active", "completed", "review", "reviewed", "lesson":
 	default:
@@ -100,11 +104,11 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter Hom
 				SELECT DISTINCT distribution_id FROM visible
 				WHERE $5::text='deliveries' AND ($2::bigint=0 OR student_id=$2)
 			), buckets AS (
-				SELECT max(a.id) AS key, a.distribution_id
+				SELECT max(a.id) AS key, a.distribution_id, min(a.due_at) AS deadline
 				FROM assignments a JOIN matching_distributions d ON d.distribution_id=a.distribution_id
 				WHERE a.assigned_by=$1 GROUP BY a.distribution_id
 				UNION ALL
-				SELECT id, distribution_id FROM visible
+				SELECT id, distribution_id, due_at AS deadline FROM visible
 				WHERE ($2=0 OR student_id=$2) AND CASE $5
 					WHEN 'active' THEN status='active'
 						AND coalesce(attempt_status,'draft')='draft'
@@ -114,13 +118,16 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter Hom
 					WHEN 'review' THEN attempt_status='submitted'
 					WHEN 'reviewed' THEN attempt_status='reviewed'
 					ELSE false END
-			), candidates AS (
-				SELECT key, distribution_id FROM buckets
-				WHERE $3::bigint=0 OR key<$3 ORDER BY key DESC LIMIT ($4::int+1)
-			), selected AS (
-				SELECT key, distribution_id FROM candidates ORDER BY key DESC LIMIT $4
+			), ranked AS (
+                SELECT key,distribution_id,row_number() OVER (ORDER BY CASE WHEN $7::text='deadline' THEN deadline END ASC NULLS LAST, CASE WHEN $7='deadline_desc' THEN deadline END DESC NULLS LAST,key DESC) AS position FROM buckets
+            ), candidates AS (
+                SELECT key,distribution_id,position FROM ranked
+                WHERE $3::bigint=0 OR ($7='' AND key<$3) OR ($7<>'' AND position>(SELECT position FROM ranked WHERE key=$3))
+                ORDER BY position LIMIT ($4::int+1)
+            ), selected AS (
+                SELECT key,distribution_id,position FROM candidates ORDER BY position LIMIT $4
 			), details AS (
-				SELECT selected.key, a.id, a.student_id, a.student_name, a.worksheet_id, a.distribution_id, a.can_remind,
+				SELECT selected.key,selected.position,a.id, a.student_id, a.student_name, a.worksheet_id, a.distribution_id, a.can_remind,
 					w.title AS worksheet_title, w.subject, a.status, a.due_at,
 					a.attempt_status, a.attempt_id, a.submitted_at,
 					CASE WHEN a.attempt_id IS NOT NULL THEN jsonb_build_object('saved', progress.saved, 'total', progress.total) END AS progress
@@ -133,9 +140,9 @@ func (db *DB) TeacherHomeworkPage(ctx context.Context, teacher int64, filter Hom
 				) progress ON a.attempt_id IS NOT NULL
 			)
 			SELECT (SELECT count(*) FROM buckets),
-				CASE WHEN (SELECT count(*) FROM candidates)>$4 THEN (SELECT min(key) FROM selected) END,
-				coalesce((SELECT jsonb_agg(to_jsonb(details)-'key' ORDER BY key DESC, id DESC) FROM details), '[]'::jsonb)
-		`, teacher, student, before, limit, tab, filter.Distribution).Scan(&page.Total, &page.NextBeforeID, &page.Rows)
+				CASE WHEN (SELECT count(*) FROM candidates)>$4 THEN (SELECT key FROM selected ORDER BY position DESC LIMIT 1) END,
+				coalesce((SELECT jsonb_agg(to_jsonb(details)-'key'-'position' ORDER BY position,id DESC) FROM details), '[]'::jsonb)
+		`, teacher, student, before, limit, tab, filter.Distribution, filter.Sort).Scan(&page.Total, &page.NextBeforeID, &page.Rows)
 	})
 	if err == nil && filter.Distribution != "" && page.Total == 0 {
 		return page, ErrNotFound

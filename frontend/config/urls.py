@@ -1,9 +1,11 @@
+from timezone_ui import choose_zone
 from account_ui import account_settings, password_request, password_reset
 from admin_ui import admin_account_action, admin_account_password, admin_cabinet, admin_login, admin_logout
 from people_ui import teacher_group_detail, teacher_groups, teacher_invite, teacher_student_detail, teacher_students
 from django.urls import path
 
 from pages import login, logout, account
+from telegram_login_ui import telegram_login
 
 from calendar_ui import calendar_page
 from crm_ui import teacher_crm
@@ -23,6 +25,7 @@ from workspace_ui import teacher_workspace, teacher_workspace_download
 
 
 urlpatterns = [
+    path("settings/time-zone/",choose_zone,name="choose-timezone"),
     path("admin/login/", admin_login, name="admin-login"),
     path("admin/logout/", admin_logout, name="admin-logout"),
     path("admin/", admin_cabinet, name="admin-overview"),
@@ -32,6 +35,7 @@ urlpatterns = [
     path("admin/users/<int:user_id>/password/", admin_account_password, name="admin-account-password"),
     path("admin/imports/", admin_cabinet, {"section": "imports"}, name="admin-imports"),
     path("login/", login),
+    path("login/telegram/", telegram_login, name="telegram-login"),
     path("login/help/", password_request, name="login-help"),
     path("reset-password/", password_reset, name="reset-password"),
     path("settings/", account_settings, name="account-settings"),

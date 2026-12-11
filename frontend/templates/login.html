@@ -1,4 +1,5 @@
 {% extends "auth_base.html" %}
+{% load static %}
 {% block title %}Вход{% endblock %}
 {% block auth_navigation %}
     <a href="/login/" aria-current="page">Вход</a><a href="/register/">Регистрация</a>
@@ -22,4 +23,9 @@
         </div>
         <button class="button" type="submit">Войти</button>
     </form>
+    <form class="auth-telegram" method="post" action="{% url 'telegram-login' %}" data-telegram-launch>
+        {% csrf_token %}<input type="hidden" name="action" value="start">
+        <button class="secondary-button" type="submit">Войти через Telegram</button>
+    </form>
+    <script src="{% static 'telegram-login.js' %}" defer></script>
 {% endblock %}

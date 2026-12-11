@@ -1,6 +1,8 @@
 """Views for teacher grading and the student's published result."""
 
 from decimal import Decimal
+from html import unescape
+import re
 from urllib.parse import urlencode
 
 from django.http import Http404, HttpResponse
@@ -18,6 +20,13 @@ def score_text(value):
     return "" if value is None else format(Decimal(str(value)).normalize(), "f").replace(".", ",")
 
 
+def condition_excerpt(markup):
+    # Navigation is plain text; keep the full typeset formula in the condition, not raw TeX in the index.
+    text = unescape(strip_tags(markup or ""))
+    text = re.sub(r"\\\(.*?\\\)|\\\[.*?\\\]|\$\$.*?\$\$", "…", text, flags=re.DOTALL)
+    return " ".join(text.split())
+
+
 def attempt_context(request, attempt_id, role, *, selected_item=None):
     token = request.COOKIES.get("go_session", "")
     profile = backend.get_json("/api/v1/me", token)
@@ -28,6 +37,8 @@ def attempt_context(request, attempt_id, role, *, selected_item=None):
     if role == "student" and attempt["status"] == "draft":
         return {"attempt": attempt}
     assignment = backend.get_json(f"/api/v1/assignments/{attempt['assignment_id']}", token)
+    if role=="student" and assignment.get("lesson_id") and not attempt.get("result_published_at"):
+        return {"attempt":attempt,"assignment":assignment,"waiting_lesson":assignment["lesson_id"]}
     answers = backend.get_json(path + "/answers?view=review", token)
     is_teacher = role == "teacher"
     for answer in answers:
@@ -35,11 +46,17 @@ def attempt_context(request, attempt_id, role, *, selected_item=None):
         if data:
             answer["photo_urls"] = answer_photo_urls(attempt_id, answer["worksheet_item_id"], data)
         answer["content_text"] = answer.get("content", "")
-        answer["condition_excerpt"] = " ".join(strip_tags(answer.get("condition_html") or answer["content_text"]).split())
+        answer["condition_excerpt"] = condition_excerpt(answer.get("condition_html") or answer["content_text"])
         result = answer if is_teacher else (answer.get("result") or {})
         value = result.get("score")
         answer["display_score"] = score_text(value)
         answer["display_maximum"] = score_text(answer.get("max_score"))
+        if is_teacher:
+            maximum = Decimal(str(answer.get("max_score") or 0))
+            # Existing variants may use fractional scores; never offer a score above this item’s maximum.
+            choices={Decimal(i) for i in range(min(int(maximum),100)+1)} | {maximum}
+            if value is not None: choices.add(Decimal(str(value)))
+            answer["score_choices"]=[(format(c,"f"),score_text(c),value is not None and c==Decimal(str(value))) for c in sorted(choices)]
         if result.get("is_correct") is True:
             answer["mark"], answer["mark_label"] = "correct", "Верно"
         elif result.get("is_correct") is False:
@@ -101,23 +118,22 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
     status = context["attempt"]["status"]
     queue = review_queue_filters(request, {"draft": "lesson", "reviewed": "reviewed"}.get(status, "review"))
     summary = score_summary(context["answers"], teacher=True)
-    summary["reviewed_percent"] = round(100 * summary["graded"] / len(context["answers"])) if context["answers"] else 0
-    summary["auto_graded"] = sum(answer.get("grade_status") == "auto" for answer in context["answers"])
-    if status == "reviewed" and summary["percentage"] is not None:
-        summary["segments"] = [min(100, max(0, (summary["percentage"] - threshold) * 5)) for threshold in range(0, 100, 20)]
+    if status == "submitted" and not (error or selected_item or request.GET.get("item")):
+        answers = context["answers"]
+        first_error = next((answer for answer in answers if answer.get("is_correct") is False), context["active_answer"])
+        context["active_answer"] = next((answer for answer in answers if answer.get("score") is None), first_error)
     current = context["active_answer"]
     if current:
         index = context["answers"].index(current)
         context["previous_answer"] = context["answers"][index - 1] if index else None
         context["next_answer"] = context["answers"][index + 1] if index + 1 < len(context["answers"]) else None
+    if form_values and current:
+        raw = str(form_values.get("score","")).replace(",",".")
+        current["score_choices"]=[(key,label,raw==key) for key,label,_ in current.get("score_choices",[])]
     incorrect_answers = [answer for answer in context["answers"] if answer.get("is_correct") is False]
     title = context["assignment"].get("worksheet_title") or "Проверка работы"
-    suffix = {"submitted": "проверка", "reviewed": "история результатов"}.get(status)
-    if suffix and not title.casefold().endswith(suffix):
-        title += f" · {suffix}"
     context.update({
         "review_title": title,
-        "show_review_editor": status != "submitted" or bool(error or selected_item or request.GET.get("item")),
         "can_create_correction": status == "reviewed"
         and bool(context["attempt"].get("result_published_at"))
         and bool(incorrect_answers),
@@ -237,6 +253,8 @@ def student_result(request, attempt):
         context = attempt_context(request, attempt, "student")
     except backend.BackendError as error:
         return request_error(error)
+    if context.get("waiting_lesson"):
+        return redirect("student-lesson-room", lesson=context["waiting_lesson"])
     if context["attempt"]["status"] == "draft":
         return redirect(f"/solve/?attempt={attempt}")
     context.update({
@@ -254,6 +272,10 @@ def student_result(request, attempt):
         section_answers = incorrect
     elif section == "comments" and comments:
         section_answers = comments
+    elif section == "result" and published and any(
+        str(a.get("worksheet_item_id")) == request.GET.get("item") for a in context["answers"]
+    ):
+        section_answers = context["answers"]
     else:
         section, section_answers = "result", []
     selected = next((answer for answer in section_answers if answer == context["active_answer"]), section_answers[0] if section_answers else None)

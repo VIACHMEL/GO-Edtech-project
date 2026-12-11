@@ -18,9 +18,28 @@ SELECT s.id,s.platform_student_id,s.name,s.subject,s.telegram,s.vk,s.phone,s.par
  s.status,s.billing,COALESCE(s.started_on::text,''),COALESCE(s.ended_on::text,''),
  COALESCE(p.rate_kopecks,s.rate_minor),COALESCE(p.weekly_minutes,s.weekly_minutes),s.revision,
  balance.paid,balance.charged,balance.paid-balance.charged,balance.last_paid,balance.held,
- p.rate_kopecks IS NOT NULL,p.weekly_minutes IS NOT NULL
+ p.rate_kopecks IS NOT NULL,p.weekly_minutes IS NOT NULL,s.lesson_minutes,s.package_lessons,
+ COALESCE(last_crm.occurred_on::text,''),last_crm.duration_minutes,last_school.start_at,last_school.minutes
 FROM selected s
 LEFT JOIN journal_student_profiles p ON p.teacher_id=s.teacher_id AND p.student_id=s.platform_student_id
+LEFT JOIN LATERAL (
+ SELECT e.occurred_on,e.duration_minutes FROM crm_entries e
+ WHERE e.teacher_id=s.teacher_id AND e.student_id=s.id AND e.kind='lesson' AND e.lesson_status='held'
+   AND e.voided_at IS NULL AND e.occurred_on <= $2::text::date
+ ORDER BY e.occurred_on DESC,e.id DESC LIMIT 1
+) last_crm ON true
+LEFT JOIN LATERAL (
+ -- A calendar date/length can suggest a payment; it never creates a charge.
+ SELECT l.start_at,CASE WHEN l.end_at-l.start_at BETWEEN interval '1 minute' AND interval '24 hours'
+   THEN floor(extract(epoch FROM l.end_at-l.start_at)/60)::integer END AS minutes
+ FROM lesson_participants lp JOIN lessons l ON l.id=lp.lesson_id
+ JOIN teacher_students ts ON ts.student_id=lp.student_id AND ts.teacher_id=l.teacher_id AND ts.status='active'
+ JOIN users school_student ON school_student.id=ts.student_id AND school_student.status='active' AND school_student.role='student'
+ LEFT JOIN journal_lesson_entries j ON j.lesson_id=l.id AND j.student_id=lp.student_id
+ WHERE l.teacher_id=s.teacher_id AND lp.student_id=s.platform_student_id AND l.end_at<=now()
+   AND (j.status='completed' OR (COALESCE(j.status,'planned')='planned' AND l.started_at IS NOT NULL))
+ ORDER BY l.start_at DESC,l.id DESC LIMIT 1
+) last_school ON true
 CROSS JOIN LATERAL (
  SELECT COALESCE(sum(amount_minor) FILTER(WHERE kind='payment'),0)::bigint AS paid,
         COALESCE(sum(amount_minor) FILTER(WHERE lesson_status='held'),0)::bigint AS charged,
@@ -36,7 +55,8 @@ func readStudent(row pgx.Row) (Student, error) {
 	err := row.Scan(&s.ID, &s.PlatformStudentID, &s.Name, &s.Subject, &s.Telegram, &s.VK, &s.Phone,
 		&s.ParentContact, &s.Note, &s.Status, &s.Billing, &s.StartedOn, &s.EndedOn, &s.RateMinor, &s.WeeklyMinutes,
 		&s.Revision, &s.PaidMinor, &s.ChargedMinor, &s.BalanceMinor, &s.LastPaidOn, &s.HeldMinutes,
-		&s.ProfileRate, &s.ProfileHours)
+		&s.ProfileRate, &s.ProfileHours, &s.LessonMinutes, &s.PackageLessons,
+		&s.LastLessonOn, &s.LastLessonMinutes, &s.LastSchoolStartAt, &s.LastSchoolMinutes)
 	return s, storageError(err)
 }
 
@@ -79,7 +99,8 @@ func studentArgs(teacher int64, input StudentInput) pgx.NamedArgs {
 	return pgx.NamedArgs{"teacher": teacher, "platform": input.PlatformStudentID, "name": input.Name, "subject": input.Subject,
 		"telegram": input.Telegram, "vk": input.VK, "phone": input.Phone, "parent": input.ParentContact, "note": input.Note,
 		"status": input.Status, "billing": input.Billing, "started": input.StartedOn, "ended": input.EndedOn,
-		"rate": input.RateMinor, "weekly": input.WeeklyMinutes, "revision": input.Revision}
+		"rate": input.RateMinor, "weekly": input.WeeklyMinutes, "revision": input.Revision,
+		"lesson_minutes": input.LessonMinutes, "package_lessons": input.PackageLessons}
 }
 
 const activeLink = `EXISTS (
@@ -93,9 +114,10 @@ func (s Store) CreateStudent(ctx context.Context, teacher int64, input StudentIn
 	}
 	var id int64
 	err := s.DB.Pool.QueryRow(ctx, `INSERT INTO crm_students
- (teacher_id,platform_student_id,name,subject,telegram,vk,phone,parent_contact,note,status,billing,started_on,ended_on,rate_minor,weekly_minutes)
+ (teacher_id,platform_student_id,name,subject,telegram,vk,phone,parent_contact,note,status,billing,started_on,ended_on,rate_minor,weekly_minutes,lesson_minutes,package_lessons)
 SELECT @teacher,@platform,@name,@subject,@telegram,@vk,@phone,@parent,@note,@status,@billing,
- NULLIF(@started,'')::date,NULLIF(@ended,'')::date,@rate,@weekly
+ NULLIF(@started,'')::date,NULLIF(@ended,'')::date,@rate,@weekly,
+ NULLIF(@lesson_minutes::integer,0),NULLIF(@package_lessons::integer,0)
 WHERE (@platform::bigint IS NULL OR `+activeLink+`) RETURNING id`, studentArgs(teacher, input)).Scan(&id)
 	return id, storageError(err)
 }
@@ -119,6 +141,8 @@ func (s Store) UpdateStudent(ctx context.Context, teacher, id int64, input Stude
  weekly_minutes=CASE WHEN platform_student_id=@platform AND EXISTS (
     SELECT 1 FROM journal_student_profiles p WHERE p.teacher_id=@teacher AND p.student_id=@platform AND p.weekly_minutes IS NOT NULL
  ) THEN weekly_minutes ELSE @weekly END,
+ lesson_minutes=CASE WHEN @lesson_minutes::integer IS NULL THEN lesson_minutes ELSE NULLIF(@lesson_minutes,0) END,
+ package_lessons=CASE WHEN @package_lessons::integer IS NULL THEN package_lessons ELSE NULLIF(@package_lessons,0) END,
  revision=revision+1,updated_at=now()
 WHERE teacher_id=@teacher AND id=@id AND revision=@revision
  AND (@platform::bigint IS NULL OR platform_student_id=@platform OR `+activeLink+`)`, args)

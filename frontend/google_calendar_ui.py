@@ -8,9 +8,10 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
 from calendar_ui import month_url
-from learning_ui import MOSCOW, request_error
+from learning_ui import request_error
 from reviews_ui import render_private
 
 
@@ -20,7 +21,12 @@ RESULTS = {
     "synced": "Занятие синхронизировано.",
     "disconnected": "Google Календарь отключён. Экспортированные события остаются в Google.",
     "cancelled": "Подключение Google отменено.",
-    "error": "Не удалось подключить Google Календарь. Начните подключение заново.",
+}
+ERROR_RESULTS = {
+    "error": "Google не завершил подключение. Повторите попытку. Если ошибка повторится, сообщите администратору.",
+    "expired": "Ссылка подключения истекла или уже использована. Нажмите «Подключить Google» ещё раз в том же браузере.",
+    "google_setup": "Google не принял настройки приложения. Попросите администратора проверить OAuth-клиент, адрес возврата и доступность Calendar API.",
+    "google_reconnect": "Google не предоставил доступ к событиям. Подключите аккаунт заново и разрешите доступ к календарю.",
 }
 
 
@@ -34,12 +40,18 @@ def calendar_redirect(**parameters):
 @require_GET
 def google_calendar_callback(request):
     state = request.GET.get("state", "")
-    code = request.GET.get("code", "") if not request.GET.get("error") else ""
+    provider_error = request.GET.get("error", "")
+    code = "" if provider_error else request.GET.get("code", "")
     try:
         response = backend.get_json(API + "/callback", request.COOKIES.get("go_session", ""), "POST",
                                     {"state": state, "code": code})
-    except backend.BackendError:
-        return calendar_redirect(result="error")
+    except backend.BackendError as error:
+        result = error.code if error.code in ERROR_RESULTS else "expired" if error.status == 400 else "error"
+        return calendar_redirect(result=result)
+    # Go must consume the session-bound state even after refusal. Never echo Google query values.
+    if provider_error and provider_error != "access_denied":
+        setup_errors = {"invalid_client", "unauthorized_client", "redirect_uri_mismatch", "org_internal"}
+        return calendar_redirect(result="google_setup" if provider_error in setup_errors else "error")
     return calendar_redirect(result="connected" if response["connected"] else "cancelled")
 
 
@@ -47,11 +59,12 @@ def google_calendar_callback(request):
 def google_calendar_page(request):
     token = request.COOKIES.get("go_session", "")
     fields = request.POST if request.method == "POST" else request.GET
+    zone = get_current_timezone()
     status = 200
     error_message = ""
     try:
         raw_day = fields.get("day")
-        day = date.fromisoformat(raw_day) if raw_day else datetime.now(MOSCOW).date()
+        day = date.fromisoformat(raw_day) if raw_day else datetime.now(zone).date()
         if not 1 <= day.year < 9999:
             raise ValueError
     except ValueError:
@@ -85,20 +98,20 @@ def google_calendar_page(request):
                 raise backend.BackendError(400, "Действие не найдено.")
             except backend.BackendError as error:
                 status, error_message = error.status, error.message
-        data = backend.get_json(API + "?" + urlencode({"day": day.isoformat()}), token)
+        data = backend.get_json(API + "?" + urlencode({"day": day.isoformat(), "timezone": str(zone)}), token)
     except backend.BackendError as error:
         return request_error(error)
     for window in data.get("windows") or []:
-        window["start"] = parse_datetime(window["start"]).astimezone(MOSCOW)
-        window["end"] = parse_datetime(window["end"]).astimezone(MOSCOW)
+        window["start"] = parse_datetime(window["start"]).astimezone(zone)
+        window["end"] = parse_datetime(window["end"]).astimezone(zone)
     for lesson in data.get("lessons") or []:
-        lesson["start_at"] = parse_datetime(lesson["start_at"]).astimezone(MOSCOW)
-        lesson["end_at"] = parse_datetime(lesson["end_at"]).astimezone(MOSCOW)
+        lesson["start_at"] = parse_datetime(lesson["start_at"]).astimezone(zone)
+        lesson["end_at"] = parse_datetime(lesson["end_at"]).astimezone(zone)
     result = request.GET.get("result", "")
     response = render_private(request, "google_calendar.html", {
         "profile": profile, "base_template": "teacher_base.html", "active_page": "calendar", "page_title": "Google Календарь",
-        "calendar_url": month_url("teacher", day), "data": data, "day": day,
-        "message": RESULTS.get(result, ""), "error": error_message or (RESULTS["error"] if result == "error" else ""),
+        "calendar_url": month_url("teacher", day), "data": data, "day": day, "calendar_zone": str(zone),
+        "message": RESULTS.get(result, ""), "error": error_message or ERROR_RESULTS.get(result, ""),
     }, status=status)
     response["Referrer-Policy"] = "same-origin"
     return response

@@ -1,11 +1,13 @@
 {% load static %}
+<link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
+<script src="{% static 'timezone.js' %}" data-safe="{% if timezone_get %}1{% endif %}" data-fixed="{{ timezone_fixed }}" data-active="{{ timezone_name }}"></script>
 <script src="{% static 'appearance.js' %}?v=2"></script>
 <link rel="stylesheet" href="{% static 'styles.css' %}?v=3">
 <link rel="stylesheet" href="{% static 'redesign.css' %}?v=8">
-<link rel="stylesheet" href="{% static 'approved-ui.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'approved-ui.css' %}?v=4">
 <link rel="stylesheet" href="{% static 'people-redesign.css' %}?v=3">
 <link rel="stylesheet" href="{% static 'learning-redesign.css' %}?v=7">
 <link rel="stylesheet" href="{% static 'learning-records.css' %}?v=3">
-<link rel="stylesheet" href="{% static 'study-cabinet.css' %}?v=3">
-<link rel="stylesheet" href="{% static 'cabinet-type.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'study-cabinet.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'cabinet-type.css' %}?v=5">
 <script type="module" src="{% static 'solve-board/dist/task-math.js' %}"></script>

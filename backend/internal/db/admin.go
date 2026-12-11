@@ -173,7 +173,7 @@ func changeAdminAccount(ctx context.Context, tx pgx.Tx, actor, target int64, act
 		_, err = tx.Exec(ctx, `UPDATE users SET status='disabled', auth_version=auth_version+1,
 			deleted_at=now(), updated_at=now(), email=gen_random_uuid()::text || '@deleted.invalid',
 			name='Удалённый пользователь', password_hash='!', grade=NULL, username=NULL,
-			telegram_id=NULL, telegram_username=NULL, telegram_reminders=false,
+			telegram_id=NULL, telegram_username=NULL, telegram_reminders=false, telegram_login_enabled=false,
 			password_reset_hash=NULL, password_reset_expires_at=NULL, password_reset_requested_at=NULL WHERE id=$1`, target)
 		if err == nil {
 			_, err = tx.Exec(ctx, "DELETE FROM google_calendar_oauth WHERE teacher_id=$1", target)

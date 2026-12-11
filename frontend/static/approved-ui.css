@@ -83,7 +83,11 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .pdf-feature-cards article { display: grid; align-content: start; gap: 12px; padding: 20px; }
 .pdf-feature-cards a { justify-self: start; }
 .pdf-landing footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--border); padding-block: 16px 24px; }
-.auth-content, .auth-page { font-family: inherit; }
+.auth-page { font-family: var(--cabinet-font); }
+.auth-content h1 { font-weight: 780; letter-spacing: -.025em; }
+.auth-content .auth-subtitle { margin-top: 6px; }
+.auth-telegram { margin-top: 18px; border-top: 1px solid var(--border-soft); padding-top: 16px; }
+.auth-telegram button { width: 100%; min-height: 43px; }
 .auth-shell { min-height: 560px; }
 .auth-content .auth-form label { font-weight: 600; }
 .auth-content .auth-remember { font-weight: 400 !important; }
@@ -101,7 +105,7 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .teacher-metrics.dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dashboard-metrics a { position: relative; min-height: 111px; justify-content: center; gap: 2px; padding-right: 52px; }
 .dashboard-metrics span, .dashboard-metrics small { color: var(--text-secondary); }
-.dashboard-metrics b { position: absolute; inset: 13px 13px auto auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; font-size: 17px; background: var(--bg-active); }
+.dashboard-metrics .dashboard-metric-icon { position: absolute; inset: 13px 13px auto auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; font-size: 17px; background: var(--bg-active); }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 18px; }
 .dashboard-panel { padding: clamp(15px,2vw,22px); }
 .dashboard-panel h2 { font-size: 20px; }
@@ -117,7 +121,7 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .activity-chart li { min-height: 160px; min-width: 0; height: 100%; display: grid; grid-template-rows: 1fr auto auto; align-items: end; justify-items: center; color: var(--text-secondary); font-size: 12px; }
 .activity-bar { display: block; width: min(32px, 95%); min-height: 2px; height: var(--bar-height); border-radius: 5px 5px 0 0; background: var(--bg-active); }
 .activity-chart li:last-child .activity-bar { background: var(--accent); }
-.activity-footer { display: grid; justify-items: start; gap: 7px; padding-top: 13px; border-top: 1px solid var(--border); }
+.activity-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 13px; border-top: 1px solid var(--border); }
 .student-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .student-dashboard progress { margin-top: 8px; accent-color: var(--accent); width: min(12rem,100%); vertical-align: middle; }
 .student-dashboard .dashboard-list small:nth-of-type(2) { margin-left: 5px; }
@@ -242,9 +246,9 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
     .mobile-brand { display: inline-flex; color: var(--text-primary); font-size: 17px; }
     .mobile-tabs { position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; padding: 5px 10px calc(5px + env(safe-area-inset-bottom)); }
     .mobile-tabs > a, .mobile-tabs summary { display: grid; gap: 3px; justify-items: center; align-content: center; min-height: 51px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .mobile-tabs span { font: 700 18px/1 "Segoe UI Symbol",system-ui,sans-serif; }
+    .mobile-tabs .ref-icon { width: 18px; height: 18px; }
     .mobile-tabs summary::-webkit-details-marker { display: none; }
-    .mobile-tabs [aria-current="page"], .mobile-more[open] > summary { background: var(--bg-active); }
+    .mobile-tabs [aria-current], .mobile-more[open] > summary, .mobile-more.is-current > summary { background: var(--bg-active); }
     .mobile-more-links { position: absolute; bottom: 100%; right: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px 13px 0 0; padding: 9px; min-width: min(260px,calc(100vw - 20px)); max-height: calc(100dvh - 82px); overflow-y: auto; box-shadow: 0 -5px 20px var(--overlay); }
     .mobile-more-links a { display: block; padding: 11px 12px; border-radius: 7px; }
     .mobile-more-links a:hover { background: var(--bg-hover); }
@@ -263,10 +267,13 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
     .auth-page { padding-inline: 16px; }
     .auth-shell { background: transparent; border: 0; padding: 0; min-height: 0; width: min(100%,28rem); }
     .auth-content { padding: 0; }
-    .dashboard-metrics a { min-height: 94px; padding: 12px 38px 12px 11px; }
-    .dashboard-metrics b { inset: 9px 9px auto auto; width: 24px; height: 24px; font-size: 14px; }
+    .dashboard-metrics .dashboard-metric-icon { display: none; }
     .dashboard-metrics strong { font-size: 24px; }
-    .teacher-metrics.dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .teacher-metrics.dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .dashboard-metrics a { padding: 10px 8px; min-height: 76px; }
+    .dashboard-metrics span { font-size: 12px; line-height: 1.25; }
+    .dashboard-metrics small { display: none; }
+    .dashboard-list li > div { min-width: 0; overflow-wrap: anywhere; }
     .student-metrics a:last-child { grid-column: 1 / -1; min-height: 76px; }
     .dashboard-list li { gap: 8px; }
     .lesson-time { min-width: 49px; }
@@ -285,4 +292,14 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
     .settings-facts { grid-template-columns: 1fr; }
     .statistics-metrics > div { flex-basis: 40%; }
     .statistics-metrics > div:nth-child(2n) { border-right: 0; }
+}
+
+.auth-telegram-steps { margin: 14px 0 16px; padding-left: 1.6em; color: var(--text-primary); }
+.auth-telegram-steps li + li { margin-top: 6px; }
+.auth-telegram-steps strong { padding: .12em .36em; border-radius: 4px; background: var(--bg-active); }
+.auth-telegram-status { margin-top: 12px; color: var(--text-secondary); }
+@media (max-width: 420px) {
+    .auth-header { min-height: 60px; padding-block: 8px; }
+    .auth-header-actions > .text-link { display: none; }
+    .auth-shell { margin-top: 24px; }
 }

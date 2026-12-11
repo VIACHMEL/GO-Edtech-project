@@ -255,7 +255,7 @@ func (db *DB) GetAssignment(ctx context.Context, actor, id int64) (*Assignment, 
 		if err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT w.title, w.subject, u.name, latest.id, latest.status,
+		return tx.QueryRow(ctx, `SELECT a.lesson_id,w.title, w.subject, u.name, latest.id, latest.status,
    CASE WHEN latest.id IS NOT NULL THEN jsonb_build_object('saved', progress.saved, 'total', progress.total) END,
    ($3=a.assigned_by AND u.status='active' AND u.telegram_id IS NOT NULL AND u.telegram_reminders
     AND a.status='active' AND (a.due_at IS NULL OR a.due_at>=now())
@@ -266,7 +266,7 @@ func (db *DB) GetAssignment(ctx context.Context, actor, id int64) (*Assignment, 
     count(*) FILTER (WHERE coalesce(answer_text,'')<>'' OR (answer_data IS NOT NULL AND answer_data<>'null'::jsonb)) AS saved
     FROM attempt_answers WHERE attempt_id=latest.id) progress ON latest.id IS NOT NULL
    WHERE a.id=$1 AND a.student_id=$2`, result.ID, result.StudentID, actor).
-			Scan(&result.WorksheetTitle, &result.Subject, &result.StudentName, &result.AttemptID, &result.AttemptStatus, &result.Progress, &result.CanRemind)
+			Scan(&result.LessonID, &result.WorksheetTitle, &result.Subject, &result.StudentName, &result.AttemptID, &result.AttemptStatus, &result.Progress, &result.CanRemind)
 	})
 	return result, err
 }
@@ -274,13 +274,21 @@ func (db *DB) GetAssignment(ctx context.Context, actor, id int64) (*Assignment, 
 func (db *DB) ListStudentAssignments(ctx context.Context, student, before int64, limit int) ([]*Assignment, error) {
 	return db.ListStudentAssignmentsByTab(ctx, student, before, limit, "")
 }
-func (db *DB) ListStudentAssignmentsByTab(ctx context.Context, student, before int64, limit int, tab string) ([]*Assignment, error) {
-	return db.listAssignments(ctx, student, "student", before, limit, tab)
+func (db *DB) ListStudentAssignmentsByTab(ctx context.Context, student, before int64, limit int, tab string, sorts ...string) ([]*Assignment, error) {
+	return db.listAssignments(ctx, student, "student", before, limit, tab, sorts...)
 }
 func (db *DB) ListTeacherAssignments(ctx context.Context, teacher, before int64, limit int) ([]*Assignment, error) {
 	return db.listAssignments(ctx, teacher, "teacher", before, limit, "")
 }
-func (db *DB) listAssignments(ctx context.Context, actor int64, role string, before int64, limit int, tab string) ([]*Assignment, error) {
+func validDeadlineSort(s string) bool { return s == "" || s == "deadline" || s == "deadline_desc" }
+func (db *DB) listAssignments(ctx context.Context, actor int64, role string, before int64, limit int, tab string, sorts ...string) ([]*Assignment, error) {
+	sort := ""
+	if len(sorts) > 0 {
+		sort = sorts[0]
+	}
+	if !validDeadlineSort(sort) {
+		return nil, ErrValidation
+	}
 	if before < 0 {
 		return nil, ErrValidation
 	}
@@ -298,14 +306,14 @@ func (db *DB) listAssignments(ctx context.Context, actor int64, role string, bef
 		if role == "teacher" {
 			filter = "assigned_by=$1 AND EXISTS(SELECT 1 FROM teacher_students ts WHERE ts.teacher_id=$1 AND ts.student_id=assignments.student_id AND ts.status='active')"
 		}
-		rows, err := tx.Query(ctx, `WITH listed AS (
+		rows, err := tx.Query(ctx, `WITH visible AS (
 			SELECT `+assignmentColumns+`, latest.latest_id, latest.latest_status
 			FROM assignments
 			LEFT JOIN LATERAL (
 				SELECT id AS latest_id, status AS latest_status
 				FROM attempts WHERE assignment_id=assignments.id ORDER BY attempt_no DESC LIMIT 1
 			) latest ON true
-			WHERE lesson_id IS NULL AND `+filter+` AND ($2::bigint=0 OR id<$2)
+			WHERE lesson_id IS NULL AND `+filter+`
 			AND CASE $4::text
 				WHEN 'active' THEN status='active'
 					AND coalesce(latest.latest_status,'draft')='draft'
@@ -313,8 +321,11 @@ func (db *DB) listAssignments(ctx context.Context, actor int64, role string, bef
 				WHEN 'completed' THEN latest.latest_status='reviewed' OR (coalesce(latest.latest_status,'draft')='draft'
 					AND status<>'active')
 				ELSE true END
-			ORDER BY id DESC LIMIT $3
-		)
+			), ranked AS (
+                SELECT visible.*,row_number() OVER (ORDER BY CASE WHEN $5::text='deadline' THEN due_at END ASC NULLS LAST, CASE WHEN $5='deadline_desc' THEN due_at END DESC NULLS LAST,id DESC) AS position FROM visible
+            ), listed AS (
+                SELECT * FROM ranked WHERE $2::bigint=0 OR ($5='' AND id<$2) OR ($5<>'' AND position>(SELECT position FROM ranked WHERE id=$2)) ORDER BY position LIMIT $3
+        )
 		SELECT listed.id, listed.worksheet_id, listed.student_id, listed.assigned_by,
 			listed.group_id, listed.distribution_id, listed.due_at, listed.status,
 			listed.assigned_at, listed.max_attempts, listed.feedback_mode,
@@ -326,7 +337,7 @@ func (db *DB) listAssignments(ctx context.Context, actor int64, role string, bef
 				count(*) FILTER (WHERE coalesce(answer_text, '')<>'' OR (answer_data IS NOT NULL AND answer_data<>'null'::jsonb)) AS saved
 			FROM attempt_answers WHERE attempt_id=listed.latest_id
 		) progress ON listed.latest_id IS NOT NULL
-		ORDER BY listed.id DESC`, actor, before, limit, tab)
+		ORDER BY listed.position`, actor, before, limit, tab, sort)
 		if err != nil {
 			return err
 		}

@@ -1,0 +1,23 @@
+{% load i18n tz %}{% language "ru" %}{% localtime on %}
+<section class="work-agenda" aria-label="Список домашних работ">
+    {% if agenda %}
+    {% if not grouped %}<header class="wa-grid wa-head" aria-hidden="true"><span>Срок сдачи</span><span>Работа{% if profile_works %} <small>{{ work_count }}</small>{% endif %}</span><span>Статус</span><span></span></header>{% endif %}
+    <ul>{% for work in agenda %}<li class="wa-grid"{% if work.deadline_passed and work.status == 'active' and work.attempt_status != 'reviewed' and work.attempt_status != 'submitted' %} data-late{% endif %}>
+        <div class="wa-date">
+            {% firstof work.deadline_date work.local_deadline as has_due %}
+            {% if has_due %}{% with stamp=work.deadline_date|default:work.local_deadline %}
+            <time datetime="{{ stamp|date:'c' }}"><span>{{ stamp|date:"j" }}</span> <b>{{ stamp|date:"M"|lower }}</b><small>{{ stamp|date:"Y" }} · {{ stamp|date:"H:i" }}</small></time>
+            {% endwith %}{% else %}<span class="wa-undated">Без срока</span>{% endif %}
+        </div>
+        <div class="wa-title"><a href="{% firstof work.url work.open_url %}">{{ work.worksheet_title }}</a>{% include "homework_subject.html" %}</div>
+        <div class="wa-state">{% include "assignment_status.html" %}{% if work.attempt_status == 'draft' and work.progress.total %}<span class="wa-count"><progress value="{{ work.progress.saved }}" max="{{ work.progress.total }}" aria-label="Ответы сохранены: {{ work.progress.saved }} из {{ work.progress.total }}"></progress><small>Ответы: {{ work.progress.saved }} / {{ work.progress.total }}</small></span>{% endif %}</div>
+        <div class="wa-open">
+        {% if profile_works %}
+            {% if work.attempt_id and work.attempt_status == 'submitted' %}<a href="{% url 'teacher-review' work.attempt_id %}">Проверить{% elif work.attempt_id and work.attempt_status == 'reviewed' %}<a href="{% url 'teacher-review' work.attempt_id %}">Результат{% else %}<a href="{{ work.url }}">Открыть{% endif %}
+        {% else %}
+            {% if work.attempt_id and work.attempt_status == 'reviewed' %}<a href="{% url 'student-result' work.attempt_id %}">Результат{% elif work.attempt_status == 'draft' and work.status == 'active' and work.attempt_id %}<a href="/solve/?attempt={{ work.attempt_id }}">Продолжить{% else %}<a href="{{ work.open_url }}">{% if work.status == 'active' and not work.attempt_status %}К заданию{% else %}Открыть{% endif %}{% endif %}
+        {% endif %} <span aria-hidden="true">→</span></a></div>
+    </li>{% endfor %}</ul>
+    {% else %}<div class="wi-empty">{% include "homework_icon.html" with icon="clipboard" %}<h2>{% if homework_tab == 'pending' %}На проверке пока нет работ.{% elif homework_tab == 'completed' or work_status == 'completed' %}Завершённых работ пока нет.{% elif profile_works %}Активных домашних работ нет.{% else %}Сейчас нет заданий к выполнению.{% endif %}</h2></div>{% endif %}
+</section>
+{% endlocaltime %}{% endlanguage %}

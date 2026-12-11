@@ -46,16 +46,16 @@ class TeacherReviewTests(SimpleTestCase):
         self.assertContains(response, "<strong>структурой</strong>", html=True)
         self.assertNotContains(response, "Запасной текст")
         self.assertContains(response, "/api/v1/attempts/13/items/8/materials/9")
-        self.assertContains(response, "Решение второго задания", count=1)
+        self.assertContains(response, "Решение второго задания", count=2)  # сводная таблица и открытое задание
         api.assert_called_with("/api/v1/attempts/13/answers?view=review", "test-token")
 
     @patch("backend_client.get_json")
-    def test_submitted_review_opens_on_the_assignment_list(self, api):
+    def test_submitted_review_opens_an_editable_task_alongside_the_assignment_list(self, api):
         api.side_effect = self.view_context()
         response = self.client.get("/teacher/reviews/13/")
         self.assertContains(response, "Задания варианта")
         self.assertContains(response, '?item=8&amp;tab=review#answer-8')
-        self.assertNotContains(response, "Сохранить проверку")
+        self.assertContains(response, "Сохранить проверку")
 
     @patch("backend_client.get_json")
     def test_grade_error_preserves_selected_task_and_unsaved_form(self, api):
@@ -66,7 +66,8 @@ class TeacherReviewTests(SimpleTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, "Балл выходит за диапазон", status_code=400)
         self.assertContains(response, 'id="answer-8"', status_code=400)
-        self.assertContains(response, 'value="2,5"', status_code=400)
+        self.assertContains(response, "Последний выбор: 2,5", status_code=400)
+        self.assertNotContains(response, 'type="radio" name="score" value="2,5"', status_code=400)
         self.assertContains(response, "Объясни второй шаг", status_code=400)
 
     @patch("backend_client.get_json")
@@ -87,3 +88,34 @@ class TeacherReviewTests(SimpleTestCase):
         self.assertContains(response, "1,5 из 2")
         self.assertContains(response, "0,5 из 1")
         self.assertNotContains(response, "1.00")
+
+    @patch("backend_client.get_json")
+    def test_workspace_prioritizes_ungraded_answer_and_allows_explicit_selection(self, api):
+        self.first.update(score="0", is_correct=False)
+        api.side_effect = self.view_context()
+        response = self.client.get("/teacher/reviews/13/")
+        self.assertEqual(response.context["active_answer"]["worksheet_item_id"], 8)
+        self.assertNotContains(response, 'id="publish-result"')
+        api.side_effect = self.view_context()
+        response = self.client.get("/teacher/reviews/13/?item=7")
+        self.assertEqual(response.context["active_answer"]["worksheet_item_id"], 7)
+
+    @patch("backend_client.get_json")
+    def test_student_explicit_item_is_readable_only_after_publication(self, api):
+        answer = {"worksheet_item_id": 7, "position": 1, "content": "Условие",
+                  "answer_text": "12", "max_score": "2",
+                  "result": {"is_correct": False, "score": "1", "comment": "Обратная связь"}}
+        for published in (False, True):
+            with self.subTest(published=published):
+                attempt = dict(self.attempt, status="reviewed" if published else "submitted",
+                               result_published_at="2026-12-01T10:00:00Z" if published else None)
+                api.side_effect = [{"role": "student"}, attempt, {"feedback_mode": "after_review"}, [answer.copy()]]
+                response = self.client.get("/student/attempts/13/result/?view=result&item=7")
+                self.assertEqual(response.status_code, 200)
+                if published:
+                    self.assertContains(response, "Обратная связь")
+                    self.assertEqual(response.context["selected_answer"]["worksheet_item_id"], 7)
+                else:
+                    self.assertIsNone(response.context["selected_answer"])
+                    self.assertNotContains(response, "Обратная связь")
+                    self.assertNotContains(response, 'data-mark="partial"')

@@ -8,7 +8,7 @@ STATUSES = [
     ("active", "Активен"), ("paused", "На паузе"),
     ("completed", "Завершил занятия"), ("prospect", "Пробный период"),
 ]
-BILLING = [("hourly", "Почасовая оплата"), ("package", "Абонемент")]
+BILLING = [("hourly", "За каждое занятие"), ("package", "Пакет по предоплате")]
 LESSON_STATUSES = [
     ("planned", "Запланировано"), ("held", "Проведено"),
     ("canceled", "Отменено"), ("no_show", "Ученик не пришёл"),
@@ -56,6 +56,11 @@ class StudentForm(forms.Form):
     status = forms.ChoiceField(label="Статус", choices=STATUSES, initial="active")
     billing = forms.ChoiceField(label="Формат оплаты", choices=BILLING, initial="hourly")
     rate = rubles_field("Ставка в час, ₽")
+    lesson_minutes = forms.IntegerField(label="Обычная длительность одного занятия, мин", required=False,
+                                       min_value=1, max_value=1440,
+                                       help_text="Используется для расчёта предоплаты, а не для изменения старых занятий.")
+    package_lessons = forms.IntegerField(label="Занятий в обычном пакете", required=False, min_value=1, max_value=365,
+                                        help_text="Только для предоплаты пакетом. При добавлении оплаты число можно изменить.")
     weekly_minutes = forms.IntegerField(label="Минут в неделю", min_value=0, max_value=10080)
     started_on = forms.DateField(label="Начало занятий", widget=DATE_WIDGET, required=False)
     ended_on = forms.DateField(label="Окончание занятий", widget=DATE_WIDGET, required=False)
@@ -83,6 +88,11 @@ class StudentForm(forms.Form):
     def payload(self):
         data = self.cleaned_data.copy()
         data["rate_minor"] = as_minor(data.pop("rate"))
+        for key in ("lesson_minutes", "package_lessons"):
+            if self.add_prefix(key) in self.data:
+                data[key] = data[key] or 0  # empty input explicitly clears a saved default
+            else:
+                data.pop(key, None)
         for key in ("started_on", "ended_on"):
             data[key] = data[key].isoformat() if data[key] else ""
         data["revision"] = data["revision"] or 0
@@ -128,6 +138,8 @@ class EntryForm(forms.Form):
             del self.fields["duration_minutes"]
             del self.fields["lesson_status"]
             if kind == "payment":
+                self.fields["occurred_on"].label = "Дата получения оплаты"
+                self.fields["amount"].label = "Получено, ₽"
                 del self.fields["category"]
         if editing:
             del self.fields["request_id"]

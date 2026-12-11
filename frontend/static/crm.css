@@ -371,3 +371,146 @@
 @media (min-width: 1341px) {
     .ref-crm-shell .crm-students-grid > .crm-panel, .ref-crm-shell .crm-expenses-grid > .crm-panel { padding-block: 14px; }
 }
+
+.crm-detail { display: block; color: var(--crm-muted); font-weight: 400; line-height: 1.4; }
+.crm-table-note { margin: 0; padding: 9px 13px; font-size: .85em; color: var(--crm-muted); }
+.crm-payment-calc:not([hidden]) { display: grid; gap: 6px; justify-items: start; padding: 8px 0; }
+.crm-payment-calc input { width: 7em; }
+.crm-payment-calc small { color: var(--crm-muted); }
+
+/* The register is the working surface on the student and payment tabs. */
+.crm-register { container-type: inline-size; }
+.crm-register .crm-records-head { padding: 14px 16px; gap: 8px; }
+.crm-register-title { margin-right: auto; }
+.crm-register .crm-register-title h2 { display: flex; gap: 8px; align-items: baseline; margin: 0; padding: 0; background: none; }
+.crm-register-title h2 small { color: var(--crm-muted); font-size: .75em; font-weight: 500; }
+.crm-register-title p { margin: 4px 0 0; font-size: .87em; color: var(--crm-muted); }
+.crm-register .crm-records-head .crm-search { width: min(21vw, 260px); }
+.ref-crm-shell .crm .crm-register .crm-table table { min-width: 0; }
+.ref-crm-shell .crm .crm-register .crm-table :is(th, td) { padding: 11px 12px; text-align: left; }
+.ref-crm-shell .crm .crm-register .crm-table th { background: var(--crm-wash); color: var(--crm-muted); font-size: .83em; }
+.ref-crm-shell .crm .crm-register .crm-table :is(th, td):last-child { text-align: right; }
+.crm-register .crm-detail { margin-top: 3px; }
+.crm-register .crm-person a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .15em; }
+.crm-register [data-label] { font-variant-numeric: tabular-nums; }
+.crm-register .crm-register-actions summary { justify-content: center; min-width: 36px; min-height: 36px; border-radius: 6px; }
+.crm-register .crm-register-actions summary:is(:hover, :focus-visible) { background: var(--crm-light-green); }
+.crm-register .crm-table-note { margin: 0; padding: 11px 16px; border-top: 1px solid var(--crm-soft-line); }
+.crm-register .crm-table-note strong { color: var(--crm-text); }
+.crm-register .crm-detail, .crm-register .crm-person { overflow-wrap: anywhere; }
+.crm-register .crm-table tr[hidden] { display: none; }
+@container (max-width: 760px) {
+    .crm-register .crm-records-head { padding: 12px; }
+    .crm-register .crm-register-title { width: 100%; }
+    .crm-register .crm-records-head .crm-search { margin: 0; width: auto; flex: 1 1 155px; }
+    .crm-register table, .crm-register tbody { display: block; }
+    .crm-register thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ref-crm-shell .crm .crm-register .crm-table tr { position: relative; display: block; padding: 12px; border-bottom: 1px solid var(--crm-soft-line); }
+    .ref-crm-shell .crm .crm-register .crm-table tr:last-child { border: 0; }
+    .ref-crm-shell .crm .crm-register .crm-table tr[hidden] { display: none; }
+    .ref-crm-shell .crm .crm-register .crm-table td { border: 0; display: block; padding: 0; }
+    .ref-crm-shell .crm .crm-register .crm-table [data-filter-row] td:first-child { padding: 0 42px 8px 0; }
+    .ref-crm-shell .crm .crm-register .crm-table td[data-label] { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 8px; align-items: baseline; padding-block: 4px; text-align: right; }
+    .crm-register td[data-label]::before { content: attr(data-label); text-align: left; font-size: .9em; color: var(--crm-muted); }
+    .crm-register .crm-register-actions { position: absolute; top: 8px; right: 12px; }
+    .crm-register tr .crm-register-actions .crm-popup { top: 100%; bottom: auto; text-align: left; }
+}
+
+@container (max-width: 480px) {
+    .crm-payments .crm-register .crm-records-head .crm-search { flex-basis: 100%; }
+    .crm-register .crm-register-actions summary { min-width: 44px; min-height: 44px; }
+}
+
+/* Registers: amounts always have an owner, an action and a time frame. */
+.ref-crm-shell .crm-register .crm-table th small { display:block; margin-top:3px; font-size:.94em; font-weight:400; color:var(--crm-muted); }
+.ref-crm-shell .crm-register .crm-table th { vertical-align:top; }
+.ref-crm-shell .crm-register .crm-total-cell { min-width:11.5rem; }
+.crm-balance-tag { display:inline-block; font-weight:680; color:var(--crm-text); line-height:1.35; }
+.crm-balance-tag.is-credit { color:var(--crm-green); }
+.crm-balance-tag.is-due { color:var(--danger, #ad422c); }
+.crm-reckoning { max-width:22rem; }
+.crm-reckoning summary { list-style:none; display:inline-flex; gap:.3em; align-items:center; font-size:.89em; cursor:pointer; padding-block:5px; color:var(--crm-muted); text-decoration:underline; text-decoration-color:var(--crm-line); text-underline-offset:3px; }
+.crm-reckoning summary::-webkit-details-marker { display:none; }
+.crm-reckoning summary::after { content:""; width:.36em; height:.36em; border-right:1px solid; border-bottom:1px solid; transform:rotate(45deg); }
+.crm-reckoning[open] summary::after { transform:rotate(225deg); }
+.crm-reckoning dl { margin:.4rem 0; padding:.45rem 0; display:grid; border-block:1px solid var(--crm-soft-line); font-size:.9em; }
+.crm-reckoning dl>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.15em .7em; align-items:baseline; padding:.22rem 0; }
+.crm-reckoning dt { color:var(--crm-muted); }
+.crm-reckoning dd { margin:0; font-weight:600; }
+.crm-reckoning dl>div:last-child { padding-top:.35rem; border-top:1px solid var(--crm-soft-line); }
+.crm-reckoning a { text-decoration:underline; text-underline-offset:3px; font-size:.92em; }
+.ref-crm-shell .crm-payments .crm-metrics > div { grid-template-areas:"icon label" "icon value" ". scope" ". trend"; }
+.crm-metric-scope { grid-area:scope; font-size:.84em; color:var(--crm-muted); }
+.ref-crm-shell .crm-summary .crm-people-count { cursor:default; }
+
+/* CRM editors use the same local materials as their registers. */
+.crm-editor { background:var(--crm-surface); border:1px solid var(--crm-line); border-radius:14px; min-width:0; }
+.crm-editor-heading, .crm-card-facts { padding:clamp(16px,2vw,28px); }
+.crm-editor-heading { border-bottom:1px solid var(--crm-soft-line); }
+.crm-editor-heading h2 { font-size:clamp(21px,1.8vw,28px); line-height:1.2; margin:0; }
+.crm-editor-heading p, .crm-group-note, .crm-goal-row p { margin:5px 0 0; color:var(--crm-muted); line-height:1.5; }
+.crm-back { display:inline-block; font-size:.95em; color:var(--crm-muted); text-decoration:underline; text-underline-offset:3px; margin-bottom:10px; }
+.crm-edit-body { padding:clamp(16px,2vw,28px); margin:0; display:grid; gap:20px; }
+.crm-edit-body fieldset, .crm-edit-body legend { margin:0; padding:0; min-width:0; border:0; }
+.crm-edit-body .crm-form-group + .crm-form-group { border-top:1px solid var(--crm-soft-line); }
+.crm-edit-body legend, .crm-editor h3 { font:inherit; font-size:1.12em; font-weight:720; }
+.crm-edit-body .crm-form-group + .crm-form-group legend { padding-top:6px; }
+.crm-edit-body .crm-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 20px; }
+.crm-form-group .crm-field-grid { margin-top:14px; }
+.crm-field { min-width:0; display:flex; flex-direction:column; gap:5px; }
+.crm-field label { font-weight:600; }
+.crm-field :is(input,textarea,select) { width:100%; box-sizing:border-box; min-height:40px; }
+.crm-field :disabled { opacity:.78; }
+.crm-field :is(small,.helptext), .crm-entry-note { font-size:.89em; line-height:1.45; color:var(--crm-muted); }
+.crm-field .errorlist { margin:0; padding-left:1rem; }
+.crm-field.is-wide, .crm-field-grid :is(.crm-payment-calc,.crm-entry-note,noscript) { grid-column:1/-1; }
+.crm-field-grid .crm-payment-calc:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:12px; background:var(--crm-wash); border-radius:8px; }
+.crm-field-grid .crm-payment-calc small { flex:1 1 200px; }
+.crm-field-grid .crm-field:first-child:has(+ .crm-payment-calc) { grid-column:1/-1; }
+.crm-edit-actions { display:flex; align-items:center; gap:18px; border-top:1px solid var(--crm-line); padding-top:16px; }
+.crm-edit-actions a { text-decoration:underline; text-underline-offset:3px; }
+.crm-goal-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(12rem, .6fr); align-items:center; gap:18px; }
+.crm-goal-row + .crm-goal-row { border-top:1px solid var(--crm-soft-line); padding-top:16px; }
+.crm-goal-row :is(h3,p), .crm-card-facts h3 { margin:0; }
+.crm-goal-row p { margin-top:4px; }
+.crm-card-facts { background:var(--crm-wash); border-radius:0 0 14px 14px; }
+.crm-card-facts dl { margin:.8rem 0 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:12px; }
+.crm-card-facts dt { color:var(--crm-muted); }
+.crm-card-facts dd { font-weight:700; margin:4px 0 0; }
+.crm-void { padding:16px clamp(16px,2vw,28px); border-top:1px solid var(--crm-soft-line); }
+.crm-void summary { cursor:pointer; }
+@container (max-width:760px) {
+    .ref-crm-shell .crm-register .crm-total-cell { min-width:0; }
+    .crm-reckoning[open] dl { text-align:left; }
+}
+@media (max-width:760px) {
+    .crm-edit-body .crm-field-grid, .crm-goal-row { grid-template-columns:minmax(0,1fr); gap:12px; }
+    .crm-goal-row { gap:8px; }
+
+}
+
+.crm-register .crm-table { font-size:clamp(14px,1vw,16px); }
+.crm-register .crm-table .crm-detail, .crm-register .crm-person small { font-size:max(.86em,12px); }
+@media (min-width:761px) {
+    .ref-crm-shell .crm-payments .crm-metrics > div:has(.crm-spark) {
+        grid-template-columns:clamp(21px,2.1vw,35px) minmax(0,1fr) clamp(28px,3vw,48px);
+        grid-template-areas:"icon label label" "icon value value" ". scope spark" ". trend trend";
+    }
+    .crm-payments .crm-metrics .crm-spark { grid-area:spark; position:static; width:100%; height:1rem; }
+}
+
+.crm-event-list { container-type:inline-size; }
+@container (max-width:760px) {
+    .ref-crm-shell .crm .crm-event-list :is(table,tbody) { display:block; min-width:0; }
+    .crm-event-list thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .crm-event-list thead:has(.crm-sort) { position:static; width:auto; height:auto; clip-path:none; }
+    .crm-event-list thead:has(.crm-sort) th:not(:first-child) { display:none; }
+    .crm-event-list .crm-sort { padding-block:4px; }
+    .ref-crm-shell .crm .crm-event-list tbody tr { display:block; padding:10px 12px; border-bottom:1px solid var(--crm-soft-line); }
+    .ref-crm-shell .crm .crm-event-list tbody tr[hidden] { display:none; }
+    .ref-crm-shell .crm .crm-event-list tbody tr[data-filter-row] td { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr); gap:8px; align-items:baseline; padding:4px 0; border:0; text-align:right; white-space:normal; overflow-wrap:anywhere; }
+    .crm-event-list td[data-event-label]::before { content:attr(data-event-label); font-weight:400; text-align:left; color:var(--crm-muted); }
+    .crm-event-list td[data-event-label] > :is(a,span,details) { justify-self:end; }
+    .ref-crm-shell .crm .crm-event-list td[data-event-label="Действия"] { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+    .crm-event-list td[data-event-label="Действия"]::before { margin-right:auto; }
+}

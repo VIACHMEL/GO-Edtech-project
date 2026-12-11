@@ -1,8 +1,9 @@
 {% extends base_template %}
 {% load static %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'teaching-surfaces.css' %}">{% endblock %}
 {% block content %}
 <div class="page-heading">
-    <div><h1>Календарь</h1><p class="page-subtitle">Занятия и сроки домашних работ · МСК</p></div>
+    <div><h1>Календарь</h1><p class="page-subtitle">Занятия и сроки домашних работ</p></div>
     <div class="review-actions">
         {% if google_url %}<a class="secondary-button" href="{{ google_url }}">Google Календарь</a>{% endif %}
         {% if new_url and not lesson_form %}<a class="button" href="{{ new_url }}">＋ Запланировать занятие</a>{% endif %}
@@ -16,7 +17,7 @@
 {% endif %}
 {% if limited %}<p class="field-hint">В календаре показаны сроки для {{ assignment_limit }} последних назначений.</p>{% endif %}
 {% if schedule_error %}<p class="form-notice is-error" role="alert">{{ schedule_error }}</p>{% endif %}
-<div class="calendar-layout">
+<div class="calendar-layout teaching-calendar{% if not month_mode %} calendar-week-view{% endif %}">
     <section class="bank-card calendar-panel" aria-labelledby="calendar-period">
         <div class="calendar-toolbar">
             <h2 id="calendar-period">{% if month_mode %}{{ month_heading }}{% else %}{{ start|date:"d.m" }} — {{ end|date:"d.m.Y" }}{% endif %}</h2>
@@ -53,9 +54,9 @@
     </section>
     <section class="bank-card calendar-agenda" aria-labelledby="agenda-title">
         <h2 id="agenda-title">{{ agenda_weekday }}, {{ agenda_day|date:"d.m" }}</h2>
-        <p class="page-subtitle">Событий: {{ agenda|length }}</p>
+        {% if agenda %}<p class="page-subtitle">Событий: {{ agenda|length }}</p>{% endif %}
         <ul>{% for event in agenda %}<li>{% include "calendar_event.html" with event=event compact=False %}</li>
-            {% empty %}<li class="page-subtitle">На этот день событий нет.</li>{% endfor %}</ul>
+            {% empty %}<li class="calendar-day-empty">{% include "reference_icon.html" with icon="calendar" %} На этот день событий нет.</li>{% endfor %}</ul>
     </section>
 </div>
 {% endblock %}

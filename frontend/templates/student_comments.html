@@ -1,48 +1,51 @@
 {% extends "student_base.html" %}
-{% load tz %}
+{% load tz static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'student-feedback.css' %}">{% endblock %}
 {% block content %}
-<div class="page-heading">
-    <div>
-        <h1>Комментарии</h1>
-        <p class="page-subtitle">Замечания преподавателя к опубликованным работам</p>
-    </div>
-</div>
-<form class="bank-filter-form" method="get">
-    <label>Дата сдачи с <input class="text-input" type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
-    <label>Дата сдачи по <input class="text-input" type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label>
-    <button class="secondary-button" type="submit">Применить</button>
-    <a class="text-link" href="{% url 'student-comments' %}">Сбросить</a>
-</form>
-{% if truncated %}
-<p class="field-hint">На этой странице показаны комментарии к {{ attempt_limit }} последним опубликованным попыткам. Все попытки одной работы можно открыть в её карточке.</p>
-{% endif %}
-<div class="review-answers">
+<div class="feedback-page">
+    <header class="page-heading">
+        <div><h1>Комментарии</h1><p class="page-subtitle">Разборы преподавателя к проверенным работам</p></div>
+    </header>
+    <form class="feedback-filters" method="get" aria-label="Фильтр по дате сдачи">
+        <label for="feedback-from">Сдано с <input class="text-input" id="feedback-from" type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
+        <label for="feedback-to">Сдано по <input class="text-input" id="feedback-to" type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label>
+        <div class="feedback-actions"><button class="secondary-button" type="submit">Показать</button>
+            {% if start or end %}<a class="text-link" href="{% url 'student-comments' %}">Сбросить</a>{% endif %}</div>
+    </form>
+    {% if truncated %}
+    <p class="field-hint">Показаны комментарии к {{ attempt_limit }} последним опубликованным попыткам. Другие попытки можно открыть в карточке работы.</p>
+    {% endif %}
+    <div class="feedback-list">
     {% for row in rows %}
-    <article class="bank-card">
-        <header class="bank-card-head">
-            <div>
-                <h2>{{ row.title }}</h2>
-                <p class="bank-meta">Попытка №{{ row.number }} · {{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y, H:i" }} МСК</p>
-            </div>
-            <a class="text-link" href="{{ row.url }}">Открыть результат</a>
-        </header>
-        <ul>
+        <article class="feedback-work">
+            <header class="feedback-work-head">
+                <div><h2>{{ row.title }}</h2>
+                    <p>Попытка №{{ row.number }} · {{ row.submitted|localtime|date:"d.m.Y, H:i" }}</p></div>
+                <a class="secondary-button" href="{{ row.url }}">Открыть результат</a>
+            </header>
+            <ul class="feedback-items">
             {% for comment in row.comments %}
-            <li>
-                <a class="text-link" href="{{ row.url }}#answer-{{ comment.item_id }}">Задание {{ comment.position }}</a>
-                <p class="review-answer-text">{{ comment.text|linebreaksbr }}</p>
-            </li>
+                <li><a class="text-link" href="{{ row.url }}#answer-{{ comment.item_id }}">Задание {{ comment.position }}</a>
+                    <p>{{ comment.text|linebreaksbr }}</p></li>
             {% endfor %}
-        </ul>
-    </article>
+            </ul>
+        </article>
     {% empty %}
-    <p class="empty-state">На этой странице нет опубликованных комментариев за выбранный период.</p>
+        <div class="feedback-empty">
+            <span class="feedback-empty-icon">{% include "reference_icon.html" with icon="message" %}</span>
+            <div>
+                {% if start or end %}<h2>За этот период комментариев нет</h2><p>Попробуйте другие даты или <a class="text-link" href="{% url 'student-comments' %}">посмотрите все комментарии</a>.</p>
+                {% elif first_query %}<h2>На этой странице комментариев нет</h2><p>Можно вернуться к более новым работам.</p>
+                {% else %}<h2>Комментариев пока нет</h2><p>Они появятся здесь, когда преподаватель опубликует работу с разбором.</p>{% endif %}
+            </div>
+        </div>
     {% endfor %}
+    </div>
+    {% if first_query or next_query %}
+    <nav class="feedback-actions" aria-label="Страницы комментариев">
+        {% if first_query %}<a class="secondary-button" href="{{ first_query }}">К новым работам</a>{% endif %}
+        {% if next_query %}<a class="secondary-button" href="{{ next_query }}">Более ранние работы</a>{% endif %}
+    </nav>
+    {% endif %}
 </div>
-{% if first_query or next_query %}
-<nav class="review-actions" aria-label="Страницы комментариев">
-    {% if first_query %}<a class="secondary-button" href="{{ first_query }}">К новым работам</a>{% endif %}
-    {% if next_query %}<a class="secondary-button" href="{{ next_query }}">Более ранние работы</a>{% endif %}
-</nav>
-{% endif %}
 {% endblock %}

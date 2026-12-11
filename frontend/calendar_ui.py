@@ -12,8 +12,9 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
-from learning_ui import MOSCOW, request_error
+from learning_ui import request_error
 from reviews_ui import render_private
 
 
@@ -36,12 +37,12 @@ class LessonForm(forms.Form):
         error_messages={"required": "Выберите получателя.", "invalid": "Укажите корректного получателя."},
     )
     start_at = forms.DateTimeField(
-        label="Начало, МСК",
+        label="Начало",
         widget=forms.DateTimeInput(attrs={"type": "datetime-local", "class": "text-input", "step": "any"}),
         error_messages={"required": "Укажите начало.", "invalid": "Укажите корректное время начала."},
     )
     end_at = forms.DateTimeField(
-        label="Окончание, МСК", required=False,
+        label="Окончание", required=False,
         widget=forms.DateTimeInput(attrs={"type": "datetime-local", "class": "text-input", "step": "any"}),
         error_messages={"required": "Укажите окончание.", "invalid": "Укажите корректное время окончания."},
     )
@@ -92,8 +93,8 @@ class LessonForm(forms.Form):
         kind, recipient_id = data["recipient"].split(":")
         return {
             "title": data["title"], f"{kind}_id": int(recipient_id),
-            "start_at": data["start_at"].astimezone(MOSCOW).isoformat(),
-            "end_at": data["end_at"].astimezone(MOSCOW).isoformat(),
+            "start_at": data["start_at"].astimezone(get_current_timezone()).isoformat(),
+            "end_at": data["end_at"].astimezone(get_current_timezone()).isoformat(),
         } | ({"expected_revision": data["expected_revision"]} if "expected_revision" in data else {})
 
 
@@ -117,7 +118,7 @@ def month_url(role, day, **params):
 
 def lesson_form_initial(lesson):
     def local_input(key):
-        value = parse_datetime(lesson[key]).astimezone(MOSCOW).replace(tzinfo=None)
+        value = parse_datetime(lesson[key]).astimezone(get_current_timezone()).replace(tzinfo=None)
         return value.isoformat() if value.second or value.microsecond else value.isoformat(timespec="minutes")
 
     recipient = f"group:{lesson['group_id']}" if lesson.get("group_id") else f"student:{lesson['student_id']}"
@@ -137,7 +138,7 @@ def deadline_events(role, token, dates, students):
     for work in assignments:
         if not work.get("due_at") or work["status"] != "active":
             continue
-        deadline = parse_datetime(work["due_at"]).astimezone(MOSCOW)
+        deadline = parse_datetime(work["due_at"]).astimezone(get_current_timezone())
         if deadline.date() in dates:
             deadlines.append((deadline, work))
     if role == "teacher" and students is None and deadlines:
@@ -151,14 +152,18 @@ def deadline_events(role, token, dates, students):
 
 
 def lesson_events(role, token, monday, following):
-    query = urlencode({"from": monday.isoformat(), "to": following.isoformat()})
+    params={"from":monday.isoformat(),"to":following.isoformat()}
+    # Legacy clients and this API default to Europe/Moscow if the parameter is omitted.
+    if str(get_current_timezone())!="Europe/Moscow": params["timezone"]=str(get_current_timezone())
+    query=urlencode(params)
     lessons = backend.get_json(f"/api/v1/{role}/lessons?{query}", token)
     events = []
     for lesson in lessons:
-        start = parse_datetime(lesson["start_at"]).astimezone(MOSCOW)
-        end = parse_datetime(lesson["end_at"]).astimezone(MOSCOW)
+        start = parse_datetime(lesson["start_at"]).astimezone(get_current_timezone())
+        end = parse_datetime(lesson["end_at"]).astimezone(get_current_timezone())
         events.append({
             "id": lesson["id"], "start": start, "end": end, "time": start.strftime("%H:%M"),
+            "participants":lesson.get("participants") or [] if role=="teacher" else [],
             "recipient_key": f"group:{lesson['group_id']}" if lesson.get("group_id") else f"student:{lesson.get('student_id')}",
             "end_time": end.strftime("%H:%M" if start.date() == end.date() else "%d.%m %H:%M"),
             "title": lesson["title"], "person": lesson.get("recipient_name") or lesson.get("teacher_name"),
@@ -175,7 +180,7 @@ def calendar_page(request, role):
     writing = request.method == "POST"
     if writing and not teacher:
         return HttpResponseNotAllowed(["GET", "HEAD"])
-    today = datetime.now(MOSCOW).date()
+    today = datetime.now(get_current_timezone()).date()
     month_mode = request.GET.get("view") == "month" or ("view" not in request.GET and "week" not in request.GET)
     try:
         previous, dates, following = calendar_week(request.GET.get("week", ""), today)
@@ -228,7 +233,7 @@ def calendar_page(request, role):
                 if recipient and recipient in form.recipient_details:
                     form.initial["recipient"] = recipient
             if writing:
-                with timezone.override(MOSCOW):
+                with timezone.override(get_current_timezone()):
                     valid = form.is_valid()
                 if valid:
                     try:
@@ -239,7 +244,7 @@ def calendar_page(request, role):
                         form.add_error(None, error.message)
                         saved_status = error.status
                     else:
-                        selected = parse_datetime(saved["start_at"]).astimezone(MOSCOW).date()
+                        selected = parse_datetime(saved["start_at"]).astimezone(get_current_timezone()).date()
                         saved_week = selected - timedelta(days=selected.weekday())
                         options = {"google_sync": "pending"} if saved.get("google_sync_pending") else {}
                         redirect_url = (month_url(role, selected, **options) if month_mode else

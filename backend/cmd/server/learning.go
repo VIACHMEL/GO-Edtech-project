@@ -60,7 +60,7 @@ func assignments(w http.ResponseWriter, r *http.Request, store *db.DB, sessions 
 	if role == "teacher" {
 		result, err = service.ListTeacherAssignments(r.Context(), user.ID, before, limit)
 	} else {
-		result, err = service.ListStudentAssignmentsByTab(r.Context(), user.ID, before, limit, r.URL.Query().Get("tab"))
+		result, err = service.ListStudentAssignmentsByTab(r.Context(), user.ID, before, limit, r.URL.Query().Get("tab"), r.URL.Query().Get("sort"))
 	}
 	if err != nil {
 		sendError(w, err)

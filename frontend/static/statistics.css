@@ -79,3 +79,14 @@
     .statistics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .statistics-metrics > div:nth-child(n+3) { border-top: 1px solid var(--border); }
 }
+
+.statistics-period .bank-filter-form > label { min-width: 0; }
+.statistics-period .bank-filter-form .text-input { max-width: 100%; }
+.statistics-breakdown [role=region] { scrollbar-width: auto; }
+.statistics-breakdown [role=region]:focus-visible { outline-offset: -2px; }
+@media (max-width: 600px) {
+    .statistics-period .bank-filter-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .statistics-period .bank-filter-form .text-input { width: 100%; min-width: 0; }
+    .statistics-period .bank-filter-form > label:has(select) { grid-column: 1/-1; }
+    .statistics-period .bank-filter-form .text-link { align-self: center; justify-self: start; }
+}

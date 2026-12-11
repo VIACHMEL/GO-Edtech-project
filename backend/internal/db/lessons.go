@@ -10,16 +10,17 @@ import (
 )
 
 type Lesson struct {
-	ID            int64     `json:"id"`
-	Title         string    `json:"title"`
-	StartAt       time.Time `json:"start_at"`
-	EndAt         time.Time `json:"end_at"`
-	StudentID     *int64    `json:"student_id,omitempty"`
-	GroupID       *int64    `json:"group_id,omitempty"`
-	RecipientName string    `json:"recipient_name,omitempty"`
-	Revision      int64     `json:"revision,omitempty"`
-	TeacherName   string    `json:"teacher_name,omitempty"`
-	Individual    bool      `json:"individual"`
+	Participants  []LessonParticipant `json:"participants,omitempty"`
+	ID            int64               `json:"id"`
+	Title         string              `json:"title"`
+	StartAt       time.Time           `json:"start_at"`
+	EndAt         time.Time           `json:"end_at"`
+	StudentID     *int64              `json:"student_id,omitempty"`
+	GroupID       *int64              `json:"group_id,omitempty"`
+	RecipientName string              `json:"recipient_name,omitempty"`
+	Revision      int64               `json:"revision,omitempty"`
+	TeacherName   string              `json:"teacher_name,omitempty"`
+	Individual    bool                `json:"individual"`
 }
 
 type LessonInput struct {
@@ -32,7 +33,8 @@ type LessonInput struct {
 }
 
 const teacherLessonQuery = `SELECT l.id, l.title, l.start_at, l.end_at,
-	l.student_id, l.group_id, COALESCE(s.name, g.name), l.revision, l.student_id IS NOT NULL
+	l.student_id, l.group_id, COALESCE(s.name, g.name), l.revision,
+    CASE WHEN l.group_id IS NOT NULL THEN (SELECT jsonb_agg(jsonb_build_object('id',learner.id,'name',learner.name) ORDER BY learner.name,learner.id) ` + activeLessonLearners + `) END, l.student_id IS NOT NULL
 	FROM lessons l
 	LEFT JOIN users s ON s.id=l.student_id
 	LEFT JOIN groups g ON g.id=l.group_id`
@@ -41,7 +43,7 @@ func scanLesson(row pgx.Row, teacher bool) (Lesson, error) {
 	var lesson Lesson
 	fields := []any{&lesson.ID, &lesson.Title, &lesson.StartAt, &lesson.EndAt}
 	if teacher {
-		fields = append(fields, &lesson.StudentID, &lesson.GroupID, &lesson.RecipientName, &lesson.Revision)
+		fields = append(fields, &lesson.StudentID, &lesson.GroupID, &lesson.RecipientName, &lesson.Revision, &lesson.Participants)
 	} else {
 		fields = append(fields, &lesson.TeacherName)
 	}

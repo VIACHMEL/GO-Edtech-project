@@ -16,9 +16,10 @@ WORKSPACE_FILE_TYPES = ("application/pdf", "image/png", "image/jpeg")
 
 
 class BackendError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, *, code=""):
         self.status = status
         self.message = message
+        self.code = code
         super().__init__(message)
 
 
@@ -36,6 +37,20 @@ def post_private_photo(path, token, content):
     return request_json(path, token, "POST", content, "application/octet-stream")
 
 
+def _json_timeout(path, method):
+    # Browser -> Django -> Go -> Google may include refresh, lookup and insertion.
+    # Go caps the whole flow at 12 s. Keep ordinary Go requests on the short deadline.
+    resource = path.partition("?")[0]
+    calendar = "/api/v1/teacher/google-calendar"
+    lessons = "/api/v1/teacher/lessons"
+    if (resource == calendar or resource.startswith(calendar + "/")
+            or method == "POST" and resource == lessons
+            or method == "PUT" and resource.startswith(lessons + "/")
+                and resource[len(lessons) + 1:].isdecimal()):
+        return max(settings.BACKEND_TIMEOUT, 15)
+    return settings.BACKEND_TIMEOUT
+
+
 def request_json(path, token, method, body, content_type, *, extra_headers=None):
     if not path.startswith("/") or path.startswith("//"):
         raise ValueError("Ожидается путь с одним начальным /")
@@ -48,18 +63,22 @@ def request_json(path, token, method, body, content_type, *, extra_headers=None)
                       data=body, headers=headers, method=method)
     try:
         opener = build_opener(ProxyHandler({}), NoRedirect())
-        with opener.open(request, timeout=settings.BACKEND_TIMEOUT) as response:
+        with opener.open(request, timeout=_json_timeout(path, method)) as response:
             return json.load(response)
     except HTTPError as error:
         status = error.code if error.code in (400, 401, 403, 404, 409, 413, 415, 429) else 503
         message = "Go backend недоступен"
+        code = ""
         if status != 503 or error.code == 503 and error.headers.get_content_type() == "application/json":
             try:
-                message = json.load(error)["error"]
+                payload = json.load(error)
+                message = payload["error"]
+                if payload.get("code") in ("google_setup", "google_reconnect"):
+                    code = payload["code"]
             except (ValueError, UnicodeError, KeyError, TypeError):
                 if status != 503:
                     message = "Ошибка запроса"
-        raise BackendError(status, message) from error
+        raise BackendError(status, message, code=code) from error
     except (URLError, OSError, ValueError, UnicodeError) as error:
         raise BackendError(503, "Go backend недоступен") from error
 

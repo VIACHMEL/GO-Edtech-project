@@ -32,7 +32,7 @@ if (lessonForm && lessonData) {
 
     function refresh() {
         const minutes = duration();
-        durationLabel.textContent = recipient.value ? `${minutes} мин · время по Москве` : "";
+        durationLabel.textContent = recipient.value ? `Длительность: ${minutes} мин` : "";
         if (start.value) end.value = format(read(start.value) + minutes * minute);
         const person = data.recipients[recipient.value];
         const kind = recipient.value.startsWith("group:") ? "Групповое занятие" : "Индивидуальное занятие";
@@ -86,7 +86,12 @@ if (lessonForm && lessonData) {
             const padding = Number(breakField.value) * minute;
             const length = duration() * minute;
             const slots = [];
-            const now = Date.now() + 180 * minute;
+            // Slot values are local wall-clock times encoded without an offset.
+            const parts = new Intl.DateTimeFormat("en-GB", {timeZone: lessonForm.dataset.timezone || undefined,
+                year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+            }).formatToParts(new Date());
+            const local = Object.fromEntries(parts.map(({type, value}) => [type, value]));
+            const now = read(`${local.year}-${local.month}-${local.day}T${local.hour}:${local.minute}`);
             for (let day = read(from.value + "T00:00"); day <= read(to.value + "T00:00") && slots.length < 6; day += 1440 * minute) {
                 const date = format(day).slice(0, 10);
                 const finish = read(date + "T" + closing);

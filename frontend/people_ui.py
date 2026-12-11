@@ -9,8 +9,9 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
-from learning_ui import MOSCOW, delivery_summary, request_error, teacher_homework_page
+from learning_ui import delivery_summary, request_error, teacher_homework_page
 from journal_ui import journal, rate_rubles, study_hours
 from report_download import report_csv
 from reviews_ui import render_private
@@ -89,13 +90,14 @@ def student_work(token, student_id, before="", work_status="active"):
     if before:
         params["before_id"] = before
     result = teacher_homework_page(token, params)
-    now = datetime.now(MOSCOW)
+    now = datetime.now(get_current_timezone())
     works = []
     for work in result["rows"]:
         deadline = parse_datetime(work["due_at"]) if work.get("due_at") else None
         works.append({**work, "local_deadline": deadline, "deadline_passed": bool(deadline and deadline < now),
                       "url": query_url("/teacher/assignments/", tab=work_status, student=student_id, assignment=work["id"])})
-    return {"works": works,
+    from work_lists import profile_agenda_groups
+    return {"works": works, "work_agenda_groups": profile_agenda_groups(works) if work_status == "active" else [],
             "work_count": result["total"], "next_before": result.get("next_before_id"),
             "homework_url": query_url("/teacher/assignments/", tab=work_status, student=student_id)}
 
@@ -237,12 +239,12 @@ def teacher_student_detail(request, student_id):
 
 
 def group_lessons(token):
-    now = datetime.now(MOSCOW)
+    now = datetime.now(get_current_timezone())
     today = now.date()
     path = query_url("/api/v1/teacher/lessons", **{"from": today, "to": today + timedelta(days=31)})
     result = {}
     for item in backend.get_json(path, token):
-        start = parse_datetime(item["start_at"]).astimezone(MOSCOW)
+        start = parse_datetime(item["start_at"]).astimezone(get_current_timezone())
         if item.get("group_id") and start >= now:
             monday = start.date() - timedelta(days=start.weekday())
             result.setdefault(item["group_id"], []).append({**item, "start": start, "today": start.date() == today,
@@ -371,30 +373,47 @@ def teacher_group_detail(request, group_id):
     }, status=error_status)
 
 
+def invitation_groups(token, context):
+    try:
+        context["groups"] = backend.get_teacher_groups(status="active", token=token)["groups"]
+    except backend.BackendError as error:
+        if error.status < 500:
+            raise
+        # The optional selector must not block an individual invitation.
+        context["groups_unavailable"] = True
+        context["groups"] = []
+
+
 @require_http_methods(["GET", "POST"])
 def teacher_invite(request):
     token = request.COOKIES.get("go_session", "")
-    context = {"page_title": "Новый ученик", "active_page": "students", "values": request.POST}
-    if request.method == "GET":
-        context["mode"] = "invite" if request.GET.get("mode") == "invite" else "credentials"
-        try:
-            context["profile"] = teacher_profile(token)
-        except backend.BackendError as error:
-            return private(request_error(error))
-        return render_private(request, "teacher_invitation.html", context)
-
-    action = request.POST.get("action", "invite")
-    context["mode"] = action
+    action = (request.POST.get("action", "invite") if request.method == "POST"
+              else "invite" if request.GET.get("mode") == "invite" else "credentials")
+    context = {"page_title": "Пригласить ученика", "active_page": "students",
+               "values": request.POST, "mode": action}
     try:
-        if "action" in request.POST:
+        # Keep the older code-only POST contract (the Go endpoint enforces the role).
+        if request.method == "GET" or "action" in request.POST:
             context["profile"] = teacher_profile(token)
+            if action == "invite":
+                invitation_groups(token, context)
+        if request.method == "GET":
+            return render_private(request, "teacher_invitation.html", context)
         if action == "invite":
-            payload = {"expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()}
+            expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+            payload = {"expires_at": expires_at.isoformat()}
             email = request.POST.get("email", "").strip()
             if email:
                 payload["email"] = email
+            group_id = request.POST.get("group_id", "")
+            if group_id:
+                group = next((g for g in context.get("groups", []) if str(g["id"]) == group_id), None)
+                if group is None:
+                    raise backend.BackendError(400, "Группа недоступна. Выберите другую группу или создайте код без группы.")
+                payload["group_id"] = group["id"]
+                context["invite_group"] = group
             result = backend.get_json("/api/v1/teacher/invitations", token, "POST", payload)
-            context["invitation_code"] = result["token"]
+            context.update(invitation_code=result["token"], invitation_email=email, expires_at=expires_at)
         elif action == "credentials":
             fields = ("name", "username", "phone", "telegram", "program", "note")
             payload = {key: request.POST.get(key, "") for key in fields}
@@ -407,5 +426,7 @@ def teacher_invite(request):
         if error.status not in (400, 409):
             return private(request_error(error))
         context["error"] = error.message
+        if action == "credentials" and error.status == 409 and request.POST.get("username", "").strip():
+            context["error"] = "Этот логин уже занят. Выберите другой или оставьте поле пустым."
         return render_private(request, "teacher_invitation.html", context, status=error.status)
     return render_private(request, "teacher_invitation.html", context)

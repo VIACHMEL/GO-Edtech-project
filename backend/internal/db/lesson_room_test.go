@@ -23,7 +23,7 @@ func TestIndividualLessonRoomSQL(t *testing.T) {
 	must(f.db.LinkTeacherStudent(f.ctx, teacher.ID, outsider.ID))
 	task, err := f.db.AddTask(f.ctx, &Task{
 		SourceURL: fmt.Sprintf("https://example.test/lesson/%d", f.stamp), SourceSite: "test",
-		Subject: "informatics", TaskNumber: 2, ExamType: "ege", TaskType: "short_answer", ContentText: "Example", Answer: "42",
+		Subject: "math", TaskNumber: 21, ExamType: "oge", TaskType: "short_answer", ContentText: "Example", Answer: "42",
 	})
 	must(err)
 	t.Cleanup(func() {
@@ -47,7 +47,7 @@ func TestIndividualLessonRoomSQL(t *testing.T) {
 	})
 	revision := int64(0)
 	worksheet, err := f.db.SaveWorksheetDraft(f.ctx, teacher.ID, 0, SaveDraftInput{
-		Title: "Lesson practice", Subject: "informatics", MaxAttempts: 1, ExpectedRevision: &revision, Publish: true,
+		Title: "Lesson practice", Subject: "math", MaxAttempts: 1, ExpectedRevision: &revision, Publish: true,
 		Items: []DraftItem{{TaskVersionID: task.VersionID, MaxScore: "1.00"}},
 	})
 	must(err)
@@ -96,8 +96,32 @@ func TestIndividualLessonRoomSQL(t *testing.T) {
 		if _, err := f.db.GetBoard(f.ctx, outsider.ID, board); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("unassigned learner can open the board: %v", err)
 		}
-		if _, err := f.db.SubmitAttempt(f.ctx, student.ID, activity.AttemptID); !errors.Is(err, ErrAttemptLocked) {
-			t.Fatalf("lesson work can be submitted as homework: %v", err)
+		submitted, err := f.db.SubmitAttempt(f.ctx, student.ID, activity.AttemptID)
+		must(err)
+		if submitted.Status != "submitted" {
+			t.Fatalf("empty lesson work not submitted: %+v", submitted)
+		}
+		review, err := f.db.GetTeacherLiveState(f.ctx, teacher.ID, activity.AttemptID)
+		must(err)
+		if len(review) != 1 || review[0].GradeStatus != "pending" || review[0].CanAutoGrade {
+			t.Fatalf("incorrect implicit grade for mislabeled OGE second part: %+v", review)
+		}
+		if e := f.db.AutoGradeAnswer(f.ctx, teacher.ID, activity.AttemptID, review[0].WorksheetItemID, review[0].AnswerRevision); !errors.Is(e, ErrValidation) {
+			t.Fatalf("explicit automatic grade bypassed exam part: %v", e)
+		}
+		if e := f.db.PublishAttemptResult(f.ctx, teacher.ID, activity.AttemptID); !errors.Is(e, ErrIncompleteGrading) {
+			t.Fatalf("published before manual grade: %v", e)
+		}
+		latest, err := f.db.GetLessonRoom(f.ctx, student.ID, lesson.ID, "student")
+		must(err)
+		seen := false
+		for _, a := range latest.Activities {
+			if a.AttemptID == activity.AttemptID && a.Status == "submitted" {
+				seen = true
+			}
+		}
+		if !seen {
+			t.Fatal("lesson activity status missing after submission")
 		}
 	}
 	studentWork, err := f.db.ListStudentAssignments(f.ctx, student.ID, 0, 10)
@@ -185,6 +209,22 @@ func TestGroupLessonRoomSQL(t *testing.T) {
 		t.Fatalf("another teacher can start room: %v", err)
 	}
 	must(f.db.StartLesson(f.ctx, teacher.ID, lesson.ID))
+	groupView, err := f.db.GetLessonRoom(f.ctx, teacher.ID, lesson.ID, "teacher")
+	must(err)
+	if len(groupView.Participants) != 2 {
+		t.Fatalf("roster should contain only the two lesson participants: %+v", groupView.Participants)
+	}
+	if _, err = f.db.AddLessonActivity(f.ctx, teacher.ID, lesson.ID, LessonActivityInput{WorksheetID: worksheet.ID, StudentID: late.ID}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("out-of-scope recipient accepted: %v", err)
+	}
+	_, err = f.db.AddLessonActivity(f.ctx, teacher.ID, lesson.ID, LessonActivityInput{WorksheetID: worksheet.ID, StudentID: first.ID})
+	must(err)
+	otherRoom, err := f.db.GetLessonRoom(f.ctx, second.ID, lesson.ID, "student")
+	must(err)
+	if len(otherRoom.Activities) != 0 || len(otherRoom.Participants) != 0 {
+		t.Fatal("personal assignment or roster leaked to peer")
+	}
+
 	for _, input := range []LessonActivityInput{{WorksheetID: worksheet.ID}, {TaskID: task.TaskID}} {
 		activity, err := f.db.AddLessonActivity(f.ctx, teacher.ID, lesson.ID, input)
 		must(err)

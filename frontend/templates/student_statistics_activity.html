@@ -46,7 +46,7 @@
         <header><h2>Последние работы</h2><a class="secondary-button" href="{{ statistics_tabs.1.url }}">Все работы →</a></header>
         <ul>{% for row in latest_works %}<li>
             <span class="stats-latest-icon">{% include "reference_icon.html" with icon="file" %}</span>
-            <div><a href="{{ row.url }}" title="{{ row.title }}">{{ row.title }}</a><time datetime="{{ row.submitted|date:'c' }}">{{ row.submitted|timezone:"Europe/Moscow"|date:"d.m.Y" }}</time></div>
+            <div><a href="{{ row.url }}" title="{{ row.title }}">{{ row.title }}</a><time datetime="{{ row.submitted|date:'c' }}">{{ row.submitted|localtime|date:"d.m.Y" }}</time></div>
             <strong{% if row.percent >= 60 %} class="is-good"{% endif %}>{{ row.score }} / {{ row.maximum }}</strong>
         </li>{% empty %}<li>Опубликованных работ пока нет.</li>{% endfor %}</ul>
     </section>

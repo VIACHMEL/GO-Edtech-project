@@ -1,0 +1,72 @@
+/* Scoped to the teacher's invitation flow; inherits all four cabinet palettes. */
+.invite-page { max-width: 760px; min-width: 0; color: var(--text-primary); }
+.invite-page .invite-back { display: inline-flex; gap: .45rem; align-items: center; min-height: 36px; margin-bottom: .35rem; font-size: .9rem; color: var(--text-secondary); text-decoration: none; }
+.invite-page .invite-back:hover { color: var(--focus); text-decoration: underline; }
+.invite-heading { margin: 0 0 1.4rem; }
+.invite-heading h1, .invite-page h2, .invite-page h3, .invite-page p { margin: 0; }
+.invite-heading p { max-width: 68ch; margin-top: .55rem; }
+.invite-heading p, .invite-section-heading p, .invite-note, .invite-instruction p { color: var(--text-secondary); overflow-wrap: anywhere; line-height: 1.5; }
+.invite-sheet { min-width: 0; padding: 1.5rem 1.65rem; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.invite-page h2 { font-family: inherit; font-size: 1.16rem; line-height: 1.3; font-weight: 700; }
+.invite-method { padding-bottom: 1.4rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--border-soft); }
+.invite-options, .invite-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; }
+.invite-options { margin-top: .9rem; }
+.invite-options a { display: flex; align-items: center; min-width: 0; gap: .8rem; padding: .8rem 1rem; color: inherit; border: 1px solid var(--control-border); border-radius: 9px; text-decoration: none; }
+.invite-options a:hover { background: var(--bg-hover); }
+.invite-options a[aria-current] { background: var(--bg-active); border-color: var(--focus); }
+.invite-choice { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--control-border); border-radius: 50%; }
+[aria-current] > .invite-choice { border-color: var(--focus); }
+[aria-current] > .invite-choice::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--focus); }
+.invite-options strong, .invite-options small { display: block; overflow-wrap: anywhere; }
+.invite-options small { font-size: .875rem; color: var(--text-secondary); }
+.invite-options strong { font-size: 1rem; line-height: 1.4; }
+.invite-form, .invite-result { display: grid; gap: 1rem; }
+.invite-section-heading p { margin-top: .35rem; }
+.invite-field { min-width: 0; display: grid; gap: .35rem; align-content: start; }
+.invite-field label { display: block; font-size: .94rem; font-weight: 650; }
+.invite-field label small { margin-inline-start: .25rem; font-size: .8rem; font-weight: 400; color: var(--text-muted); }
+.invite-field :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 43px; padding: .6rem .75rem; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); color: var(--text-primary); font: inherit; }
+.invite-field select:disabled { opacity: 1; background: var(--bg-hover); color: var(--text-secondary); }
+.invite-field textarea { resize: vertical; }
+.invite-field .invite-secret { font: 1rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.invite-field .invite-hint, .invite-copy-status { color: var(--text-muted); font-size: .85rem; line-height: 1.45; }
+.invite-extra { padding-block: .2rem; }
+.invite-extra summary { display: list-item; width: fit-content; padding: .55rem 0; color: var(--focus); cursor: pointer; font-weight: 600; }
+.invite-extra[open] .invite-grid { padding-top: .65rem; }
+.invite-wide { grid-column: 1 / -1; }
+.invite-actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.invite-actions :is(.button, .secondary-button) { min-height: 44px; font-size: .9rem; }
+.invite-actions [hidden], .invite-copy-status:empty { display: none; }
+.invite-result .invite-copy-status { color: var(--text-secondary); }
+.invite-page .invite-error { padding: .7rem .85rem; color: var(--danger); border-left: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
+.invite-facts { margin: 0; display: grid; gap: .4rem; }
+.invite-facts > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .12rem .75rem; }
+.invite-facts dt { min-width: 8rem; color: var(--text-muted); }
+.invite-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.invite-instruction { border-top: 1px solid var(--border-soft); padding-top: .9rem; }
+.invite-instruction h3 { font: 650 1rem/1.4 var(--cabinet-font); }
+.invite-instruction p { margin-top: .3rem; }
+.invite-page :is(a, summary, input, select, textarea, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 620px) {
+    .invite-heading { margin-bottom: 1rem; }
+    .invite-sheet { padding: 1.05rem; }
+    .invite-method { padding-bottom: 1.1rem; margin-bottom: 1.1rem; }
+    .invite-grid { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+    .invite-options { gap: .5rem; }
+    .invite-options a { align-items: flex-start; gap: .45rem; padding: .65rem; }
+    .invite-choice { width: 15px; height: 15px; margin-top: .2rem; }
+    .invite-options small { font-size: .8rem; line-height: 1.4; }
+    .invite-actions > * { width: 100%; }
+    .invite-field :is(input, select, textarea) { font-size: 1rem; }
+}
+
+@media (max-width: 380px) {
+    .invite-options { grid-template-columns: minmax(0, 1fr); }
+}
+.invite-instruction ol {display:grid;gap:.3rem;list-style:decimal;padding-inline-start:1.25rem;margin:.5rem 0 0;color:var(--text-secondary);line-height:1.5}
+.invite-instruction li::marker {font-weight:650;color:var(--text-primary)}
+@media (max-width:480px) {
+    .invite-page .invite-options {grid-template-columns:minmax(0,1fr)}
+    .invite-page .invite-options a {align-items:center;gap:.7rem;min-height:46px}
+    .invite-page .invite-options .invite-choice {margin:0}
+}

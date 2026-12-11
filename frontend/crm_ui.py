@@ -10,6 +10,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
 from crm_dashboard import (
     MONTHS, categories_for, chart_for, day_label, four_week_view, full_date_label, metric, month_bounds,
@@ -20,8 +21,8 @@ from crm_forms import (
     EntryForm, PeriodForm, SettingsForm, StudentForm, as_rubles,
 )
 from pages import backend_error
-from learning_ui import MOSCOW
 from report_download import report_csv
+from crm_payments import advance_estimate, meeting_count, payment_suggestion
 
 
 API = "/api/v1/teacher/crm/"
@@ -51,6 +52,15 @@ def money(value):
     if value is None:
         return "—"
     return f"{as_rubles(value):,.2f}".replace(",", "\u00a0").replace(".", ",") + "\u00a0₽"
+
+
+def table_money(value):
+    """Keep ledger precision, but omit ,00 when the amount is whole rubles."""
+    return money(value).replace(",00\u00a0₽", "\u00a0₽")
+
+
+def balance_label(value):
+    return "Аванс" if value > 0 else "К оплате" if value < 0 else "Без остатка"
 
 
 def hours(value):
@@ -112,22 +122,22 @@ def dashboard(ctx, summary, before, today, month_mode):
         chart_buckets = four_week_view(chart_buckets)
     summary["weekly_expense"] = round(summary["expense_minor"] * 7 / ((end - start).days + 1))
     lesson_cards = [
-        ("Проведено", "held_lessons", str, "calendar-check", "green"),
-        ("Запланировано", "planned_lessons", str, "calendar", "amber"),
-        ("Отменено", "canceled_lessons", str, "calendar-x", "rose", True),
-        ("Часов за период", "held_minutes", hours, "clock", "green"),
+        ("Проведено уроков", "held_lessons", str, "calendar-check", "green"),
+        ("Уроков по плану", "planned_lessons", str, "calendar", "amber"),
+        ("Отменено уроков", "canceled_lessons", str, "calendar-x", "rose", True),
+        ("Время проведённых уроков", "held_minutes", hours, "clock", "green"),
     ]
     cards = {
         "summary": [("Выручка", "income_minor", money, "coins", "green"),
                     ("Прибыль", "net_minor", money, "wallet", "amber"),
-                    ("Ученики", "active_students", str, "users", "plain"),
+                    ("Активные ученики", "active_students", str, "users", "plain"),
                     ("Проведено часов", "held_minutes", hours, "clock", "rose")],
         "students": lesson_cards,
         "lessons": lesson_cards,
-        "payments": [("Получено", "income_minor", money, "coins", "green"),
-                     ("План по занятиям", "planned_minor", money, "calendar", "amber"),
-                     ("Задолженность", "debt_minor", money, "bell", "rose", True),
-                     ("Средний чек", "average_payment_minor", money, "receipt", "green")],
+        "payments": [("Ученики заплатили", "income_minor", money, "coins", "green"),
+                     ("Стоимость проведённых уроков", "charged_minor", money, "calendar", "amber"),
+                     ("Ученики ещё должны", "debt_minor", money, "bell", "rose", True),
+                     ("Внесено за будущие уроки", "advance_minor", money, "wallet", "green")],
         "expenses": [("Расходы за период", "expense_minor", money, "wallet", "green", True),
                      ("Постоянные", "recurring_expense_minor", money, "coins", "amber"),
                      ("Разовые", "one_time_expense_minor", money, "bookmark", "rose"),
@@ -143,6 +153,11 @@ def dashboard(ctx, summary, before, today, month_mode):
             week["income"] - week["expense"] if key == "net_minor" else week.get(spark_keys[key], 0)
             for week in summary.get("weeks", [])
         ]) if key in spark_keys else ""
+    if tab == "payments":
+        for i, card in enumerate(ctx["metrics"]):
+            card["period_scope"] = (
+                f"с {start:%d.%m} по {end:%d.%m}" if i < 2 else f"остаток на {end:%d.%m.%Y}"
+            )
     if tab == "expenses":
         for index, key in ((1, "recurring_expense_minor"), (2, "one_time_expense_minor")):
             ctx["metrics"][index]["note"] = f'{percentage(summary.get(key, 0), summary["expense_minor"])}% от расходов'
@@ -192,7 +207,7 @@ def dashboard(ctx, summary, before, today, month_mode):
             continue
         ctx["payment_forecast"].append({
             **item, "label": label, "amount": money(amount), "tone": tone, "initial": initials(item["name"]),
-            "url": query_url(PAGE, tab="journal", student=item["id"], kind="payment", **ctx["period"]),
+            "url": query_url(PAGE, tab="journal", student=item["id"], kind=None if tone == "rose" else "lesson", **ctx["period"]) + "#crm-ledger",
         })
     ctx["reminders"] = [item for item in ctx["payment_forecast"] if item["tone"] == "rose"]
     ctx["payment_forecast"] = ctx["payment_forecast"][:3]
@@ -222,8 +237,8 @@ def schedule_context(ctx, request, token, now):
         lessons += calendar(today, today)
     minutes, counts, today_rows = Counter(), Counter(), []
     for lesson in lessons:
-        start = parse_datetime(lesson["start_at"]).astimezone(MOSCOW)
-        end = parse_datetime(lesson["end_at"]).astimezone(MOSCOW)
+        start = parse_datetime(lesson["start_at"]).astimezone(get_current_timezone())
+        end = parse_datetime(lesson["end_at"]).astimezone(get_current_timezone())
         day = start.date()
         state = lesson.get("status", "")
         if state != "canceled":
@@ -250,18 +265,25 @@ def schedule_context(ctx, request, token, now):
 
 def show_students(request, ctx, token, today):
     selected = id_or_none(request.GET.get("card"))
-    page = backend.get_json(query_url(API + "students", after=request.GET.get("after")), token)
+    page = backend.get_json(query_url(API + "students", after=request.GET.get("after"), as_of=ctx["period"]["end"]), token)
     ctx["student_new_url"] = query_url(PAGE, tab="students", new=1, **ctx["period"]) + "#crm-card"
     ctx["students"] = page["students"]
     for student in ctx["students"]:
-        student["balance"] = money(abs(student["balance_minor"]))
-        student["rate"] = money(student["rate_minor"])
+        student["rate"] = table_money(student["rate_minor"]) if student["rate_minor"] else ""
+        last = student.get("last_lesson_on")
+        student["last_crm_date"] = date.fromisoformat(last).strftime("%d.%m.%Y") if last else ""
         student["weekly_label"] = hours(student["weekly_minutes"])
         student["status_label"] = dict(STATUSES)[student["status"]]
         student["billing_label"] = dict(BILLING)[student["billing"]]
+        n = student.get("package_lessons") or 0
+        student["package_ending"] = "" if n % 10 == 1 and n % 100 != 11 else (
+            "а" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "ов"
+        )
         student["card_url"] = query_url(PAGE, tab="students", card=student["id"], **ctx["period"]) + "#crm-card"
         student["journal_url"] = query_url(PAGE, tab="journal", student=student["id"], **ctx["period"])
-        student.update(activity_display(ctx["activity"].get(student["id"], {})), initial=initials(student["name"]))
+        student["payment_url"] = query_url(PAGE, tab="payments", student=student["id"], new="payment", **ctx["period"]) + "#crm-entry"
+        activity = ctx["activity"].get(student["id"], {})
+        student.update(lesson_display(activity), has_activity=bool(activity), initial=initials(student["name"]))
     if page.get("next"):
         ctx["next_url"] = query_url(PAGE, tab="students", after=page["next"], **ctx["period"])
     if selected or "new" in request.GET:
@@ -309,7 +331,10 @@ def show_journal(request, ctx, token, dates, today):
         journal_back=query_url(PAGE, **links),
     )
     if student_id:
-        ctx["selected_student"] = backend.get_json(f"{API}students/{student_id}", token)
+        student_path = f"{API}students/{student_id}"
+        if new_kind == "payment" and not entry_id:
+            student_path = query_url(student_path, as_of=today.isoformat())
+        ctx["selected_student"] = backend.get_json(student_path, token)
     if entry_id or new_kind:
         editing = bool(entry_id)
         if editing:
@@ -325,10 +350,25 @@ def show_journal(request, ctx, token, dates, today):
                 raise Http404
             initial = {"occurred_on": today, "duration_minutes": 60, "lesson_status": "held",
                        "request_id": uuid4(), "student_id": student_id, "category": category}
-            candidates = backend.get_json(query_url(API + "students", limit=100), token)["students"]
+            options = {"limit": 100}
+            if entry_kind == "payment":
+                options["as_of"] = today.isoformat()
+            cards = backend.get_json(query_url(API + "students", **options), token)
+            candidates = list(cards["students"])
+            while entry_kind == "payment" and cards.get("next"):
+                cards = backend.get_json(query_url(API + "students", after=cards["next"], **options), token)
+                candidates.extend(cards["students"])
             selected = ctx.get("selected_student")
             if selected and student_id not in {s["id"] for s in candidates}:
                 candidates.append(selected)
+            if entry_kind == "payment":
+                suggestions = {str(s["id"]): payment_suggestion(s, today) for s in candidates}
+                chosen = request.POST.get("student_id") if request.method == "POST" else str(student_id or "")
+                suggestion = suggestions.get(chosen)
+                if suggestion:
+                    initial.update(occurred_on=suggestion["date"], amount=as_rubles(suggestion["amount_minor"]))
+                ctx.update(payment_calculator=True, payment_defaults=suggestions, payment_today=today.isoformat(),
+                           payment_count_input=request.POST.get("lesson_count", suggestion["count"] if suggestion else 1))
         form = EntryForm(entry_kind, candidates, editing,
                          request.POST if request.method == "POST" else None, initial=initial)
         ctx.update(entry_form=form, entry_label=KINDS[entry_kind], entry_data=initial if editing else None,
@@ -391,19 +431,33 @@ def show_journal(request, ctx, token, dates, today):
         ctx["next_url"] = query_url(PAGE, **links, before=page["next"])
     if ctx["tab"] == "payments" and not student_id:
         ctx["next_url"] = ""
-        ctx["payment_rows"] = [{**item, **activity_display(item), "initial": initials(item["name"]),
-                                "billing_label": dict(BILLING).get(item.get("billing"), "—"),
-                                "journal_url": query_url(PAGE, tab="journal", kind="payment", student=item["id"], **ctx["period"]),
+        ctx["payment_rows"] = [{**item, **settlement_display(item), "initial": initials(item["name"]),
+                                "journal_url": query_url(PAGE, tab="journal", student=item["id"], **ctx["period"]) + "#crm-ledger",
+                                "payments_url": query_url(PAGE, tab="journal", kind="payment", student=item["id"], **ctx["period"]) + "#crm-ledger",
                                 "add_url": query_url(PAGE, **{**links, "student": item["id"]}, new="payment") + "#crm-entry"}
-                               for item in ctx["activity"].values() if item["paid"] or item["charged"] or item["balance"] < 0]
+                               for item in ctx["activity"].values() if item["paid"] or item["charged"] or item["balance"] != 0]
 
 
-def activity_display(activity):
-    remaining = activity.get("advance_minutes")
-    return {"lessons": activity.get("held", 0), "period_hours": hours(activity.get("minutes", 0)),
-            "advance": hours(remaining) if remaining is not None else "—", "advance_empty": remaining == 0,
-            "paid_display": money(activity.get("paid", 0)), "charge_display": money(activity.get("charged", 0)),
-            "last_paid_on": date.fromisoformat(activity["last_paid"]).strftime("%d.%m.%Y") if activity.get("last_paid") else "—"}
+def lesson_display(activity):
+    full, minutes = advance_estimate(activity)
+    balance = max(0, activity.get("balance", 0))
+    return {"debt_amount": table_money(-activity["balance"]) if activity.get("balance", 0) < 0 else "",
+            "lessons": activity.get("held", 0), "period_hours": hours(activity.get("minutes", 0)),
+            "advance_money": table_money(balance) if balance else "", "advance_lessons": meeting_count(full) if full is not None else "",
+            "advance_time": hours(minutes) if minutes is not None and balance else ""}
+
+
+def settlement_display(item):
+    # The API balance is cumulative through the final day. Undo just this period's flows.
+    closing = item["balance"]
+    opening = closing - item["paid"] + item["charged"]
+    return {
+        "closing_amount": table_money(abs(closing)),
+        "opening_display": table_money(opening).replace("-", "−"), "opening_label": balance_label(opening),
+        "closing_display": table_money(closing).replace("-", "−"), "closing_label": balance_label(closing),
+        "paid_display": table_money(item["paid"]), "charge_display": table_money(item["charged"]),
+        "last_paid_on": date.fromisoformat(item["last_paid"]).strftime("%d.%m.%Y") if item.get("last_paid") else "",
+    }
 
 
 def category_icon(name):
@@ -417,7 +471,7 @@ def teacher_crm(request):
     if tab not in TABS and tab not in {"journal", "lessons"}:
         raise Http404
     token = request.COOKIES.get("go_session", "")
-    now = datetime.now(MOSCOW)
+    now = datetime.now(get_current_timezone())
     today = now.date()
     period_form, period = monthly_period(request, today)
     if tab == "lessons" and request.method == "GET":

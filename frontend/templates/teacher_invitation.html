@@ -1,71 +1,96 @@
 {% extends "teacher_base.html" %}
+{% load static %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'student-invitation.css' %}?v=2">{% endblock %}
 {% block content %}
-<div class="people-page person-page people-invitation">
-    <div class="page-heading people-heading">
-        <div><h1>Новый ученик</h1><p class="people-breadcrumb"><a href="{% url 'teacher-students' %}">Ученики</a> / Приглашение</p></div>
-        {% if not invitation_code and not credentials %}<button class="button" type="submit" form="student-access"><span aria-hidden="true">＋</span> {% if mode == 'credentials' %}Создать доступ{% else %}Создать приглашение{% endif %}</button>{% endif %}
-    </div>
-    {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
-    {% if invitation_code %}
-        <section class="people-profile-section">
-            <div><h2>Доступ к кабинету</h2><p>Одноразовый код</p></div>
-            <div class="people-fields people-fields-single">
-                <p>Передайте код ученику. Он введёт его в кабинете в разделе «Принять приглашение».</p>
-                <label>Код приглашения<input value="{{ invitation_code }}" readonly></label>
-                <p>Код действует семь дней.</p><p><a class="secondary-button" href="{% url 'teacher-students' %}">Вернуться к ученикам</a></p>
-            </div>
-        </section>
-    {% elif credentials %}
-        <section class="people-profile-section">
-            <div><h2>Доступ к кабинету</h2><p>Учётная запись создана</p></div>
-            <div class="people-fields">
-                <p class="people-span">Передайте данные ученику. После входа он сможет изменить начальный пароль.</p>
-                <label>Логин<input value="{{ credentials.username }}" readonly></label>
-                <label>Начальный пароль<input value="{{ credentials.password }}" readonly></label>
-                <p class="people-span"><a class="secondary-button" href="{% url 'teacher-student-detail' credentials.id %}">Открыть карточку ученика</a></p>
-            </div>
-        </section>
+<div class="invite-page">
+    <a class="invite-back" href="{% url 'teacher-students' %}"><span aria-hidden="true">←</span> К ученикам</a>
+    {% if invitation_code or credentials %}
+    <header class="invite-heading">
+        <h1>{% if invitation_code %}Код приглашения готов{% else %}Аккаунт создан{% endif %}</h1>
+        {% if invitation_code %}
+        <p>Передайте код ученику в личном сообщении. Ученик появится в вашем списке, когда примет приглашение.</p>
+        {% else %}
+        <p>{% if values.name %}{{ values.name }} теперь в списке ваших учеников.{% endif %} Передайте данные для входа в личном сообщении.</p>
+        {% endif %}
+    </header>
+    <section class="invite-sheet invite-result" aria-labelledby="invite-result-title" data-invite-result>
+        {% if invitation_code %}
+        <h2 id="invite-result-title"><label for="invite-code">Одноразовый код</label></h2>
+        <div class="invite-field"><textarea class="invite-secret" id="invite-code" rows="2" readonly spellcheck="false">{{ invitation_code }}</textarea></div>
+        <dl class="invite-facts">
+            <div><dt>Срок действия</dt><dd>{% if expires_at %}До {{ expires_at|date:"d.m.Y, H:i T" }}{% else %}7 дней{% endif %}</dd></div>
+            {% if invitation_email %}<div><dt>Для аккаунта</dt><dd>{{ invitation_email }}</dd></div>{% endif %}
+            {% if invite_group %}<div><dt>Группа</dt><dd>{{ invite_group.name }}</dd></div>{% endif %}
+        </dl>
+        <div class="invite-instruction"><h3>Как принять приглашение</h3><ol><li>Войти в кабинет ученика.</li><li>На главной открыть «Принять приглашение».</li><li>Вставить код и нажать «Принять».</li></ol></div>
+        {% else %}
+        <h2 id="invite-result-title">Данные для входа</h2>
+        <div class="invite-grid">
+            <div class="invite-field"><label for="invite-login">Логин</label><input id="invite-login" class="invite-secret" value="{{ credentials.username }}" readonly></div>
+            <div class="invite-field"><label for="invite-password">Начальный пароль</label><input id="invite-password" class="invite-secret" value="{{ credentials.password }}" readonly></div>
+        </div>
+        <p class="invite-note">Пароль показан только сейчас. После входа ученик сможет изменить его в настройках.</p>
+        {% endif %}
+        <div class="invite-actions">
+            <button type="button" class="button" data-invite-copy hidden>{% if invitation_code %}Скопировать код{% else %}Скопировать данные{% endif %}</button>
+            {% if credentials %}<a class="secondary-button" href="{% url 'teacher-student-detail' credentials.id %}">Открыть карточку ученика</a>{% else %}<a class="secondary-button" href="{% url 'teacher-students' %}">К списку учеников</a>{% endif %}
+        </div>
+        <p class="invite-copy-status" role="status" aria-live="polite"></p>
+    </section>
     {% else %}
-        <form id="student-access" method="post">
+    <header class="invite-heading"><h1>Пригласить ученика</h1></header>
+    <section class="invite-sheet" aria-labelledby="invite-method-title">
+        <div class="invite-method">
+            <h2 id="invite-method-title">Есть ли у ученика аккаунт?</h2>
+            <nav class="invite-options" aria-label="Способ подключения">
+                <a href="{% url 'teacher-invite' %}"{% if mode != 'invite' %} aria-current="page"{% endif %}>
+                    <span class="invite-choice" aria-hidden="true"></span><span><strong>Нет аккаунта</strong><small>Создать логин и пароль</small></span>
+                </a>
+                <a href="{% url 'teacher-invite' %}?mode=invite"{% if mode == 'invite' %} aria-current="page"{% endif %}>
+                    <span class="invite-choice" aria-hidden="true"></span><span><strong>Есть аккаунт</strong><small>Выдать одноразовый код</small></span>
+                </a>
+            </nav>
+        </div>
+        <form class="invite-form" method="post">
             {% csrf_token %}
-            {% if mode == 'credentials' %}
-                <input type="hidden" name="action" value="credentials">
-            {% else %}<input type="hidden" name="action" value="invite">{% endif %}
-            <section class="people-profile-section">
-                <div><h2>Доступ к кабинету</h2><p>Приглашение и статус</p></div>
-                <div>
-                    <nav class="people-tabs" aria-label="Способ доступа">
-                        <a href="?mode=invite"{% if mode != 'credentials' %} aria-current="page"{% endif %}>Код приглашения</a>
-                        <a href="{% url 'teacher-invite' %}"{% if mode == 'credentials' %} aria-current="page"{% endif %}>Логин и пароль</a>
-                    </nav>
-                    {% if mode == 'credentials' %}
-                        <p class="people-access-account">Доступ создаётся сразу. Пароль будет показан один раз.</p>
-                    {% else %}<p class="people-access-account">Код можно передать ученику. Указанная почта ограничит использование кода этой учётной записью.</p>{% endif %}
+            {% if error %}<p class="invite-error" role="alert">{{ error }}</p>{% endif %}
+            {% if mode == 'invite' %}
+            <input type="hidden" name="action" value="invite">
+            <div class="invite-section-heading"><h2>Код для ученика</h2><p>Ученик введёт этот код в своём кабинете в течение 7 дней. Почту и группу можно не указывать.</p></div>
+            <div class="invite-grid">
+                <div class="invite-field"><label for="invite-email">Почта ученика <small>необязательно</small></label>
+                    <input type="email" name="email" id="invite-email" maxlength="254" value="{{ values.email }}" autocomplete="off" placeholder="name@example.ru" aria-describedby="invite-email-hint">
+                    <p id="invite-email-hint" class="invite-hint">Укажите почту аккаунта, чтобы только этот ученик мог принять код. Письмо не отправляется.</p>
                 </div>
-            </section>
-            {% if mode == 'credentials' %}
-                <section class="people-profile-section">
-                    <div><h2>Информация об ученике</h2><p>Контакты и учебная программа</p></div>
-                    <div class="people-fields">
-                        <label>Имя и фамилия<input name="name" maxlength="160" value="{{ values.name }}" required></label>
-                        <label>Телефон<input name="phone" type="tel" maxlength="60" value="{{ values.phone }}"></label>
-                        <label>Логин<input name="username" maxlength="32" minlength="3" value="{{ values.username }}" autocomplete="off" placeholder="Создать автоматически"></label>
-                        <label>Telegram<input name="telegram" maxlength="64" value="{{ values.telegram }}"></label>
-                        <label>Класс<input name="grade" maxlength="2" type="number" min="1" max="12" value="{{ values.grade }}"></label>
-                        <label>Предмет и экзамен<input name="program" maxlength="120" value="{{ values.program }}"></label>
-                    </div>
-                </section>
-                <section class="people-profile-section">
-                    <div><h2>Заметка</h2><p>Доступна преподавателю</p></div>
-                    <div class="people-fields people-fields-single"><label>Заметка<textarea name="note" maxlength="3000" rows="2">{{ values.note }}</textarea></label></div>
-                </section>
+                <div class="invite-field"><label for="invite-group">Группа <small>необязательно</small></label>
+                    <select id="invite-group" name="group_id" aria-describedby="invite-group-hint"{% if not groups %} disabled{% endif %}>
+                        <option value="">Без группы</option>
+                        {% for group in groups %}<option value="{{ group.id }}"{% if values.group_id == group.id|stringformat:"s" %} selected{% endif %}>{{ group.name }}</option>{% endfor %}
+                    </select>
+                    <p id="invite-group-hint" class="invite-hint">{% if groups_unavailable %}Не удалось загрузить группы. Можно вернуться позже или создать код без группы.{% elif groups %}После принятия кода ученик появится в выбранной группе.{% else %}Пока нет активных групп. Ученик может заниматься индивидуально.{% endif %}</p>
+                </div>
+            </div>
+            <div class="invite-actions"><button type="submit" class="button">Создать код</button></div>
             {% else %}
-                <section class="people-profile-section">
-                    <div><h2>Информация об ученике</h2><p>Привязка приглашения</p></div>
-                    <div class="people-fields people-fields-single"><label>Электронная почта<input type="email" name="email" maxlength="254" value="{{ values.email }}" placeholder="Необязательно"></label></div>
-                </section>
+            <input type="hidden" name="action" value="credentials">
+            <div class="invite-section-heading"><h2>Данные ученика</h2><p>Введите имя, по которому вы узнаете ученика в списке. Логин и пароль появятся после создания аккаунта.</p></div>
+            <div class="invite-field"><label for="invite-name">Имя и фамилия</label><input id="invite-name" name="name" maxlength="160" value="{{ values.name }}" required placeholder="Например, Анна Смирнова" autocomplete="off"></div>
+            <details class="invite-extra"{% if error %} open{% endif %}>
+                <summary>Дополнительные данные</summary>
+                <div class="invite-grid">
+                    <div class="invite-field"><label for="invite-custom-login">Логин</label><input id="invite-custom-login" name="username" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{2,31}" minlength="3" maxlength="32" value="{{ values.username }}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Создать автоматически" aria-describedby="invite-login-hint"><p id="invite-login-hint" class="invite-hint">От 3 до 32 символов: латинские буквы и цифры; после первого символа можно использовать точку, дефис и подчёркивание.</p></div>
+                    <div class="invite-field"><label for="invite-grade">Класс</label><input id="invite-grade" name="grade" type="number" min="1" max="12" value="{{ values.grade }}"></div>
+                    <div class="invite-field"><label for="invite-phone">Телефон</label><input id="invite-phone" name="phone" type="tel" maxlength="60" value="{{ values.phone }}" autocomplete="off"></div>
+                    <div class="invite-field"><label for="invite-telegram">Telegram</label><input id="invite-telegram" name="telegram" maxlength="64" value="{{ values.telegram }}" autocomplete="off"></div>
+                    <div class="invite-field invite-wide"><label for="invite-program">Предмет и экзамен</label><input id="invite-program" name="program" maxlength="120" value="{{ values.program }}"></div>
+                    <div class="invite-field invite-wide"><label for="invite-note">Заметка преподавателя</label><textarea id="invite-note" name="note" maxlength="3000" rows="2">{{ values.note }}</textarea></div>
+                </div>
+            </details>
+            <div class="invite-actions"><button type="submit" class="button">Создать аккаунт</button></div>
             {% endif %}
         </form>
+    </section>
     {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{{ block.super }}{% if invitation_code or credentials %}<script defer src="{% static 'student-invitation.js' %}"></script>{% endif %}{% endblock %}

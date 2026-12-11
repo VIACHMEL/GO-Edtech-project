@@ -1,7 +1,7 @@
 {% extends "teacher_base.html" %}
 {% load static %}
 {% block extra_head %}{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'statistics.css' %}">{% endif %}{% endblock %}
-{% block reference_head %}{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'student-statistics-reference.css' %}?v=4">{% endif %}{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'student-statistics-reference.css' %}?v=4">{% endif %}{% endblock %}
 {% block content %}
 {% include "student_card_header.html" %}
 {% if embedded_statistics %}
@@ -11,48 +11,44 @@
     {% if saved %}<p class="form-notice" role="status">Изменения сохранены</p>{% endif %}
     {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
     {% if tab == 'overview' %}
-        <section class="people-profile-section">
-            <div><h2>Учебная нагрузка и оплата</h2><p>Часы в неделю и ставка за час</p></div>
-            <div>
-                <dl class="people-fields">
-                    <div><dt>В неделю</dt><dd>{% if weekly_hours %}{{ weekly_hours }} ч{% else %}—{% endif %}</dd></div>
-                    <div><dt>За час</dt><dd>{% if hourly_rate %}{{ hourly_rate }} ₽{% else %}—{% endif %}</dd></div>
+        <div class="person-facts-grid">
+            <section class="person-sheet person-terms" aria-labelledby="student-terms-heading">
+                <header><h2 id="student-terms-heading">Условия занятий</h2><a class="text-link" href="?tab=journal&amp;terms=1">Изменить</a></header>
+                <dl class="person-rates">
+                    <div><dt>Занятия в неделю</dt><dd>{% if weekly_hours %}{{ weekly_hours }} <small>ч</small>{% else %}<small>Не указано</small>{% endif %}</dd></div>
+                    <div><dt>Стоимость часа</dt><dd>{% if hourly_rate %}{{ hourly_rate }} <small>₽</small>{% else %}<small>Не указана</small>{% endif %}</dd></div>
                 </dl>
-                <a class="secondary-button" href="?tab=journal&amp;terms=1">Изменить часы и ставку</a>
-            </div>
-        </section>
-        <section class="people-profile-section">
-            <div><h2>Доступ к кабинету</h2><p>Приглашение и статус</p></div>
-            <div><span class="people-connected">Аккаунт подключён</span><p class="people-access-account">{{ student.email|default:student.username }}</p></div>
-        </section>
-        <section class="people-profile-section">
-            <div><h2>Информация об ученике</h2><p>Контакты и учебная программа</p></div>
-            <div>
+            </section>
+            <section class="person-sheet person-access" aria-labelledby="student-access-heading">
+                <header><h2 id="student-access-heading">Доступ к кабинету</h2></header>
+                {% include "people_status.html" with student=student %}
+                {% if student.username %}<p>Логин: <strong>{{ student.username }}</strong></p>{% endif %}
+            </section>
+            <section class="person-sheet person-directory" aria-labelledby="student-directory-heading">
+                <header><h2 id="student-directory-heading">Контакты и обучение</h2>
+                    {% if request.GET.edit != '1' and request.POST.action != 'contacts' %}<a class="text-link" href="?tab=overview&amp;edit=1">Редактировать</a>{% endif %}
+                </header>
                 {% if request.GET.edit == '1' or request.POST.action == 'contacts' %}
                     <form method="post" class="people-fields" action="?tab=overview&amp;edit=1">
                         {% csrf_token %}<input type="hidden" name="action" value="contacts">
-                        <label>Имя и фамилия<input value="{{ student.name }}" readonly></label>
                         <label>Телефон<input type="tel" name="phone" maxlength="60" value="{{ settings.phone }}"></label>
-                        <label>Электронная почта<input value="{{ student.email }}" readonly></label>
                         <label>Telegram<input name="telegram" maxlength="64" value="{{ settings.telegram }}"></label>
-                        <label>Класс / формат<input value="{{ student.grade_label }}{% if student.group_label %} · {{ student.group_label }}{% endif %}" readonly></label>
                         <label>Предмет и экзамен<input name="program" maxlength="120" value="{{ settings.program }}"></label>
                         <label>Цвет аватара<select name="avatar_color"><option value="">Автоматически</option>{% for color, label in colors %}<option value="{{ color }}"{% if settings.avatar_color == color %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-                        <div class="people-field-actions"><a class="secondary-button" href="?tab=overview">Отмена</a> <button type="submit" class="button">Сохранить</button></div>
+                        <div class="people-field-actions"><a class="secondary-button" href="?tab=overview">Отмена</a><button type="submit" class="button">Сохранить</button></div>
                     </form>
                 {% else %}
-                    <dl class="people-fields">
-                        <div><dt>Имя и фамилия</dt><dd>{{ student.name }}</dd></div>
-                        <div><dt>Телефон</dt><dd>{{ settings.phone|default:"—" }}</dd></div>
-                        <div><dt>Электронная почта</dt><dd>{{ student.email|default:"—" }}</dd></div>
-                        <div><dt>Telegram</dt><dd>{{ settings.telegram|default:"—" }}</dd></div>
-                        <div><dt>Класс / формат</dt><dd>{{ student.grade_label|default:"—" }}{% if student.group_label %} · {{ student.group_label }}{% endif %}</dd></div>
-                        <div><dt>Предмет и экзамен</dt><dd>{{ settings.program|default:"—" }}</dd></div>
+                    <dl class="person-directory-list">
+                        <div><dt>Телефон</dt><dd>{{ settings.phone|default:"Не указан" }}</dd></div>
+                        <div><dt>Telegram</dt><dd>{{ settings.telegram|default:"Не указан" }}</dd></div>
+                        <div><dt>Электронная почта</dt><dd>{{ student.email|default:"Не указана" }}</dd></div>
+                        <div><dt>Класс</dt><dd>{{ student.grade_label|default:"Не указан" }}</dd></div>
+                        <div><dt>Группы</dt><dd>{{ student.group_label|default:"Без группы" }}</dd></div>
+                        <div><dt>Предмет и экзамен</dt><dd>{{ settings.program|default:"Не указаны" }}</dd></div>
                     </dl>
-                    <p class="people-field-actions"><a class="text-link" href="?tab=overview&amp;edit=1">Изменить контакты и цвет аватара</a></p>
                 {% endif %}
-            </div>
-        </section>
+            </section>
+        </div>
     {% elif tab == 'homework' %}
         <section class="study-work" aria-labelledby="student-works-title">
             <header class="study-panel-heading"><h2 id="student-works-title">Домашние работы</h2><a class="text-link" href="{{ homework_url }}">Открыть раздел ДЗ</a></header>
@@ -74,7 +70,7 @@
             <form method="post" class="ref-notebook-form" action="?tab=notes">
                 {% csrf_token %}<input type="hidden" name="action" value="note">
                 <label class="visually-hidden" for="student-note">Текст заметки</label>
-                <textarea id="student-note" name="note" rows="12" maxlength="3000" spellcheck="true" placeholder="Например, к чему вернуться на следующем занятии">{{ settings.note }}</textarea>
+                <textarea id="student-note" name="note" rows="7" maxlength="3000" spellcheck="true" placeholder="Например, к чему вернуться на следующем занятии">{{ settings.note }}</textarea>
                 <footer><span>Видно только вам</span><button class="button" type="submit">Сохранить заметку</button></footer>
             </form>
         </section>

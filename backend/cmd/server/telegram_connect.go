@@ -88,20 +88,33 @@ func (c *telegramConnections) issue(user *db.User, now time.Time) (string, error
 	return code, nil
 }
 
-type telegramUpdate struct {
-	ID      int64 `json:"update_id"`
-	Message *struct {
-		Text string
-		Chat struct {
-			ID   int64
-			Type string
-		}
-		From struct {
-			ID       int64
-			Username string
-			IsBot    bool `json:"is_bot"`
-		}
+type telegramUser struct {
+	ID       int64
+	Username string
+	IsBot    bool `json:"is_bot"`
+}
+
+type telegramMessage struct {
+	ID   int64 `json:"message_id"`
+	Text string
+	Chat struct {
+		ID   int64
+		Type string
 	}
+	From telegramUser
+}
+
+type telegramCallback struct {
+	ID      string
+	Data    string
+	From    telegramUser
+	Message *telegramMessage
+}
+
+type telegramUpdate struct {
+	ID       int64 `json:"update_id"`
+	Message  *telegramMessage
+	Callback *telegramCallback `json:"callback_query"`
 }
 
 func (a *accountAPI) startTelegramConnection(w http.ResponseWriter, r *http.Request, user *db.User) {
@@ -119,6 +132,9 @@ func (a *accountAPI) startTelegramConnection(w http.ResponseWriter, r *http.Requ
 }
 
 func (a *accountAPI) consumeTelegramUpdate(ctx context.Context, update telegramUpdate, now time.Time) (bool, error) {
+	if a.handleTelegramLoginUpdate(ctx, update, now) {
+		return false, nil
+	}
 	message := update.Message
 	if message == nil || message.Chat.Type != "private" || message.From.IsBot ||
 		message.From.ID <= 0 || message.Chat.ID != message.From.ID {
@@ -162,7 +178,7 @@ func (a *accountAPI) pollTelegramConnections(ctx context.Context) {
 		}
 		var updates []telegramUpdate
 		err := a.telegram.call(ctx, "getUpdates", map[string]any{
-			"offset": offset, "limit": 8, "allowed_updates": []string{"message"},
+			"offset": offset, "limit": 8, "allowed_updates": []string{"message", "callback_query"},
 		}, &updates)
 		if err != nil {
 			if !loggedFailure {

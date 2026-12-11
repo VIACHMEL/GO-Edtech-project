@@ -20,8 +20,9 @@
     const searchButton = filters.querySelector('button[type="submit"]');
     const topics = JSON.parse(document.getElementById("bank-topic-data").textContent);
     let subtypeOptions = JSON.parse(document.getElementById("bank-subtype-data").textContent);
-    if (!subtypeOptions.length) {
-        subtypeOptions = [...subtype.options].filter(option => option.value).map(option => ({name: option.value, numbers: []}));
+    let facetsLoaded = subtypeOptions.length > 0;
+    if (!facetsLoaded) {
+        subtypeOptions = [...subtype.options].filter(option => option.value).map(option => ({name: option.value, numbers: number.dataset.number ? [Number(number.dataset.number)] : []}));
     }
     let subtypeRequest = null;
     const isOGEMath = () => subject.value === "math" && exam.value === "oge";
@@ -34,17 +35,24 @@
         subtypeSort.hidden = !show || !options.length;
         subtypeSort.disabled = subtypeSort.hidden;
         if (subtypeSort.disabled && sort.value === "subtype") sort.value = "number";
-        subtype.replaceChildren(new Option("Все подтипы", ""), ...options.map(option => new Option(option.name, option.name)));
+        const placeholder = options.length || !show ? "Все подтипы"
+            : facetsLoaded ? "Нет заданий с указанным подтипом" : "Загрузка подтипов…";
+        subtype.replaceChildren(new Option(placeholder, ""), ...options.map(option => new Option(option.name, option.name)));
         subtype.value = options.some(option => option.name === selected) ? selected : "";
     }
     function loadSubtypes() {
-        if (!isOGEMath() || subtypeOptions.length || subtypeRequest) return;
+        if (!isOGEMath() || facetsLoaded || subtypeRequest) return;
         const url = new URL(filters.action);
         url.searchParams.set("facets", "oge-subtypes");
         subtypeRequest = fetch(url, {headers: {Accept: "application/json"}})
             .then(response => { if (!response.ok) throw new Error("Не удалось загрузить подтипы"); return response.json(); })
-            .then(data => { subtypeOptions = data.subtype_options; renderSubtypes(); })
-            .catch(error => { if (isOGEMath()) status.textContent = error.message; })
+            .then(data => { subtypeOptions = data.subtype_options; facetsLoaded = true; renderSubtypes(); })
+            .catch(error => {
+                if (isOGEMath()) {
+                    if (!subtype.value) subtype.options[0].text = "Все подтипы";
+                    status.textContent = error.message;
+                }
+            })
             .finally(() => { subtypeRequest = null; });
     }
     function renderFilters(current) {
@@ -86,7 +94,7 @@
     });
     subtype.addEventListener("change", () => {
         const choice = subtypeOptions.find(option => option.name === subtype.value);
-        if (choice?.numbers.length && !choice.numbers.includes(Number(number.value))) {
+        if (choice?.numbers.length === 1 && !choice.numbers.includes(Number(number.value))) {
             number.value = String(choice.numbers[0]);
             renderSubtypes();
         }
@@ -239,7 +247,7 @@
                 card.hidden = !text.includes(term);
                 if (!card.hidden) visible += 1;
             }
-            summary.textContent = term ? `Найдено на странице ${visible} из ${entries.length}` : `На странице ${entries.length} заданий`;
+            summary.textContent = term ? `Найдено на странице ${visible} из ${entries.length}` : `Заданий на странице: ${entries.length}`;
             empty.hidden = visible > 0;
         };
         query.addEventListener("input", filterPage);

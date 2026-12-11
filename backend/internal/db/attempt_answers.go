@@ -77,14 +77,24 @@ func (db *DB) ClearAnswer(ctx context.Context, student, attemptID, itemID int64,
 	return db.SaveAnswer(ctx, student, attemptID, AnswerInput{WorksheetItemID: itemID, ExpectedRevision: revision})
 }
 
+// Bank imports occasionally mislabel the response format. The OGE maths
+// exam part takes precedence: 20–25 always require a person. In 1–19 a
+// legacy manual tag may be promoted only for a single numeric reference;
+// missing, ambiguous or genuinely extended references remain manual.
+const effectiveGradingType = `COALESCE((SELECT CASE
+ WHEN catalog.subject='math' AND catalog.exam_type='oge' AND catalog.task_number BETWEEN 20 AND 25 THEN 'manual'
+ WHEN catalog.subject='math' AND catalog.exam_type='oge' AND catalog.task_number BETWEEN 1 AND 19
+   AND i.task_type_snapshot='manual' AND btrim(COALESCE(i.answer_snapshot,'')) ~ '^[+-]?[0-9]+([.,][0-9]+)?$' THEN 'short_answer'
+ ELSE i.task_type_snapshot END
+ FROM task_versions cv JOIN tasks catalog ON catalog.id=cv.task_id WHERE cv.id=i.task_version_id),i.task_type_snapshot)`
+
 func autoGradeSubmitted(ctx context.Context, tx pgx.Tx, attemptID int64) error {
 	_, err := tx.Exec(ctx, `UPDATE attempt_answers a SET
  is_correct=(btrim(COALESCE(a.answer_text,''))<>'' AND btrim(a.answer_text)=btrim(i.answer_snapshot)),
  score=CASE WHEN btrim(COALESCE(a.answer_text,''))<>'' AND btrim(a.answer_text)=btrim(i.answer_snapshot) THEN i.max_score ELSE 0 END,
  grade_status='auto',graded_revision=a.answer_revision,graded_by=NULL,teacher_comment=NULL,updated_at=now()
  FROM worksheet_items i WHERE a.attempt_id=$1 AND i.id=a.worksheet_item_id AND a.grade_status<>'manual'
- AND ((i.task_type_snapshot='short_answer' AND btrim(COALESCE(i.answer_snapshot,''))<>'')
- OR (btrim(COALESCE(a.answer_text,''))='' AND a.answer_data IS NULL))`, attemptID)
+ AND `+effectiveGradingType+`='short_answer' AND btrim(COALESCE(i.answer_snapshot,''))<>''`, attemptID)
 	return err
 }
 
@@ -98,13 +108,6 @@ func (db *DB) SubmitAttempt(ctx context.Context, student, attemptID int64) (*Att
 		}
 		if assignment.StudentID != student {
 			return ErrNotFound
-		}
-		var lessonOnly bool
-		if err := tx.QueryRow(ctx, "SELECT lesson_id IS NOT NULL FROM assignments WHERE id=$1", assignment.ID).Scan(&lessonOnly); err != nil {
-			return err
-		}
-		if lessonOnly {
-			return ErrAttemptLocked
 		}
 		if attempt.Status != "draft" {
 			result = attempt
@@ -152,7 +155,7 @@ func (db *DB) AutoGradeAnswer(ctx context.Context, teacher, attemptID, itemID in
 		}
 		var actual int
 		var typ, expected string
-		err = tx.QueryRow(ctx, "SELECT a.answer_revision,i.task_type_snapshot,COALESCE(i.answer_snapshot,'') FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 AND i.id=$2", attemptID, itemID).Scan(&actual, &typ, &expected)
+		err = tx.QueryRow(ctx, "SELECT a.answer_revision,"+effectiveGradingType+",COALESCE(i.answer_snapshot,'') FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 AND i.id=$2", attemptID, itemID).Scan(&actual, &typ, &expected)
 		if err != nil {
 			return worksheetError(err)
 		}
@@ -269,9 +272,9 @@ func (db *DB) GetAttemptAnswers(ctx context.Context, student, attemptID int64) (
 		immediate := assignment.FeedbackMode == FeedbackImmediate && attempt.Status == "submitted"
 		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,i.content_snapshot,i.max_score::text,COALESCE(a.answer_text,''),a.answer_data,
    a.answer_revision,a.is_correct,a.score::text,COALESCE(a.teacher_comment,''),
-   COALESCE(i.task_type_snapshot='short_answer' AND btrim(COALESCE(i.answer_snapshot,''))<>''
-    AND a.grade_status='auto' AND a.graded_revision=a.answer_revision, false)
-   FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID)
+   COALESCE(`+effectiveGradingType+`='short_answer' AND btrim(COALESCE(i.answer_snapshot,''))<>''
+    AND a.grade_status='auto' AND a.graded_revision=a.answer_revision AND NOT EXISTS(SELECT 1 FROM assignments WHERE id=$2 AND lesson_id IS NOT NULL), false)
+   FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID, assignment.ID)
 		if err != nil {
 			return err
 		}
@@ -314,7 +317,7 @@ func (db *DB) GetTeacherLiveState(ctx context.Context, teacher, attemptID int64)
 		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,COALESCE(i.content_snapshot,''),i.max_score::text,
    COALESCE(a.answer_text,''),a.answer_data,a.answer_revision,
    a.grade_status,a.graded_revision,a.is_correct,a.score::text,COALESCE(a.teacher_comment,''),
-   i.task_type_snapshot,COALESCE(i.answer_snapshot,'')
+   `+effectiveGradingType+`,COALESCE(i.answer_snapshot,'')
    FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID)
 		if err != nil {
 			return err

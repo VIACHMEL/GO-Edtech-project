@@ -137,6 +137,7 @@ func TestDeadlineTimingSurvivesDeadlineChangesHTTP(t *testing.T) {
 		must(err)
 		_, err = f.store.SubmitAttempt(ctx, f.student.ID, attempt.ID)
 		must(err)
+		f.markPartTwo(attempt.ID, false)
 		must(f.store.PublishAttemptResult(ctx, f.teacher.ID, attempt.ID))
 	}
 	read := func() db.ResultSummary {

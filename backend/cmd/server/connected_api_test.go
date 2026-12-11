@@ -190,6 +190,28 @@ func (f *apiFixture) worksheet() *db.Worksheet {
 	return worksheet
 }
 
+// The shared fixture intentionally contains OGE maths #20. Result/timing tests
+// therefore perform the same explicit second-part mark as a real teacher.
+func (f *apiFixture) markPartTwo(attemptID int64, full bool) {
+	f.t.Helper()
+	ctx := context.Background()
+	answers, err := f.store.GetTeacherLiveState(ctx, f.teacher.ID, attemptID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if len(answers) != 2 || answers[1].GradeStatus != "pending" || answers[1].CanAutoGrade {
+		f.t.Fatalf("expected ungraded second part, got %+v", answers)
+	}
+	a := answers[1]
+	score := "0"
+	if full {
+		score = a.MaxScore
+	}
+	if err = f.store.ReviewAnswer(ctx, f.teacher.ID, attemptID, a.WorksheetItemID, a.AnswerRevision, score, ""); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 func (f *apiFixture) assignment(worksheet *db.Worksheet) *db.Assignment {
 	f.t.Helper()
 	key := fmt.Sprintf("5ec667a1-b116-4ebf-9f86-%012x", time.Now().UnixNano()&0xffffffffffff)
@@ -345,6 +367,7 @@ func TestPublishedStatisticsGroupWorkAndBoardsHTTP(t *testing.T) {
 	if _, err := f.store.SubmitAttempt(ctx, f.student.ID, attempt.ID); err != nil {
 		t.Fatal(err)
 	}
+	f.markPartTwo(attempt.ID, true)
 	if err := f.store.PublishAttemptResult(ctx, f.teacher.ID, attempt.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -355,6 +378,7 @@ func TestPublishedStatisticsGroupWorkAndBoardsHTTP(t *testing.T) {
 	if _, err := f.store.SubmitAttempt(ctx, f.student.ID, second.ID); err != nil {
 		t.Fatal(err)
 	}
+	f.markPartTwo(second.ID, false)
 	if err := f.store.PublishAttemptResult(ctx, f.teacher.ID, second.ID); err != nil {
 		t.Fatal(err)
 	}

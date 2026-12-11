@@ -5,7 +5,6 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
-from zoneinfo import ZoneInfo
 
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -13,16 +12,16 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
 
-MOSCOW = ZoneInfo("Europe/Moscow")
 PHOTO_NAME = re.compile(r"[a-f0-9]{64}\.(?:jpg|png)")
 
 
 def form_deadline(value):
     if not value:
         return None
-    return datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(tzinfo=MOSCOW).isoformat()
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(tzinfo=get_current_timezone()).isoformat()
 
 
 def answer_photo_urls(attempt, item, data):
@@ -141,6 +140,7 @@ def assign_worksheet(request):
 
 def homework_navigation(params):
     query = {}
+    if params.get("sort") in {"deadline","deadline_desc"}: query["sort"]=params["sort"]
     tab = params.get("tab")
     if tab in {"active", "deliveries", "completed", "drafts", "review", "reviewed", "pending", "lesson"}:
         query["tab"] = tab
@@ -199,7 +199,7 @@ def homework_count_label(count, forms):
 
 def delivery_summary(recipients):
     """Only presentation: individual states and deadlines come from Go."""
-    deadlines = {parse_datetime(row["due_at"]).astimezone(MOSCOW) if row.get("due_at") else None for row in recipients}
+    deadlines = {parse_datetime(row["due_at"]).astimezone(get_current_timezone()) if row.get("due_at") else None for row in recipients}
     deadline = next(iter(deadlines)) if len(deadlines) == 1 else None
     return {
         "submitted_count": sum(row.get("attempt_status") in ("submitted", "reviewed") for row in recipients),
@@ -227,7 +227,7 @@ def homework_timeline(assignment, attempts):
         events.append((parse_datetime(assignment["due_at"]), "Срок сдачи истёк", "clock", "rose", None))
     return [
         {"label": label, "icon": icon, "tone": tone, "attempt_no": number,
-         "time": stamp.astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")}
+         "time": stamp.astimezone(get_current_timezone()).strftime("%d.%m.%Y, %H:%M")}
         for stamp, label, icon, tone, number in sorted(events, key=lambda event: event[0])
     ]
 
@@ -247,6 +247,7 @@ def homework_row_presentation(row):
 
 
 def assignment_list(request, role, review_mode=False):
+    from work_lists import queue_batches
     token = request.COOKIES.get("go_session", "")
     progress = None
     recipients = []
@@ -278,6 +279,7 @@ def assignment_list(request, role, review_mode=False):
             list_params["tab"] = tab
             if filter_student:
                 list_params["student_id"] = filter_student
+        if navigation.get("sort") and tab!="drafts": list_params["sort"]=navigation["sort"]
         if before:
             list_params["before_id"] = before
         profile = backend.get_json("/api/v1/me", token)
@@ -332,13 +334,15 @@ def assignment_list(request, role, review_mode=False):
         if teacher_homework and assignment.get("can_remind"):
             assignment["reminder_operation_id"] = str(uuid4())
         due_at = assignment.get("due_at")
-        deadline = parse_datetime(due_at).astimezone(MOSCOW) if due_at else None
+        deadline = parse_datetime(due_at).astimezone(get_current_timezone()) if due_at else None
         if deadline:
+            assignment["deadline_date"] = deadline
             assignment["local_deadline"] = deadline.strftime("%d.%m.%Y, %H:%M")
             assignment["deadline_input"] = deadline.strftime("%Y-%m-%dT%H:%M")
         submitted = assignment.get("submitted_at")
         if submitted:
-            assignment["local_submitted"] = parse_datetime(submitted).astimezone(MOSCOW).strftime("%d.%m.%Y, %H:%M")
+            assignment["submitted_local"] = parse_datetime(submitted).astimezone(get_current_timezone())
+            assignment["local_submitted"] = assignment["submitted_local"].strftime("%d.%m.%Y, %H:%M")
         assignment["deadline_passed"] = bool(deadline and deadline < now)
         assignment["open_url"] = base + "?" + urlencode({"assignment": assignment["id"], **page_navigation})
         if teacher_homework:
@@ -382,7 +386,7 @@ def assignment_list(request, role, review_mode=False):
             if key == "drafts" and count is not None:
                 label = homework_count_label(count, ("черновик", "черновика", "черновиков"))
             homework_metrics.append((label, count, icon, tone, "?" + urlencode(target), key == tab, key))
-    title = "Проверка работ" if review_mode else "Домашние работы" if role == "teacher" else "Мои задания"
+    title = "Проверка работ" if review_mode else "Домашние работы"
     if review_mode:
         attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
     latest_attempt = None
@@ -393,7 +397,7 @@ def assignment_list(request, role, review_mode=False):
         for attempt in attempts:
             stamp = attempt.get("result_published_at") or attempt.get("submitted_at") or attempt.get("started_at")
             if stamp:
-                date = parse_datetime(stamp).astimezone(MOSCOW)
+                date = parse_datetime(stamp).astimezone(get_current_timezone())
                 attempt["local_event_time"] = date.strftime("%d.%m.%Y, %H:%M")
     selected_delivery = delivery_summary(recipients)
     if teacher_homework and selected and selected.get("worksheet_id") and section != "tasks" and not selected_delivery["task_count"]:
@@ -410,8 +414,9 @@ def assignment_list(request, role, review_mode=False):
         "profile": profile, "live": True, "base_template": f"{role}_base.html",
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
         "page_title": title, "active_page": "reviews" if review_mode else "assignments",
+        "review_batches": queue_batches(assignments) if review_mode else [],
         "assignments": assignments, "selected": selected, "attempts": attempts,
-        "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,
+        "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,"homework_sort":navigation.get("sort",""),
         "deliveries": deliveries.values(), "homework_total": homework_total,
         "filter_student_id": filter_student,
         "filter_student": students.get(int(filter_student)) if filter_student else None,

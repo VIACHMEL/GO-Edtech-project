@@ -10,9 +10,10 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_http_methods
 
+from django.utils.timezone import get_current_timezone
 import backend_client as backend
 from calendar_ui import MONTHS
-from learning_ui import MOSCOW, request_error
+from learning_ui import request_error
 from reviews_ui import render_private
 
 
@@ -182,7 +183,7 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
     metrics.append(("Запланировано", sum(row["status"] == "planned" for row in lessons), "scheduled"))
     calendar = {}
     for row in lessons:
-        day = row["start"].astimezone(MOSCOW).date()
+        day = row["start"].astimezone(get_current_timezone()).date()
         months = calendar.setdefault(day.replace(day=1), {})
         months.setdefault(day.day, []).append(row)
     calendar_months = [{"month": month, "label": f"{MONTHS[month.month - 1]} {month.year}", "cells": [

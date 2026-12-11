@@ -188,6 +188,36 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 	if _, err := f.db.ListTeacherHomework(f.ctx, other.ID, members[1].ID, 0, 1, false); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unrelated student filter: %v", err)
 	}
+	// A distribution may include several pupils. The sort key belongs to the whole
+	// distribution so its second member cannot leak onto the next page.
+	soon := time.Now().UTC().AddDate(0, 0, 1)
+	later := soon.AddDate(0, 0, 8)
+	for _, a := range assignments {
+		must(f.db.UpdateAssignmentDeadline(f.ctx, teacher.ID, a.ID, &later))
+	}
+	// The historical individual assignment is cancelled, so set its fixture deadline directly.
+	_, err = f.pool.Exec(f.ctx, "UPDATE assignments SET due_at=$1 WHERE id=$2", soon, previous.ID)
+	must(err)
+	sorted, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "deliveries", Limit: 1, Sort: "deadline"})
+	must(err)
+	if len(sorted.Rows) != 1 || sorted.Rows[0].ID != previous.ID || sorted.NextBeforeID == nil {
+		t.Fatalf("first deadline page: %+v", sorted)
+	}
+	following, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "deliveries", Limit: 1, Sort: "deadline", BeforeID: *sorted.NextBeforeID})
+	must(err)
+	if len(following.Rows) != len(assignments) || following.NextBeforeID != nil {
+		t.Fatalf("split or missing delivery: %+v", following)
+	}
+	pupil, err := f.db.ListStudentAssignmentsByTab(f.ctx, student.ID, 0, 1, "", "deadline_desc")
+	must(err)
+	if len(pupil) != 1 || pupil[0].ID != groupAssignmentID {
+		t.Fatalf("student later-first page: %+v", pupil)
+	}
+	pupil, err = f.db.ListStudentAssignmentsByTab(f.ctx, student.ID, pupil[0].ID, 1, "", "deadline_desc")
+	must(err)
+	if len(pupil) != 1 || pupil[0].ID != previous.ID {
+		t.Fatalf("student cursor ignored deadline: %+v", pupil)
+	}
 	must(f.db.UnlinkTeacherStudent(f.ctx, teacher.ID, page.Rows[0].StudentID))
 	afterUnlink, err := f.db.ListTeacherHomework(f.ctx, teacher.ID, 0, *page.NextBeforeID, 1, false)
 	must(err)

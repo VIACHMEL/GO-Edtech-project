@@ -1,0 +1,61 @@
+.feedback-page { display: grid; gap: 16px; max-width: 62rem; }
+.feedback-page .page-heading { margin: 0; }
+.feedback-filters, .feedback-empty, .feedback-work {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+}
+.feedback-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px 12px;
+    padding: 14px;
+}
+.feedback-filters label {
+    display: grid;
+    gap: 5px;
+    color: var(--text-secondary);
+    font-weight: 600;
+    min-width: 0;
+}
+.feedback-filters .text-input { width: 100%; min-width: 0; }
+.feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.feedback-list { display: grid; gap: 14px; }
+.feedback-work-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--bg-hover);
+    border-radius: 11px 11px 0 0;
+}
+.feedback-work h2, .feedback-empty h2 { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.feedback-work-head p, .feedback-empty p { color: var(--text-secondary); margin-top: 3px; }
+.feedback-items { padding-inline: 18px; }
+.feedback-items li {
+    display: grid;
+    grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr);
+    gap: 6px 12px;
+    align-items: start;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--border-soft);
+}
+.feedback-items li:last-child { border-bottom: 0; }
+.feedback-items li a { justify-self: start; font-weight: 650; }
+.feedback-items li p { max-width: 68ch; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.feedback-empty { display: flex; align-items: center; gap: 12px; padding: 20px; }
+.feedback-empty-icon {
+    display: grid; place-items: center; flex: 0 0 36px; aspect-ratio: 1;
+    color: var(--text-secondary); background: var(--bg-hover); border-radius: 8px;
+}
+@media (max-width: 560px) {
+    .feedback-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .feedback-filters .feedback-actions { grid-column: 1/-1; }
+    .feedback-work-head { padding: 12px; }
+    .feedback-items { padding-inline: 12px; }
+    .feedback-items li { grid-template-columns: minmax(0,1fr); gap: 3px; }
+}

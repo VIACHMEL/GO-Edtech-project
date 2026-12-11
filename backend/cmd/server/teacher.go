@@ -225,7 +225,7 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 				}
 				if filter.Subtype != "" && filter.TaskNumber == 0 {
 					for _, option := range subtypeOptions {
-						if option.Name == filter.Subtype {
+						if option.Name == filter.Subtype && len(option.Numbers) == 1 {
 							filter.TaskNumber = option.Numbers[0]
 							break
 						}

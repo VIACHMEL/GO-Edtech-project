@@ -31,6 +31,10 @@ func (g *googleCalendar) register(mux *http.ServeMux) {
 }
 
 func googleCalendarError(w http.ResponseWriter, err error) {
+	if code := googleProblemCode(err); code != "" {
+		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error(), "code": code})
+		return
+	}
 	switch {
 	case errors.Is(err, errGoogleBusy):
 		sendJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
@@ -50,11 +54,12 @@ type googleLesson struct {
 }
 
 type googleCalendarView struct {
-	Enabled           bool                  `json:"enabled"`
-	Connected         bool                  `json:"connected"`
-	Lessons           []googleLesson        `json:"lessons"`
-	Windows           []db.CalendarInterval `json:"windows"`
-	AvailabilityError bool                  `json:"availability_error"`
+	Enabled             bool                  `json:"enabled"`
+	Connected           bool                  `json:"connected"`
+	Lessons             []googleLesson        `json:"lessons"`
+	Windows             []db.CalendarInterval `json:"windows"`
+	AvailabilityError   bool                  `json:"availability_error"`
+	AvailabilityMessage string                `json:"availability_message,omitempty"`
 }
 
 func (g *googleCalendar) handle(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +73,7 @@ func (g *googleCalendar) handle(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, http.StatusForbidden, map[string]string{"error": "Недопустимая роль"})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(r.Context(), googleFlowTimeout)
 	defer cancel()
 	if r.Pattern == "POST "+googleCalendarAPI+"/disconnect" {
 		if err := g.store.DisconnectGoogleCalendar(ctx, user.ID); err != nil {
@@ -97,7 +102,7 @@ func (g *googleCalendar) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Pattern {
 	case "GET " + googleCalendarAPI:
-		view, err := g.view(ctx, user.ID, connection, r.URL.Query().Get("day"))
+		view, err := g.view(ctx, user.ID, connection, r.URL.Query().Get("day"), r.URL.Query().Get("timezone"))
 		if err != nil {
 			googleCalendarError(w, err)
 			return
@@ -186,8 +191,11 @@ func (g *googleCalendar) completeGoogleOAuth(w http.ResponseWriter, r *http.Requ
 	}
 	token, err := g.token(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {input.Code},
 		"redirect_uri": {g.redirectURL}, "code_verifier": {verifier}})
-	if err != nil || token.Refresh == "" || token.Scope != "" && !slices.Contains(strings.Fields(token.Scope), googleCalendarScope) {
-		return errGoogleUnavailable
+	if err != nil {
+		return err
+	}
+	if token.Refresh == "" || token.Scope != "" && !slices.Contains(strings.Fields(token.Scope), googleCalendarScope) {
+		return errGoogleReconnect
 	}
 	if err := g.store.FinishGoogleCalendarOAuth(ctx, teacher, digest[:], g.encrypt(teacher, token.Refresh)); err != nil {
 		return err
@@ -196,12 +204,16 @@ func (g *googleCalendar) completeGoogleOAuth(w http.ResponseWriter, r *http.Requ
 	return nil
 }
 
-func (g *googleCalendar) view(ctx context.Context, teacher int64, connection db.GoogleCalendarConnection, day string) (googleCalendarView, error) {
+func (g *googleCalendar) view(ctx context.Context, teacher int64, connection db.GoogleCalendarConnection, day, zone string) (googleCalendarView, error) {
 	result := googleCalendarView{Enabled: true, Connected: connection.ID != "", Lessons: []googleLesson{}}
 	if !result.Connected {
 		return result, nil
 	}
-	selected, err := time.ParseInLocation(time.DateOnly, day, lessonLocation)
+	loc, err := calendarLocation(zone)
+	if err != nil {
+		return result, err
+	}
+	selected, err := time.ParseInLocation(time.DateOnly, day, loc)
 	if err != nil || selected.Year() < 1 || selected.Year() >= 9999 {
 		return result, db.ErrValidation
 	}
@@ -223,19 +235,24 @@ func (g *googleCalendar) view(ctx context.Context, teacher int64, connection db.
 		}
 		result.Lessons = append(result.Lessons, entry)
 	}
-	from, to := selected.Add(9*time.Hour), selected.Add(21*time.Hour)
+	// Local clock times, not elapsed hours since midnight (which differ on a DST transition).
+	year, month, date := selected.Date()
+	from := time.Date(year, month, date, 9, 0, 0, 0, loc)
+	to := time.Date(year, month, date, 21, 0, 0, 0, loc)
 	local, err := g.store.GoogleCalendarLocalBusy(ctx, teacher, from, to)
 	if err != nil {
 		return result, err
 	}
+	var remote []db.CalendarInterval
 	access, err := g.access(ctx, teacher, connection.Credential)
-	if err != nil {
-		result.AvailabilityError = true
-		return result, nil
+	if err == nil {
+		remote, err = g.busy(ctx, access, from, to, "")
 	}
-	remote, err := g.busy(ctx, access, from, to, "")
 	if err != nil {
 		result.AvailabilityError = true
+		if googleProblemCode(err) != "" {
+			result.AvailabilityMessage = err.Error()
+		}
 		return result, nil
 	}
 	result.Windows = freeGoogleWindows(from, to, append(local, remote...))

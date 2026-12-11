@@ -1,0 +1,6 @@
+<section class="crm-editor" aria-labelledby="crm-settings-title"><header class="crm-editor-heading"><h2 id="crm-settings-title">Цели и бюджет</h2><p>Личные ориентиры преподавателя. Эти суммы не меняют начисления ученикам.</p></header>
+<form method="post" class="crm-edit-body crm-goal-form">{% csrf_token %}{{ settings_form.non_field_errors }}
+<div class="crm-goal-row"><div><h3>Поступления</h3><p>Сколько вы хотите получить от учеников за месяц.</p></div>{% include "crm_field.html" with field=settings_form.goal %}</div>
+<div class="crm-goal-row"><div><h3>Расходы</h3><p>Сколько готовы потратить за месяц.</p></div>{% include "crm_field.html" with field=settings_form.expense_budget %}</div>
+<div class="crm-goal-row"><div><h3>Нагрузка</h3><p>Сколько минут в неделю планируете преподавать.</p></div>{% include "crm_field.html" with field=settings_form.weekly_goal_minutes %}</div>
+<footer class="crm-edit-actions"><button class="crm-control is-green">Сохранить настройки</button></footer></form></section>

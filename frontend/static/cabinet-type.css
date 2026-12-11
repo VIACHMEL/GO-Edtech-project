@@ -3,7 +3,9 @@
     --cabinet-title-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.625rem);
 }
 
-.cabinet-document { scrollbar-gutter: stable; }
+@media (min-width: 761px) {
+    .cabinet-document { scrollbar-gutter: stable; }
+}
 
 .workspace .page #main h1,
 .admin-body #main h1 {

@@ -34,6 +34,9 @@
 .study-empty { padding: 13px 16px; margin: 0; color: var(--text-muted); }
 .study-invite { padding: 12px 16px; margin-top: 16px; }
 .study-invite summary { cursor: pointer; font-weight: 650; }
+.study-invite summary .ref-icon { margin-inline: 5px 3px; vertical-align: text-bottom; }
+.study-invite > p { margin-block: 10px 12px; color: var(--text-secondary); max-width: 52ch; }
+.study-invite .review-form { margin: 0 0 4px; max-width: 30rem; }
 .study-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 12px; border-bottom: 1px solid var(--border); margin-block: 0 14px; }
 .study-tabs a { padding: 9px 5px; border-bottom: 2px solid transparent; font-weight: 630; color: var(--text-muted); }
 .study-tabs a[aria-current] { border-color: var(--focus); color: var(--text-primary); }

@@ -1,17 +1,17 @@
 {% if is_teacher %}
     {% include "homework_teacher_detail.html" %}
 {% else %}
-    <div class="study-detail">
-    <a class="text-link" href="{{ list_url }}">← К списку заданий</a>
+    <div class="study-detail work-detail-page">
+    <a class="text-link" href="{{ list_url }}">← Домашние работы</a>
     <div class="study-page-heading"><div><h1>{{ selected.worksheet_title }}</h1>{% include "homework_subject.html" with work=selected %}</div></div>
 <p class="assignment-summary">{% include "assignment_status.html" with work=selected %}</p>
     <div class="learning-split">
         <section class="learning-panel homework-attempt-panel">
-            <h2>Эта попытка</h2>
+            <h2>{% if progress.total %}Ход решения{% else %}Ваша работа{% endif %}</h2>
             {% if progress.total %}
                 {% include "study_progress.html" %}
                 {% if progress.positions %}<ol class="homework-position-list" aria-label="Задания">{% for position in progress_positions %}<li{% if position in progress.positions %} class="is-saved" aria-label="Задание {{ position }}, ответ сохранён"{% else %} aria-label="Задание {{ position }}, без ответа"{% endif %}>{{ position }}</li>{% endfor %}</ol>{% endif %}
-            {% else %}<p class="bank-meta">Решение ещё не начато</p>{% endif %}
+            {% else %}<p class="bank-meta">Вы ещё не сохранили ни одного ответа.</p>{% endif %}
             {% if can_start %}
                 {% if selected.deadline_passed %}<p class="field-hint">Сдача будет отмечена как поздняя.</p>{% endif %}
                 <form method="post" action="/student/assignments/{{ selected.id }}/start/">
@@ -20,8 +20,8 @@
             {% endif %}
         </section>
         <aside class="learning-panel homework-rules">
-            <h2>Перед сдачей</h2>
-            <dl><div><dt>Срок сдачи, МСК</dt><dd>{{ selected.local_deadline|default:"Без срока" }}</dd></div>
+            <h2>Условия сдачи</h2>
+            <dl><div><dt>Срок сдачи</dt><dd>{{ selected.local_deadline|default:"Без срока" }}</dd></div>
                 <div><dt>Результат</dt><dd>{% if selected.feedback_mode == 'immediate' %}Краткие ответы проверяются после сдачи{% else %}После проверки преподавателем{% endif %}</dd></div>
                 <div><dt>Попытки</dt><dd>{{ attempts|length }} из {{ selected.max_attempts|default:1 }}</dd></div></dl>
             {% include "homework_attempts.html" %}

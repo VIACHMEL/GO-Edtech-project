@@ -6,19 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ variant.title }} · GO</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'solve.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'solve.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'december-workflow.css' %}?v=1">
 </head>
 <body class="solve-page">
     <a class="skip-link" href="#solve-main">Перейти к заданию</a>
     <header class="solve-header">
-        <a class="solve-back" href="{% if variant.lesson_id %}{% if variant.is_teacher %}{% url 'teacher-lesson-room' variant.lesson_id %}{% else %}{% url 'student-lesson-room' variant.lesson_id %}{% endif %}{% elif variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-wide">‹ {% if variant.lesson_id %}К занятию{% else %}К работам{% endif %}</span><span class="solve-back-mobile"><span class="brand-symbol" aria-hidden="true">GO</span> {% if variant.lesson_id %}К занятию{% else %}GO EdTech{% endif %}</span></a>
+        <a class="solve-back" href="{% if variant.lesson_id %}{% if variant.is_teacher %}{% url 'teacher-lesson-room' variant.lesson_id %}{% else %}{% url 'student-lesson-room' variant.lesson_id %}{% endif %}{% elif variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-chevron" aria-hidden="true">‹</span> {% if variant.lesson_id %}К занятию{% else %}К работам{% endif %}</a>
         <div class="solve-heading">
             <h1>{{ variant.title }}</h1>
             {% if variant.duration %}<p>{{ variant.duration }}</p>{% endif %}
         </div>
         <div class="solve-actions">
             {% include "appearance_picker.html" %}
-            <button class="button" id="solve-finish" type="button" disabled{% if variant.lesson_id %} hidden{% endif %}>К сдаче</button>
+            <button class="button" id="solve-finish" type="button" disabled{% if not variant.can_answer %} hidden{% endif %}>К сдаче</button>
         </div>
     </header>
     <main class="solve-main" id="solve-main" tabindex="-1">
@@ -34,7 +35,7 @@
             </nav>
             <div class="solve-progress">
                 <progress class="learning-meter" id="solve-progress" max="{{ variant.tasks|length|default:1 }}" value="0" aria-label="Заполнено ответов"></progress>
-                <span id="solve-progress-text">0 из {{ variant.tasks|length }}</span>
+                <span id="solve-progress-text">Ответы: 0 из {{ variant.tasks|length }}</span>
             </div>
             <div class="solve-modes" id="solve-modes" role="group" aria-label="Режим просмотра" hidden>
                 <button type="button" data-solve-mode="reader" aria-controls="solve-reader solve-board-panel" aria-pressed="true">
@@ -45,6 +46,7 @@
                 </button>
                 <button type="button" class="solve-answer-tab" data-solve-mode="answer" aria-controls="solve-dock" aria-pressed="false">Ответ</button>
             </div>
+            <p class="save-status" id="solve-board-navigation-status" role="status" hidden></p>
         </div>
         <div class="solve-workspace" id="solve-workspace" data-view="reader" data-board-ready="{{ board_version|yesno:'true,false' }}">
             <section class="solve-task-details" id="solve-reader" aria-labelledby="solve-task-title">
@@ -57,6 +59,10 @@
                         <div id="solve-pin-action"></div>
                     </div>
                     <div class="task-condition" id="solve-task-prompt">{{ variant.tasks.0.prompt|linebreaksbr }}</div>
+                    <aside class="solve-documents" id="solve-documents" aria-label="Материалы к задаче" hidden>
+                        <h3>Материалы к задаче</h3>
+                        <ul class="task-materials solve-materials" id="solve-materials"></ul>
+                    </aside>
                     <noscript><p class="prototype-note">Для переключения заданий и черновика включите JavaScript.</p></noscript>
                 </div>
             </section>
@@ -70,41 +76,48 @@
             </section>
         </div>
         <section class="solve-dock" id="solve-dock" aria-label="Ответ и материалы">
-            <ul class="task-materials solve-materials" id="solve-materials" aria-label="Материалы задания" hidden></ul>
             <div class="solve-answer-row">
                 <div class="solve-answer-field">
-                    <label class="field-label" for="solve-answer">{% if variant.lesson_id and variant.is_teacher %}Сохранённый ответ ученика{% else %}Ваш ответ или ход решения{% endif %}</label>
-                    <textarea class="text-input solve-answer" id="solve-answer" rows="2" maxlength="5000" disabled{% if variant.lesson_id and variant.is_teacher %} data-live-url="{% url 'teacher-lesson-answers' variant.lesson_id variant.id %}"{% endif %}></textarea>
+                    <div class="solve-answer-heading">
+                        <label class="field-label" for="solve-answer">{% if variant.is_teacher %}Ответ ученика{% else %}Ваш ответ{% endif %}</label>
+                        <p class="save-status" id="solve-status" role="status"></p>
+                    </div>
+                    <textarea class="text-input solve-answer" id="solve-answer" rows="2" maxlength="5000" disabled{% if variant.can_answer %} placeholder="Ответ или ход решения"{% else %} placeholder="Текстового ответа нет" readonly{% endif %}{% if variant.lesson_id and variant.is_teacher %} data-live-url="{% url 'teacher-lesson-answers' variant.lesson_id variant.id %}"{% endif %}></textarea>
+                </div>
+                <div class="solve-attachments">
+                    {% if variant.can_answer %}
+                        <label class="solve-photo-trigger" for="solve-photo">
+                            {% include "reference_icon.html" with icon="attach" %}
+                            <span>Прикрепить фото решения</span>
+                            <input id="solve-photo" type="file" accept="image/jpeg,image/png" aria-describedby="solve-photo-hint" disabled>
+                        </label>
+                        <span class="field-hint" id="solve-photo-hint">JPEG или PNG · до 8 МиБ</span>
+                    {% endif %}
+                    <ul class="task-materials solve-materials" id="solve-photos" aria-label="Прикреплённые фото решения" hidden></ul>
                 </div>
                 <div class="solve-controls">
                     <button class="secondary-button" id="solve-previous" type="button" disabled>Назад</button>
-                    <button class="secondary-button" id="solve-save" type="button" disabled{% if variant.lesson_id and variant.is_teacher %} hidden{% endif %}>{% if variant.lesson_id %}Сохранить ответ{% else %}Сохранить черновик{% endif %}</button>
+                    <button class="secondary-button" id="solve-save" type="button" disabled{% if not variant.can_answer %} hidden{% endif %}>{% if variant.lesson_id %}Сохранить ответ{% else %}Сохранить черновик{% endif %}</button>
                     <button class="button" id="solve-next" type="button" disabled>Следующее задание</button>
                 </div>
             </div>
-            <div>
-                {% if variant.can_answer %}
-                    <label class="field-label" for="solve-photo">Прикрепить фото решения</label>
-                    <input id="solve-photo" type="file" accept="image/jpeg,image/png" aria-describedby="solve-photo-hint" disabled>
-                    <span class="field-hint" id="solve-photo-hint">JPEG или PNG, до 8 МиБ</span>
-                {% endif %}
-                <ul class="task-materials solve-materials" id="solve-photos" aria-label="Прикреплённые фото решения" hidden></ul>
-            </div>
-            <p class="save-status" id="solve-status" role="status"></p>
-            <p class="save-status" id="solve-board-navigation-status" role="status" hidden></p>
         </section>
     </main>
     <dialog class="confirm-dialog" id="finish-dialog" aria-labelledby="finish-title">
-        <h2 id="finish-title">Сдать домашнюю работу?</h2>
-        <p id="finish-summary"></p>
+        <h2 id="finish-title">{% if variant.lesson_id %}Сдать вариант?{% else %}Сдать домашнюю работу?{% endif %}</h2>
+        <div class="solve-finish-progress">
+            <p id="finish-summary" aria-live="polite"></p>
+            <progress class="learning-meter" id="finish-meter" max="{{ variant.tasks|length|default:1 }}" value="0" aria-label="Заполнено ответов"></progress>
+        </div>
+        <p class="solve-finish-note">Можно сдать работу, даже если не все ответы заполнены.</p>
         <div class="dialog-actions">
-            <button class="secondary-button" id="solve-continue" type="button">Продолжить решение</button>
-            <button class="button" id="solve-confirm" type="button">Сдать работу</button>
+            <button class="secondary-button" id="solve-continue" type="button" autofocus>Продолжить решение</button>
+            <button class="button" id="solve-confirm" type="button">{% if variant.lesson_id %}Сдать вариант{% else %}Сдать работу{% endif %}</button>
         </div>
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=5" defer></script>
+    <script src="{% static 'solve.js' %}?v=7" defer></script>
     {% if board_version %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}?v={{ board_version }}"></script>
     {% endif %}

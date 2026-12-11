@@ -1,7 +1,7 @@
 {% extends "teacher_base.html" %}
 {% load static tz %}
 
-{% block extra_head %}<link rel="stylesheet" href="{% static 'workspace-library.css' %}?v=2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'workspace-library.css' %}?v=3">{% endblock %}
 
 {% block content %}
 <div class="material-workspace">
@@ -14,7 +14,10 @@
     </header>
     <nav class="material-create" aria-label="Создать материал">
         {% for key, info in kinds.items %}
-        <a class="{% if key == 'note' %}button{% else %}secondary-button{% endif %}" href="{% url 'teacher-workspace' %}?new={{ key }}">{{ info.create }}</a>
+        <a class="material-create-tile" href="{% url 'teacher-workspace' %}?new={{ key }}">
+            <span class="material-create-icon">{% include "reference_icon.html" with icon=info.icon %}</span>
+            <strong>{{ info.create }}</strong><span class="material-create-action" aria-hidden="true">+</span>
+        </a>
         {% endfor %}
     </nav>
     <section class="bank-card material-library" aria-labelledby="material-library-title">
@@ -39,14 +42,18 @@
                 <a class="material-link" href="{% url 'teacher-workspace-item' entry.id %}">
                     <span class="material-type">{{ entry.kind_label }}</span>
                     <strong data-material-title>{{ entry.title }}</strong>
-                    <time datetime="{{ entry.updated_at }}">{{ entry.updated_date|timezone:"Europe/Moscow"|date:"d.m.Y" }}</time>
+                    <time datetime="{{ entry.updated_at }}">{{ entry.updated_date|localtime|date:"d.m.Y" }}</time>
                 </a>
             </li>
             {% endfor %}
         </ul>
         <p class="material-empty" data-material-empty role="status" hidden>На этой странице нет материалов по выбранным фильтрам.</p>
         {% else %}
-        <p class="material-empty">{% if before %}На этой странице нет материалов.{% else %}Здесь будут ваши материалы. Создайте заметку, документ, таблицу или загрузите файл.{% endif %}</p>
+        <div class="material-empty material-empty-state">
+            <span class="material-create-icon">{% include "reference_icon.html" with icon="folder" %}</span>
+            <div><strong>{% if before %}На этой странице нет материалов{% else %}Библиотека пока пуста{% endif %}</strong>
+                {% if not before %}<p>Создайте первый материал или загрузите файл для занятия.</p>{% endif %}</div>
+        </div>
         {% endif %}
         {% if before or next_before %}
         <nav class="material-pagination" aria-label="Страницы материалов">

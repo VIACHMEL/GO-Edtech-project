@@ -89,6 +89,12 @@ def account_settings(request):
                 result = backend.get_json("/api/v1/me/password", token, "POST",
                                           {"current_password": request.POST.get("current_password", ""), "new_password": request.POST.get("new_password", "")})
                 return session(redirect(path), result["token"])
+            elif action == "telegram-login-setting" and section == "security":
+                result = backend.get_json("/api/v1/me/telegram/login-setting", token, "POST", {
+                    "enabled": request.POST.get("enabled") == "yes",
+                    "password": request.POST.get("current_password", ""),
+                })
+                return session(redirect(path), result["token"])
             elif action == "telegram-link" and section == "notifications":
                 context["telegram_link"] = backend.get_json("/api/v1/me/telegram", token, "POST")["url"]
             elif action == "telegram-unlink" and section == "notifications":

@@ -1,7 +1,9 @@
 {% extends "teacher_base.html" %}
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'task-bank.css' %}?v=2">{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'catalog-workspace.css' %}?v=1">{% endblock %}
 {% block content %}
+<div class="catalog-workspace catalog-browser">
 <div class="page-heading">
     <h1>Банк заданий</h1>
     <div class="review-actions">
@@ -32,15 +34,15 @@
                     {% endfor %}
                 </select>
             </label>
-            <label data-bank-difficulty{% if not show_difficulty %} hidden{% endif %}>Уровень
+            <label data-bank-difficulty{% if not show_difficulty %} hidden{% endif %}>Сложность
                 <select class="text-input" name="difficulty"{% if not show_difficulty %} disabled{% endif %}>
-                    <option value="">Все уровни</option>
+                    <option value="">Любая сложность</option>
                     {% for code, label in difficulties.items %}<option value="{{ code }}"{% if filters.difficulty == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
             </label>
             <label data-bank-subtype{% if not oge_math %} hidden{% endif %}>Подтип ОГЭ
                 <select class="text-input" name="subtype"{% if not oge_math %} disabled{% endif %}>
-                    <option value="">Все подтипы</option>
+                    <option value="">{% if oge_math and not subtypes and not filters.id %}Нет заданий с указанным подтипом{% else %}Все подтипы{% endif %}</option>
                     {% for subtype in subtypes %}<option{% if filters.subtype == subtype %} selected{% endif %}>{{ subtype }}</option>{% endfor %}
                 </select>
             </label>
@@ -88,7 +90,7 @@
     <p id="bank-choice-status" class="field-hint bank-choice-status" role="status"></p>
     {% if tasks %}
         <div class="bank-toolbar">
-            <p role="status" id="bank-summary">На странице {{ tasks|length }} заданий</p>
+            <p role="status" id="bank-summary">Заданий на странице: {{ tasks|length }}</p>
             <label><span class="visually-hidden">Поиск по условиям на текущей странице</span>
                 <input id="bank-query" class="text-input" type="search" placeholder="Поиск по условиям на странице">
             </label>
@@ -130,9 +132,15 @@
         </article>
     {% empty %}
         {% if searched %}
-            <p class="empty-state">По выбранным параметрам задания не найдены.</p>
+            <div class="catalog-empty"><strong>Заданий по этим параметрам нет</strong><a class="text-link" href="{% url 'teacher-bank' %}">Сбросить фильтры</a></div>
         {% else %}
-            <p class="empty-state">Выберите экзамен и предмет, затем нажмите «Показать задания».</p>
+            <section class="catalog-quickstart" aria-labelledby="catalog-start-title">
+            <h2 id="catalog-start-title">Открыть раздел банка</h2>
+            <p class="field-hint">Выберите экзамен и предмет, чтобы посмотреть задания.</p>
+            <div class="catalog-shortcuts">
+              <a href="?exam_type=oge&amp;subject=math"><span>{% include "reference_icon.html" with icon="grid" %}</span><div><small>ОГЭ</small><strong>Математика</strong></div><b aria-hidden="true">→</b></a>
+              <a href="?exam_type=ege&amp;subject=informatics"><span>{% include "reference_icon.html" with icon="layers" %}</span><div><small>ЕГЭ</small><strong>Информатика</strong></div><b aria-hidden="true">→</b></a>
+            </div></section>
         {% endif %}
     {% endfor %}
     <p id="bank-no-matches" class="empty-state" hidden>В загруженной выборке совпадений нет.</p>
@@ -145,6 +153,7 @@
 {% endif %}
 {{ exam_topics|json_script:"bank-topic-data" }}
 {{ subtype_options|json_script:"bank-subtype-data" }}
+</div>
 {% include "condition_preview.html" %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'task-bank.js' %}?v=6" defer></script><script src="{% static 'condition-preview.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'task-bank.js' %}?v=9" defer></script><script src="{% static 'condition-preview.js' %}?v=2" defer></script>{% endblock %}

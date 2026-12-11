@@ -1,20 +1,21 @@
 {% extends base_template %}
-{% load tz %}
+{% load tz static %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'teaching-surfaces.css' %}">{% endblock %}
 {% block content %}
-{% timezone "Europe/Moscow" %}
+{% localtime on %}<div class="google-schedule">
 <a href="{{ calendar_url }}" class="text-link">← К календарю</a>
 <header class="page-heading"><h1>Google Календарь</h1></header>
 {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>
 {% elif message %}<p class="form-notice" role="status">{{ message }}</p>{% endif %}
 <section class="learning-panel" aria-labelledby="google-connection">
-    <h2 id="google-connection">Подключение</h2>
+    <div class="google-state"><span class="room-icon">{% include "reference_icon.html" with icon="calendar" %}</span><h2 id="google-connection">{% if not data.enabled %}Подключение недоступно{% elif data.connected %}Календарь подключён{% else %}Подключить календарь{% endif %}</h2></div>
     {% if not data.enabled %}
-        <p>Интеграция Google Календаря пока не настроена.</p>
+        <p>Администратор ещё не настроил подключение Google Календаря. Расписание EdTech доступно без подключения.</p>
     {% elif data.connected %}
         <p>Подключён основной календарь Google.</p>
         <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="secondary-button" name="action" value="disconnect">Отключить</button></form>
     {% else %}
-        <p>Подключите основной календарь Google для проверки занятости и экспорта занятий.</p>
+        <p>Подключите свой Google-аккаунт для проверки занятости и экспорта выбранных занятий. Для этого не нужно создавать собственный проект Google.</p>
         <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="button" name="action" value="connect">Подключить Google</button></form>
     {% endif %}
 </section>
@@ -25,8 +26,8 @@
 </form>
 <section class="learning-panel" aria-labelledby="google-windows">
     <h2 id="google-windows">Свободные окна</h2>
-    <p class="field-hint">С 09:00 до 21:00 МСК по расписанию EdTech и занятости в Google.</p>
-    {% if data.availability_error %}<p class="form-notice is-error" role="alert">Google не подтвердил занятость. Обновите страницу или переподключите календарь.</p>
+    <p class="field-hint">С 09:00 до 21:00 ({{ calendar_zone }}) по расписанию EdTech и занятости в Google.</p>
+    {% if data.availability_error %}<p class="form-notice is-error" role="alert">{{ data.availability_message|default:'Google не подтвердил занятость. Обновите страницу или переподключите календарь.' }}</p>
     {% elif data.windows %}<ul class="dashboard-list">{% for window in data.windows %}<li>{{ window.start|date:'H:i' }}–{{ window.end|date:'H:i' }}</li>{% endfor %}</ul>
     {% else %}<p>Свободных окон на выбранную дату нет.</p>{% endif %}
 </section>
@@ -43,5 +44,5 @@
     </ul>{% else %}<p>На выбранную дату занятий нет.</p>{% endif %}
 </section>
 {% endif %}
-{% endtimezone %}
+</div>{% endlocaltime %}
 {% endblock %}

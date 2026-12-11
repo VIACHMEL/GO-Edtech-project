@@ -1,3 +1,4 @@
+{% load task_materials %}
 <div class="task-condition{% if task.subject == 'informatics' and task.task_number == 2 %} truth-condition{% endif %}" tabindex="0" aria-label="Условие задания">
     {% comment %}Go PresentCondition builds allowlisted HTML and authenticated local material URLs.{% endcomment %}
     {% if task.condition_html %}
@@ -9,8 +10,6 @@
         {% endfor %}
     {% endif %}
 </div>
-{% if task.materials %}
-    <ul class="task-material-links" aria-label="Материалы задания">
-        {% for material in task.materials %}<li><a href="{{ material.url }}">{{ material.name }}</a></li>{% endfor %}
-    </ul>
-{% endif %}
+{% with docs=task.materials|documents %}{% if docs %}<div class="task-documents"><h4>Материалы к задаче</h4>
+    {% for material in docs %}<a href="{{ material.url }}">{{ material.name }}</a>{% endfor %}
+</div>{% endif %}{% endwith %}

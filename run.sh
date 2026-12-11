@@ -118,13 +118,13 @@ mkdir -p bin "$UPLOAD_DIR" "$DATA_ROOT"
 (cd frontend && "$python" manage.py check)
 (cd backend && go build -o "$binary" ./cmd/server)
 (
-    # Read only account keys for Go. Treat .env values as text, never as shell.
+    # Read only explicitly supported integration keys for Go. Treat .env values as text, never as shell.
     if [[ -f .env ]]; then
         while IFS= read -r setting || [[ -n "$setting" ]]; do
             setting="${setting%$'\r'}"
             key="${setting%%=*}"
             case "$key" in
-                TELEGRAM_BOT_TOKEN|TELEGRAM_BOT_USERNAME|SMTP_HOST|SMTP_PORT|SMTP_FROM|SMTP_USERNAME|SMTP_PASSWORD|PASSWORD_RESET_BASE_URL)
+                TELEGRAM_BOT_TOKEN|TELEGRAM_BOT_USERNAME|SMTP_HOST|SMTP_PORT|SMTP_FROM|SMTP_USERNAME|SMTP_PASSWORD|PASSWORD_RESET_BASE_URL|GOOGLE_CALENDAR_CLIENT_ID|GOOGLE_CALENDAR_CLIENT_SECRET|GOOGLE_CALENDAR_REDIRECT_URL|GOOGLE_CALENDAR_ENCRYPTION_KEY)
                     if [[ "$setting" == *=* && ! -v "$key" ]]; then
                         value="${setting#*=}"
                         case "$value" in

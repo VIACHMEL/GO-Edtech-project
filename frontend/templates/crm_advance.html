@@ -1,0 +1,16 @@
+{% if item.debt_amount %}
+    <strong class="crm-balance-tag is-due">Не оплачено: {{ item.debt_amount }}</strong>
+{% elif item.advance_money %}
+    {% if item.advance_lessons %}
+        <strong class="crm-balance-tag is-credit">{{ item.advance_lessons }}</strong>
+        <small class="crm-detail">{{ item.advance_money }}{% if item.advance_time %} · ≈ {% if item.advance_time == "0 ч" %}меньше минуты{% else %}{{ item.advance_time }}{% endif %}{% endif %}</small>
+    {% elif item.advance_time %}
+        <strong class="crm-balance-tag is-credit">≈ {% if item.advance_time == "0 ч" %}меньше минуты{% else %}{{ item.advance_time }}{% endif %}</strong>
+        <small class="crm-detail">{{ item.advance_money }} · длительность урока не задана</small>
+    {% else %}
+        <strong class="crm-balance-tag is-credit">{{ item.advance_money }}</strong>
+        <small class="crm-detail">Укажите ставку для расчёта часов</small>
+    {% endif %}
+{% else %}
+    <span class="crm-detail">Нет предоплаты</span>
+{% endif %}

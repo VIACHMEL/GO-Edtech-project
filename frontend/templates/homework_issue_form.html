@@ -23,7 +23,8 @@
                 {% if groups %}<optgroup label="Группы">{% for group in groups %}{% with id=group.id|stringformat:"s" %}<option value="group:{{ group.id }}"{% if initial_recipient == "group:"|add:id %} selected{% endif %}>{{ group.name }}</option>{% endwith %}{% endfor %}</optgroup>{% endif %}
             </select>
         </label>
-        <label>Срок сдачи, МСК<input name="due_at" type="datetime-local" class="text-input"></label>
+        <div class="wi-form-divider"><h3>Условия сдачи</h3></div>
+        <label>Срок сдачи <small>необязательно</small><input name="due_at" type="datetime-local" class="text-input"></label>
         <label>Когда показать результат
             <select name="feedback_mode" class="text-input" aria-describedby="feedback-mode-hint">
                 <option value="teacher_review">После проверки преподавателем</option>
@@ -34,12 +35,12 @@
         {% if not students and not groups %}<p class="field-hint">Сначала добавьте ученика через приглашение.</p>{% endif %}
     </section>
     <aside class="learning-panel homework-rules">
-        <h2>Сводка назначения</h2>
+        <h2>Перед назначением</h2>
         <dl id="assignment-issue-summary">
             <div><dt>Вариант</dt><dd data-issue-variant>{{ worksheet.title|default:"Выберите вариант" }}</dd></div>
             <div><dt>Кому</dt><dd data-issue-recipient>Выберите получателя</dd></div>
             <div><dt>Задания</dt><dd data-issue-count>{% if worksheet %}{{ worksheet.items|length }}{% else %}Выберите вариант{% endif %}</dd></div>
-            <div><dt>Срок сдачи, МСК</dt><dd data-issue-deadline>Без срока</dd></div>
+            <div><dt>Срок сдачи</dt><dd data-issue-deadline>Без срока</dd></div>
             <div><dt>Режим проверки</dt><dd data-issue-mode>После проверки преподавателем</dd></div>
         </dl>
         <button class="button" type="submit" id="assignment-review-submit"{% if not students and not groups or not variants and not worksheet %} disabled{% endif %}>Назначить работу</button>

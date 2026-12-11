@@ -104,6 +104,8 @@ type StudentActivity struct {
 	Minutes        int64  `json:"minutes"`
 	Balance        int64  `json:"balance"`
 	AdvanceMinutes *int64 `json:"advance_minutes"`
+	RateMinor      int64  `json:"rate_minor"`
+	LessonMinutes  *int   `json:"lesson_minutes"`
 	LastPaid       string `json:"last_paid"`
 	PlannedMinor   int64  `json:"planned_minor"`
 	NextPlanned    string `json:"next_planned"`
@@ -130,19 +132,26 @@ type StudentInput struct {
 	EndedOn           string `json:"ended_on"`
 	RateMinor         int64  `json:"rate_minor"`
 	WeeklyMinutes     int    `json:"weekly_minutes"`
-	Revision          int    `json:"revision"`
+	// Omitted on update: keep existing preference. Zero: explicitly clear it.
+	LessonMinutes  *int `json:"lesson_minutes"`
+	PackageLessons *int `json:"package_lessons"`
+	Revision       int  `json:"revision"`
 }
 
 type Student struct {
 	StudentInput
-	ID           int64  `json:"id"`
-	PaidMinor    int64  `json:"paid_minor"`
-	ChargedMinor int64  `json:"charged_minor"`
-	BalanceMinor int64  `json:"balance_minor"`
-	LastPaidOn   string `json:"last_paid_on"`
-	HeldMinutes  int64  `json:"held_minutes"`
-	ProfileRate  bool   `json:"profile_rate"`
-	ProfileHours bool   `json:"profile_hours"`
+	ID                int64      `json:"id"`
+	PaidMinor         int64      `json:"paid_minor"`
+	ChargedMinor      int64      `json:"charged_minor"`
+	BalanceMinor      int64      `json:"balance_minor"`
+	LastPaidOn        string     `json:"last_paid_on"`
+	HeldMinutes       int64      `json:"held_minutes"`
+	ProfileRate       bool       `json:"profile_rate"`
+	ProfileHours      bool       `json:"profile_hours"`
+	LastLessonOn      string     `json:"last_lesson_on"`
+	LastLessonMinutes *int       `json:"last_lesson_minutes"`
+	LastSchoolStartAt *time.Time `json:"last_school_start_at"`
+	LastSchoolMinutes *int       `json:"last_school_minutes"`
 }
 
 func (s *StudentInput) validate() error {
@@ -159,6 +168,10 @@ func (s *StudentInput) validate() error {
 	}
 	if s.Name == "" || !withinMoney(s.RateMinor) || s.WeeklyMinutes < 0 || s.WeeklyMinutes > 10080 || s.PlatformStudentID != nil && *s.PlatformStudentID <= 0 {
 		return invalid("Проверьте имя, ставку и недельную нагрузку")
+	}
+	if (s.LessonMinutes != nil && (*s.LessonMinutes < 0 || *s.LessonMinutes > 1440)) ||
+		(s.PackageLessons != nil && (*s.PackageLessons < 0 || *s.PackageLessons > 365)) {
+		return invalid("Проверьте длительность занятия и размер пакета")
 	}
 	switch s.Status {
 	case "active", "paused", "completed", "prospect":

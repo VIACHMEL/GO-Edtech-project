@@ -90,6 +90,7 @@ function renderTaskCondition(task, condition, materials) {
             image.loading = "lazy";
             condition.append(image);
         }
+        if (material.inline || material.image_file) continue;
         const row = document.createElement("li");
         const link = document.createElement("a");
         link.href = material.url;
@@ -108,7 +109,12 @@ function taskConditionBlock(task) {
     const materials = document.createElement("ul");
     materials.className = "task-material-links";
     renderTaskCondition(task, condition, materials);
-    block.append(condition, materials);
+    block.append(condition);
+    if (!materials.hidden) {
+        const heading = document.createElement("h4");
+        heading.textContent = "Материалы к задаче";
+        block.append(heading, materials);
+    }
     return block;
 }
 
@@ -187,13 +193,16 @@ function renderSelectedTasks() {
         const row = document.createElement("li");
         row.className = "selected-task";
         const content = document.createElement("div");
+        const position = document.createElement("small");
+        position.className = "catalog-position";
+        position.textContent = "Позиция " + (index + 1);
         const title = document.createElement("h3");
         title.textContent = titleOf(task);
         const prompt = document.createElement("p");
         const difficulty = task.difficulty && task.difficulty !== "unknown" &&
             !(task.subject === "math" && task.exam_type === "oge") ? task.difficulty_label : "";
         prompt.textContent = [task.subject_label || task.subject, task.exam_label,
-            "ID " + task.id, difficulty, "Макс. балл: " + task.max_score].filter(Boolean).join(" · ");
+            "ID " + task.id, difficulty, "Макс. балл: " + (Number.isFinite(Number(task.max_score)) && task.max_score != null ? Number(task.max_score).toLocaleString("ru-RU") : "—")].filter(Boolean).join(" · ");
         prompt.className = "bank-meta";
         const controls = document.createElement("div");
         controls.className = "task-controls";
@@ -207,7 +216,7 @@ function renderSelectedTasks() {
             taskButton("Ниже", "down", index, index === selected.length - 1 || busy),
             taskButton("Удалить", "remove", index, busy));
         extras.append(extraLabel, extraButtons);
-        controls.append(taskButton("Автозамена", "auto", index, busy),
+        controls.append(taskButton("Заменить подобным заданием", "auto", index, busy),
             taskButton("Заменить вручную", "replace", index, busy), extras);
         const mark = document.createElement("input");
         mark.type = "checkbox";
@@ -218,11 +227,11 @@ function renderSelectedTasks() {
         mark.setAttribute("aria-label", "Выбрать для замены · " + titleOf(task));
         const details = document.createElement("details");
         details.className = "builder-task-condition";
-        details.open = previousRows[index]?.querySelector(".builder-task-condition").open ?? true;
+        details.open = previousRows[index]?.querySelector(".builder-task-condition").open ?? index === 0;
         const conditionTitle = document.createElement("summary");
         conditionTitle.textContent = "Условие и материалы";
         details.append(conditionTitle, taskConditionBlock(task));
-        content.append(title, prompt);
+        content.append(position, title, prompt);
         row.append(mark, content, controls, details);
         selectedList.append(row);
     });

@@ -23,6 +23,7 @@ type accountAPI struct {
 	mail                    *resetMailer
 	mailSlots               chan struct{}
 	telegramConnections     telegramConnections
+	telegramLogins          telegramLogins
 	lessonNotificationSlots chan struct{}
 }
 
@@ -34,6 +35,9 @@ func (a *accountAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/telegram", func(w http.ResponseWriter, _ *http.Request) {
 		sendError(w, db.ErrNotFound)
 	})
+	mux.HandleFunc("POST /api/v1/auth/telegram/start", a.startTelegramLogin)
+	mux.HandleFunc("POST /api/v1/auth/telegram/status", a.telegramLoginStatus)
+	mux.HandleFunc("POST /api/v1/me/telegram/login-setting", a.telegramLoginSetting)
 	mux.HandleFunc("POST /api/v1/me/telegram", a.telegramAccount)
 	mux.HandleFunc("DELETE /api/v1/me/telegram", a.telegramAccount)
 	mux.HandleFunc("POST /api/v1/auth/password/reset/request", a.requestReset)

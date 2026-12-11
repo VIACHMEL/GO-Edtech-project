@@ -8,6 +8,7 @@ from backend_client import BackendError
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class HistoryTests(SimpleTestCase):
     def setUp(self):
+        self.client.cookies["edtech_tz"]="Europe/Moscow"
         self.client.cookies["go_session"] = "session"
 
     @patch("backend_client.get_json")
@@ -148,6 +149,12 @@ class HistoryTests(SimpleTestCase):
         self.assertNotContains(response, "/student/attempts/12/result/")
         self.assertEqual(response["Cache-Control"], "no-store")
         api.assert_any_call("/api/v1/student/assignments?limit=11&before_id=50", "session")
+
+    @patch("backend_client.get_json", side_effect=[{"id": 5, "role": "student"}, []])
+    def test_empty_comments_offer_reset_only_if_dates_are_set(self, api):
+        response = self.client.get("/student/comments/?from=2026-11-29")
+        self.assertContains(response, "За этот период комментариев нет")
+        self.assertContains(response, 'href="/student/comments/">посмотрите все комментарии')
 
     @patch("backend_client.get_json")
     def test_student_comments_reject_teacher_session(self, api):

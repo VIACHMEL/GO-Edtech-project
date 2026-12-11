@@ -15,9 +15,10 @@ import (
 )
 
 type materialLink struct {
-	Name   string `json:"name"`
-	URL    string `json:"url"`
-	Inline bool   `json:"inline"`
+	ImageFile bool   `json:"image_file,omitempty"`
+	Name      string `json:"name"`
+	URL       string `json:"url"`
+	Inline    bool   `json:"inline"`
 }
 
 type TaskPresentation struct {
@@ -28,10 +29,101 @@ type TaskPresentation struct {
 func raster(a db.ConditionArtifact) bool {
 	switch a.MIME {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
-		return a.Kind == db.ArtifactTypeImage
+		return a.Kind == db.ArtifactTypeImage || a.Kind == db.ArtifactTypeAttachment
 	default:
 		return false
 	}
+}
+
+// A formula in a sentence stays on its baseline. Standalone scans, charts,
+// tables and illustrations retain their readable natural dimensions.
+func conditionImageClass(n *nethtml.Node) string {
+	// Explicit roles win; the order of HTML attributes carries no semantics.
+	for _, a := range n.Attr {
+		if a.Key != "class" {
+			continue
+		}
+		classes := strings.Fields(strings.ToLower(a.Val))
+		for _, c := range classes {
+			switch c {
+			case "formula-system", "math-display", "formula-display", "task-formula-system":
+				return "task-formula task-formula-system"
+			}
+		}
+		for _, c := range classes {
+			switch c {
+			case "task-figure", "diagram", "chart":
+				return "task-figure"
+			case "task-formula", "formula", "math", "tex", "latex":
+				return "task-formula"
+			}
+			if strings.HasPrefix(c, "formula-") {
+				return "task-formula"
+			}
+		}
+	}
+	altText := ""
+	for _, a := range n.Attr {
+		if a.Key != "alt" {
+			continue
+		}
+		val := strings.ToLower(strings.TrimSpace(a.Val))
+		altText = val
+		if val == "pic" || val == "image" {
+			return "task-figure"
+		}
+		for _, token := range []string{"стр.", "рисунок", "диаграмм", "график", "схема", "иллюстрац", "таблица"} {
+			if strings.Contains(val, token) {
+				return "task-figure"
+			}
+		}
+	}
+	for p := n.Parent; p != nil; p = p.Parent {
+		switch p.Data {
+		case "figure", "body":
+			return "task-figure"
+		case "p", "li", "div", "td", "th":
+			// Text in another line does not make a chart an inline formula.
+			// Walk inline wrappers as part of the current line, not as blocks.
+			line, target := 0, -1
+			text := map[int]bool{}
+			var visit func(*nethtml.Node)
+			visit = func(cur *nethtml.Node) {
+				if cur == n {
+					target = line
+					return
+				}
+				if cur.Type == nethtml.TextNode {
+					if strings.TrimSpace(cur.Data) != "" {
+						text[line] = true
+					}
+					return
+				}
+				if cur != p {
+					switch cur.Data {
+					case "br", "hr", "p", "div", "table", "figure", "ul", "ol", "li":
+						line++
+						return
+					}
+				}
+				for c := cur.FirstChild; c != nil; c = c.NextSibling {
+					visit(c)
+				}
+			}
+			visit(p)
+			if target >= 0 && text[target] {
+				if strings.ContainsAny(altText, "⎧⎨⎩{") && strings.Count(altText, "\n") >= 1 {
+					return "task-formula task-formula-system"
+				}
+				if altText != "" && !strings.Contains(altText, "\n") {
+					return "task-formula task-formula-line"
+				}
+				return "task-formula"
+			}
+			return "task-figure"
+		}
+	}
+	return "task-figure"
 }
 
 // PresentCondition оставляет только разметку условия и локальные ссылки из БД.
@@ -43,7 +135,7 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 		if name == "" {
 			name = "Рисунок " + strings.TrimPrefix(artifact.Key, "image_")
 		}
-		link := materialLink{Name: name, URL: urlPrefix + strconv.FormatInt(artifact.ID, 10), Inline: raster(artifact)}
+		link := materialLink{Name: name, URL: urlPrefix + strconv.FormatInt(artifact.ID, 10), Inline: raster(artifact), ImageFile: artifact.Kind == db.ArtifactTypeImage || artifact.Kind == "svg" || strings.HasPrefix(artifact.MIME, "image/")}
 		result.Materials = append(result.Materials, link)
 		if link.Inline {
 			images[artifact.Key] = link
@@ -58,6 +150,7 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 	}
 	var out strings.Builder
 	imageNumber := 0
+	usedImages := map[string]bool{}
 	var render func(*nethtml.Node)
 	render = func(n *nethtml.Node) {
 		if n.Type == nethtml.TextNode {
@@ -73,15 +166,16 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 				imageNumber++
 				key := "image_" + strconv.Itoa(imageNumber)
 				if image, ok := images[key]; ok {
+					usedImages[image.URL] = true
 					alt := image.Name
 					for _, attribute := range n.Attr {
 						if attribute.Key == "alt" && attribute.Val != "" {
 							alt = attribute.Val
 						}
 					}
-					fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy">`, html.EscapeString(image.URL), html.EscapeString(alt))
+					fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy" class="%s">`, html.EscapeString(image.URL), html.EscapeString(alt), conditionImageClass(n))
 				} else {
-					out.WriteString("<span>[рисунок см. в материалах]</span>")
+					out.WriteString("<span>[Изображение недоступно]</span>")
 				}
 				return
 			case "br", "hr":
@@ -127,6 +221,11 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 		}
 	}
 	render(document)
+	for _, m := range result.Materials {
+		if m.Inline && !usedImages[m.URL] {
+			fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy" class="task-figure">`, html.EscapeString(m.URL), html.EscapeString(m.Name))
+		}
+	}
 	result.HTML = strings.TrimSpace(out.String())
 	return result
 }

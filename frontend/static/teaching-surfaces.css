@@ -1,0 +1,124 @@
+/* Weekly planning, the lesson room and the journal share the cabinet's paper surfaces. */
+.room-view, .google-schedule { min-width: 0; }
+.room-view > .text-link, .google-schedule > .text-link { display:inline-block; margin-bottom:12px; }
+.room-view .room-heading { margin: 0 0 22px; }
+.room-meta, .room-meta > span, .room-section-heading, .room-empty, .room-wait, .room-material-info, .google-state, .planner-heading { display:flex; align-items:center; }
+.room-meta { flex-wrap:wrap; gap:5px 18px; margin-top:10px; color:var(--text-secondary); font-size:.91rem; }
+.room-meta > span { gap:6px; min-width:0; overflow-wrap:anywhere; }
+.room-meta svg, .room-icon svg { flex:none; }
+.room-participants { margin-block:0 16px; }
+.room-participants h2 { line-height:1.35; font-family:inherit; font-weight:650; font-size:.82rem; margin:0 0 4px; color:var(--text-secondary); }
+.room-view .lesson-roster { padding-block:4px; margin:0; scrollbar-width:thin; }
+.room-view .lesson-roster a[aria-current] { background:var(--bg-active); color:var(--text-primary); border-color:var(--focus); }
+.room-workspace { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(270px,.83fr); gap:18px; align-items:start; }
+.room-workspace.room-student { grid-template-columns:minmax(0,840px); }
+.room-pane, .room-wait { background:var(--surface); color:var(--text-primary); border:1px solid var(--border); border-radius:14px; min-width:0; }
+.room-section-heading { gap:10px; flex-wrap:wrap; padding:18px 20px; border-bottom:1px solid var(--border); }
+.room-section-heading h2, .room-wait h2, .google-state h2, .planner-heading h2 { font-size:1.13rem; line-height:1.32; margin:0; overflow-wrap:anywhere; }
+.room-count { font-weight:600; font-family:inherit; font-size:.8rem; line-height:1.5; text-align:center; min-width:1.5rem; border-radius:6px; background:var(--bg-main); color:var(--text-secondary); }
+.room-icon { display:inline-grid; place-items:center; flex:none; width:38px; height:38px; border-radius:9px; background:var(--bg-active); color:var(--text-primary); }
+.room-icon svg { width:20px; height:20px; }
+.room-materials { margin:0; padding:0; list-style:none; }
+.room-materials > li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 16px; padding:16px 20px; }
+.room-materials > li + li { border-top:1px solid var(--border); }
+.room-material-info { flex:1 1 190px; min-width:0; gap:12px; }
+.room-material-info > div { min-width:0; overflow-wrap:anywhere; }
+.room-material-info :is(strong,small) { display:block; }
+.room-material-info strong { line-height:1.36; }
+.room-material-info small, .room-empty p, .room-wait p { color:var(--text-secondary); font-size:.89rem; margin:3px 0 0; line-height:1.5; }
+.room-material-info .review-actions { margin-top:8px; }
+.room-activity-actions, .room-view .lesson-activity-actions { margin:0; }
+.room-empty, .room-wait { padding:20px; gap:14px; align-items:flex-start; }
+.room-empty h3 { font:inherit; font-weight:650; margin:0; }
+.room-wait .secondary-button { margin-top:10px; }
+.room-assignments > .secondary-button { margin:0 20px 16px; }
+.room-add { padding:0 18px; }
+.room-add .room-section-heading { margin:0 -18px; padding:18px; }
+.room-form { display:grid; gap:10px; margin:14px 0 16px; }
+.room-field { display:grid; gap:5px; min-width:0; }
+.room-form label { display:block; font-size:.9rem; font-weight:600; }
+.room-form :is(select,input) { width:100%; min-width:0; }
+.room-form > button { justify-self:start; }
+.room-add details + details, .room-add > form + details, .journal-files-drawer { border-top:1px solid var(--border); }
+.room-add details summary, .calendar-free-windows summary, .journal-files-drawer summary { cursor:pointer; padding:13px 0; font-size:.94rem; font-weight:650; }
+.room-add details[open] summary { padding-bottom:0; }
+.room-add .dashboard-list { margin-bottom:15px; }
+.lesson-agenda .schedule-toolbar { padding-block:3px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px 20px; flex-wrap:wrap; border-bottom:1px solid var(--border); }
+.schedule-toolbar .lesson-month { gap:12px; }
+.lesson-agenda .schedule-toolbar .agenda-filter { padding:0; }
+.lesson-next { border-inline-start:4px solid var(--accent); }
+.lesson-agenda .lesson-row-actions { gap:10px; }
+.lesson-agenda .lesson-edit-icon { min-width:36px; min-height:36px; display:inline-grid; place-content:center; padding:5px; border-color:transparent; background:transparent; }
+.lesson-open { display:inline-flex; align-items:center; gap:6px; font-size:.89rem; min-height:36px; text-decoration:none; font-weight:650; }
+.lesson-open:hover { text-decoration:underline; }
+.lesson-agenda .lesson-slot time { font-size:1.03rem; }
+.lesson-agenda .lesson-day h4 { background:var(--bg-hover); border-radius:11px 11px 0 0; }
+.teaching-calendar { align-items:start; }
+.teaching-calendar .calendar-agenda { min-height:0; }
+.teaching-calendar.calendar-week-view { grid-template-columns:minmax(0,2.4fr) minmax(215px,.76fr); }
+.calendar-week-view .calendar-week-scroll { overscroll-behavior-x:contain; scrollbar-width:thin; }
+.calendar-week-view .calendar-week-table { min-width:700px; }
+.calendar-week-view .calendar-week-table .calendar-event { line-height:1.36; padding:7px; }
+.teaching-calendar .calendar-event time { font-variant-numeric:tabular-nums; }
+.teaching-calendar .calendar-agenda .calendar-event { padding:12px 14px; gap:5px; }
+.teaching-calendar .calendar-agenda .calendar-event :is(.button,.text-link) { justify-self:start; }
+.teaching-calendar .calendar-day-empty { display:flex; align-items:center; gap:9px; color:var(--text-secondary); }
+.calendar-dialog[open]:has(.calendar-lesson-card), .calendar-dialog[open]:has(.calendar-free-windows:not([hidden])) { width:min(570px,calc(100% - 24px)); border-radius:14px; }
+.calendar-dialog .calendar-lesson-card, .calendar-dialog .calendar-lesson-card:has(.calendar-free-windows:not([hidden])) { display:block; padding:clamp(16px,3vw,26px); }
+.planner-heading { gap:12px; padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--border); }
+.planner-heading h2 { margin:0; }
+.calendar-dialog .calendar-lesson-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+.calendar-lesson-form > :is(.form-notice,.calendar-lesson-options,.calendar-free-windows,.planner-actions,[data-field="title"]) { grid-column:1/-1; }
+.calendar-dialog .calendar-lesson-form [data-field] label, .calendar-dialog .calendar-lesson-options > label { display:block; margin-bottom:5px; }
+.calendar-dialog .calendar-lesson-options { margin:0; }
+.calendar-dialog .calendar-lesson-options [data-lesson-duration]:empty { display:none; }
+.calendar-dialog .calendar-free-windows { margin:0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+.planner-availability { padding-bottom:12px; }
+.calendar-dialog .calendar-free-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; }
+.calendar-free-fields label { align-self:end; }
+.calendar-free-fields label:last-child { grid-column:1/-1; }
+.calendar-dialog .planner-actions { margin:0; }
+.google-schedule .learning-panel { max-width:860px; padding:20px; }
+.google-state { gap:12px; margin-bottom:12px; }
+.google-schedule .dashboard-list > li { align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.google-schedule #google-windows + p + ul { display:flex; flex-wrap:wrap; gap:8px; }
+.google-schedule #google-windows + p + ul li { padding:7px 10px; border:1px solid var(--border); border-radius:6px; font-variant-numeric:tabular-nums; }
+.ref-journal .journal-edit-panel { padding:20px; width:min(490px,calc(100% - 24px)); box-sizing:border-box; }
+.journal-dialog-head { display:flex; flex-wrap:nowrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; border-bottom:1px solid var(--border); padding-bottom:14px; }
+.journal-dialog-head :is(h2,h3) { min-width:0; margin:0; line-height:1.35; }
+.journal-dialog-head p { margin:0 0 4px; font-size:.85rem; color:var(--text-secondary); }
+.journal-dialog-head > button { flex:none; }
+.ref-journal .journal-edit-panel .journal-form { gap:12px; margin-block:14px; }
+.journal-files-drawer { margin-top:14px; }
+.journal-edit-panel .journal-upload { border-top:0; padding-top:0; }
+.journal-edit-panel .journal-reschedule { font-size:.9rem; }
+@media(max-width:1100px) {
+  .teaching-calendar.calendar-week-view { grid-template-columns:1fr; }
+}
+@media(max-width:800px) {
+  .room-workspace { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:620px) {
+  .room-view .room-heading { margin-bottom:15px; }
+  .room-section-heading,.room-materials > li,.room-empty,.room-wait { padding:15px; }
+  .room-meta { font-size:.85rem; gap:4px 10px; }
+  .room-pane .room-material-info { flex-basis:100%; }
+  .room-view .lesson-activity-actions { margin-inline-start:50px; }
+  .room-assignments > .secondary-button { margin-left:15px; }
+  .schedule-toolbar .lesson-month { width:100%; }
+  .lesson-agenda .schedule-toolbar .agenda-filter { padding-top:4px; width:100%; }
+  .lesson-agenda .agenda-filter label { width:100%; }
+  .lesson-agenda .agenda-filter select { flex:1 1 120px; min-width:0; }
+  .lesson-agenda .lesson-row-actions { justify-content:space-between; flex-direction:row-reverse; grid-column:2; }
+  .calendar-dialog .calendar-lesson-form { grid-template-columns:1fr; }
+  .calendar-dialog .calendar-lesson-card { padding:16px; }
+  .ref-journal .journal-edit-panel { padding:15px; }
+  .google-schedule .learning-panel { padding:15px; }
+}
+@media(max-width:375px) {
+  .room-view .lesson-activity-actions { margin-inline-start:0; }
+}
+
+.journal-edit-panel .journal-upload small { font-size:.8rem; color:var(--text-secondary); font-weight:400; }
+.journal-edit-panel .journal-upload input[type="file"] { font:inherit; font-size:.85rem; padding:6px; border:1px solid var(--border); border-radius:7px; color:var(--text-secondary); }
+.journal-edit-panel .journal-upload input::file-selector-button { font:inherit; font-weight:600; margin-inline-end:7px; padding:5px 8px; border:0; border-radius:4px; background:var(--bg-active); color:var(--text-primary); cursor:pointer; }

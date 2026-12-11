@@ -6,6 +6,9 @@ from backend_client import BackendError
 
 
 class AdminCabinetTests(SimpleTestCase):
+    def setUp(self):
+        self.client.cookies["edtech_tz"]="Europe/Moscow"
+
     @patch("admin_ui.backend.get_json")
     def test_password_change_requires_admin_cookie_and_csrf(self, api):
         fields = {"password": "new-demo-password", "confirm": "new-demo-password"}
@@ -106,7 +109,7 @@ class AdminCabinetTests(SimpleTestCase):
             "details": [{"ref": "123", "reason": "Ошибка чтения условия"}],
         }]}
         response = self.client.get("/admin/imports/?source=kompege.ru&errors=1")
-        self.assertContains(response, "05.12.2026 · 16:00 МСК")
+        self.assertContains(response, "05.12.2026 · 16:00")
         self.assertContains(response, "Ошибка чтения условия")
         self.assertContains(response, "Заданий в банке")
         self.assertContains(response, "371")

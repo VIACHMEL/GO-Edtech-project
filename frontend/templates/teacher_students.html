@@ -1,5 +1,6 @@
 {% extends "teacher_base.html" %}
 {% load static %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% endblock %}
 {% block content %}
 <div class="people-page roster-page">
     <div class="page-heading people-heading">
@@ -23,7 +24,8 @@
     <div class="people-roster{% if selected_student %} with-person{% endif %}">
         {% if not selected_student %}
         <aside class="people-card people-group-filter" aria-labelledby="people-group-filter-title">
-            <h2 id="people-group-filter-title">Группы</h2>
+            <details class="roster-group-picker" data-group-picker open>
+            <summary><span id="people-group-filter-title">Фильтр по группе</span><span class="roster-current-group">{% if group_id %}{% for group in groups %}{% if group.id == group_id %}{{ group.name }}{% endif %}{% endfor %}{% else %}Все ученики{% endif %}</span></summary>
             <nav aria-label="Фильтр по группе">
                 <a href="{{ all_groups_url }}"{% if not group_id %} aria-current="page"{% endif %}>
                     {% include "people_icon.html" with icon="group" %}<span>Все ученики</span><small>{{ total }}</small>
@@ -31,7 +33,7 @@
                 {% for group in groups %}<a href="{{ group.filter_url }}"{% if group_id == group.id %} aria-current="page"{% endif %}>
                     {% include "people_icon.html" with icon="group" %}<span>{{ group.name }}</span><small>{{ group.member_count }}</small>
                 </a>{% endfor %}
-            </nav>
+            </nav></details>
         </aside>
         {% endif %}
         <section class="people-roster-list" aria-label="Список учеников">
@@ -54,7 +56,7 @@
                         </tr>
                     {% empty %}
                         <tr><td colspan="{% if selected_student %}4{% else %}6{% endif %}" class="people-empty">
-                            {% if query or group_id or subject %}Ученики не найдены. <a class="text-link" href="{% url 'teacher-students' %}">Сбросить фильтры</a>
+                            {% if query or group_id or subject or status %}Ученики не найдены. <a class="text-link" href="{% url 'teacher-students' %}">Сбросить фильтры</a>
                             {% else %}Пригласите ученика, чтобы он появился в списке.{% endif %}
                         </td></tr>
                     {% endfor %}
@@ -86,13 +88,13 @@
                     <div><dt>Логин</dt><dd>{{ selected_student.username|default:"—" }}</dd></div>
                 </dl>
             {% endif %}
-            <a class="button people-open-person" href="{{ selected_student.full_url }}{% if tab != 'overview' %}?tab={{ tab }}{% endif %}">
+            <div class="roster-inspector-actions"><a class="button people-open-person" href="{{ selected_student.full_url }}{% if tab != 'overview' %}?tab={{ tab }}{% endif %}">
                 {% include "people_icon.html" with icon="person-card" %} Открыть карточку ученика
             </a>
-            <a class="secondary-button people-open-person" href="{{ selected_student.full_url }}?tab=journal">Журнал занятий</a>
+            <a class="secondary-button people-open-person" href="{{ selected_student.full_url }}?tab=journal">Журнал занятий</a></div>
         </aside>
         {% endif %}
     </div>
 </div>
 {% endblock %}
-{% block scripts %}{{ block.super }}<script src="{% static 'people-redesign.js' %}" defer></script>{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'people-redesign.js' %}?v=4" defer></script>{% endblock %}

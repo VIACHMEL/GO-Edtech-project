@@ -1,4 +1,4 @@
-<tr data-filter-row data-title="{{ work.worksheet_title }}" data-deadline="{% if delivery.deadline_mixed or work.local_deadline %}dated{% else %}undated{% endif %}"{% if forloop.first %} class="homework-highlight"{% endif %}>
+<tr data-filter-row data-title="{{ work.worksheet_title }}" data-deadline="{% if delivery.deadline_mixed or work.local_deadline %}dated{% else %}undated{% endif %}">
     <td>
         <div class="homework-record"><span class="homework-record-icon">{% include "homework_icon.html" with icon="code" %}</span><div>
             <a href="{{ work.open_url }}">{{ work.worksheet_title }}</a>{% include "homework_subject.html" %}

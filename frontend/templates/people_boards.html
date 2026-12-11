@@ -1,4 +1,4 @@
-{% load tz i18n %}{% language 'ru' %}{% timezone 'Europe/Moscow' %}
+{% load tz i18n %}{% language 'ru' %}{% localtime on %}
 {% if boards %}<div class="people-board-grid">
     {% for board in boards %}
         <article class="people-card people-board">
@@ -12,4 +12,4 @@
         </article>
     {% endfor %}
 </div>{% else %}<p class="people-card people-empty">Сохранённых досок пока нет</p>{% endif %}
-{% endtimezone %}{% endlanguage %}
+{% endlocaltime %}{% endlanguage %}

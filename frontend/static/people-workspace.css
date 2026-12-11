@@ -1,0 +1,109 @@
+/* Rosters, group membership and the account panel share the cabinet's surfaces and type. */
+.people-page .people-filters {row-gap:8px}
+.people-page .people-inspector {padding:16px}
+.people-page .people-inspector-list {list-style:none;padding-inline-start:0}
+.people-page .people-contact-list div {grid-template-columns:minmax(58px,auto) minmax(0,1fr)}
+.roster-inspector-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.roster-inspector-actions .people-open-person {margin:0;justify-content:center;line-height:1.35}
+.people-page .people-group-filter h2 {font-size:15px;line-height:1.35;margin:0;padding:4px 8px 10px}
+.people-page .people-group-filter a {min-height:38px;line-height:1.4}
+.people-page .people-group-filter a[aria-current] svg {color:var(--text-primary)}
+.roster-page .people-empty {line-height:1.6}
+.person-facts-grid {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;max-width:1000px;margin-top:18px}
+.person-sheet {min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:clamp(16px,2vw,24px)}
+.person-sheet>header,.group-members-heading {display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.person-sheet>header h2,.group-members-heading h2 {font-size:clamp(1.05rem,1.45vw,1.28rem);line-height:1.25;margin:0}
+.person-sheet>header a,.group-members-heading a {font-size:.875rem}
+.person-sheet dl {margin:0}
+.person-rates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.person-rates dt,.person-directory-list dt,.person-access p {color:var(--text-secondary);font-size:.875rem}
+.person-rates dd {font-size:clamp(1.3rem,2.1vw,1.9rem);line-height:1.3;margin:4px 0 0;font-weight:650;font-variant-numeric:tabular-nums}
+.person-rates dd small {font-size:.95rem;font-weight:500}
+.person-access .people-status {font-size:.8rem}
+.person-access p {line-height:1.5;margin:8px 0 0;overflow-wrap:anywhere}
+.person-access p strong {color:var(--text-primary);font-weight:550}
+.person-directory {grid-column:1/-1}
+.person-directory-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+.person-directory-list>div {border-top:1px solid var(--border);padding-top:10px}
+.person-directory-list dd {font-size:1rem;margin:4px 0 0;overflow-wrap:anywhere}
+.person-directory .people-fields {gap:14px 20px}
+.person-directory .people-field-actions {display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.group-page .people-metrics {grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.4fr);gap:0;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:12px;margin:17px 0 24px}
+.group-page .people-metrics .people-card {border:0;border-radius:0;background:transparent;min-height:0;padding:14px 16px}
+.group-page .people-metrics .people-card+.people-card {border-inline-start:1px solid var(--border)}
+.group-page .people-metrics .people-card>a {width:100%;min-width:0}
+.group-page .people-metrics .people-card>a:hover>span {text-decoration:underline}
+.group-page .people-metrics .people-tile {display:none}
+.group-page .people-metrics strong {margin:2px 0;font-size:clamp(20px,2.2vw,28px)}
+.group-page .people-metrics small {display:block;overflow-wrap:anywhere;font-weight:450}
+.group-page .group-members-heading {margin-bottom:10px}
+.people-dialog .people-member-pick legend small {font-weight:400;color:var(--text-secondary);margin-inline-start:.35em}
+.people-member-pick details summary {display:flex;align-items:center;justify-content:space-between}
+.people-member-pick details[open] summary span {transform:rotate(180deg)}
+.group-member-choices {max-height:14rem;overflow:auto;padding:.35rem 0}
+.people-dialog .group-member-choices label {display:flex;align-items:center;gap:8px;min-height:38px;padding:3px 8px}
+.people-dialog .group-member-choices input[type=checkbox] {width:17px;min-height:17px;height:17px;accent-color:var(--accent);flex:none}
+.people-group-menu>summary {display:grid;place-items:center;min-width:36px;min-height:36px}
+.people-group-card h2 {line-height:1.26}
+.people-group-card header>div {min-width:0}
+.account-workspace.settings-layout {max-width:1040px;grid-template-columns:minmax(155px,204px) minmax(0,1fr)}
+.account-workspace .settings-panel {min-height:0;padding:clamp(18px,2.5vw,30px)}
+.account-workspace .settings-panel>h2 {margin-bottom:12px}
+.account-workspace .settings-identity {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;padding:0 0 18px;margin:4px 0 18px}
+.account-workspace .settings-identity .avatar {grid-row:1/3;align-self:start}
+.account-workspace .settings-identity strong,.account-workspace .account-email {overflow-wrap:anywhere}
+.account-email {grid-column:2;color:var(--text-secondary);font-size:.85rem}
+.account-workspace .settings-form:not(.account-password) {grid-template-columns:minmax(0,1fr) max-content}
+.account-workspace .settings-form:has(>button:only-child),.account-workspace .settings-form:has(.settings-check) {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start}
+.account-workspace .account-section {margin-top:20px;padding-top:18px;border-top:1px solid var(--border)}
+.account-workspace .account-section:first-of-type {border:0;margin-top:8px;padding-top:0}
+.account-workspace .account-section h3 {margin:0 0 8px;font-size:1.05rem}
+.account-workspace .account-section>p,.account-unavailable-note {max-width:66ch;line-height:1.6;color:var(--text-secondary)}
+.account-workspace .account-zone .settings-timezone {margin:15px 0 0}
+.account-workspace .settings-form.account-password {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start}
+.account-password>div {grid-column:1/-1}
+.account-password small {color:var(--text-secondary);font-size:.78rem}
+.account-workspace .settings-form input,.account-workspace .settings-timezone select {max-width:100%;min-width:0}
+@media (max-width:840px) {
+    .account-workspace.settings-layout {grid-template-columns:minmax(0,1fr);gap:12px}
+    .account-workspace .settings-nav {grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+    .account-workspace .settings-nav a {display:grid;place-items:center;padding:8px 4px;line-height:1.3}
+}
+@media (max-width:680px) {
+    .person-facts-grid {grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+    .person-sheet>header {margin-bottom:12px}
+    .person-directory-list {gap:12px 16px}
+    .group-page .people-metrics {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
+    .group-page .people-metrics .people-card:last-child {grid-column:1/-1;border-inline-start:0;border-top:1px solid var(--border)}
+    .group-page .people-metrics .people-card:last-child a {display:grid;grid-template-columns:1fr auto;align-items:center}
+    .group-page .people-metrics .people-card:last-child small {grid-column:1/-1}
+    .group-page .people-member-table,.group-page .people-member-table tbody {display:block}
+    .group-page .people-member-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+    .group-page .people-member-table tr {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:10px 12px}
+    .group-page .people-member-table tr:first-child {border-top:0}
+    .group-page .people-member-table td {display:block;padding:0}
+    .group-page .people-member-table .people-identity-mobile {display:block}
+    .group-page .people-member-table td:nth-child(2) {display:none}
+    .group-page .people-member-table td.people-member-actions {grid-column:1/-1}
+    .group-page .people-member-table .people-member-actions:empty,.group-page .people-member-table:not(.is-editing) .people-member-actions {display:none}
+    .group-page .people-member-actions form {display:flex;justify-content:flex-end;margin:6px 0 0}
+    .group-page .people-member-actions form button {white-space:normal;overflow-wrap:normal}
+    .account-workspace .settings-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .account-workspace .settings-form.account-password,.account-workspace .settings-form:not(.account-password) {grid-template-columns:minmax(0,1fr);align-items:start}
+    .account-workspace .settings-form a,.account-workspace .settings-form button {justify-self:start}
+}
+@media (max-width:420px) {
+    .person-directory-list {grid-template-columns:minmax(0,1fr);gap:8px}
+    .people-page .people-dialog-title h2 {font-size:1.12rem}
+}
+.roster-group-picker summary {display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;padding:6px 8px 10px;cursor:pointer;font-size:.95rem;font-weight:650}
+.roster-group-picker summary::-webkit-details-marker {display:none}
+.roster-group-picker summary::after {content:"";width:.47rem;height:.47rem;flex:none;border:solid var(--text-secondary);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:3px}
+.roster-group-picker[open] summary::after {transform:rotate(225deg)}
+.roster-current-group {display:none}
+@media (max-width:840px) {
+    .people-page .people-group-filter {padding:2px 6px}
+    .roster-group-picker summary {min-height:44px;padding:8px 4px;line-height:1.35}
+    .roster-group-picker[open] nav {margin-bottom:6px}
+    .roster-current-group {display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-inline-start:auto;font-size:.78rem;font-weight:450;color:var(--text-secondary)}
+}

@@ -14,10 +14,10 @@ from reviews_ui import render_private
 
 
 KINDS = {
-    "note": {"label": "Заметка", "create": "Новая заметка"},
-    "document": {"label": "Документ", "create": "Новый документ"},
-    "table": {"label": "Таблица", "create": "Новая таблица"},
-    "file": {"label": "Учебный файл", "create": "Загрузить файл"},
+    "note": {"label": "Заметка", "create": "Новая заметка", "icon": "edit"},
+    "document": {"label": "Документ", "create": "Новый документ", "icon": "document"},
+    "table": {"label": "Таблица", "create": "Новая таблица", "icon": "grid"},
+    "file": {"label": "Учебный файл", "create": "Загрузить файл", "icon": "attach"},
 }
 PAGE_SIZE = 20
 MAX_ID_LENGTH = 19

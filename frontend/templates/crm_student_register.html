@@ -1,0 +1,41 @@
+<section class="crm-records crm-register" aria-labelledby="student-register-title">
+    <header class="crm-records-head">
+        <div class="crm-register-title">
+            <h2 id="student-register-title">Мои ученики <small>{{ crm_student_count }}</small></h2>
+            <p>Тариф ученика, проведённые уроки по записям CRM и остаток предоплаты.</p>
+        </div>
+        <label class="crm-search" data-row-filter="crm-students">{% include "crm_icon.html" with icon="search" %}<input type="search" data-row-search aria-label="Поиск ученика на странице" placeholder="Найти ученика"></label>
+        <a class="crm-control is-green" href="{{ student_new_url }}">{% include "crm_icon.html" with icon="plus" %} Новая карточка</a>
+    </header>
+    <div class="crm-table">
+        <table aria-label="Ученики CRM" data-row-table="crm-students">
+            <thead><tr><th scope="col">Ученик</th><th scope="col">Как платит ученик<small>Тариф и длительность урока</small></th><th scope="col">Проведено уроков<small>{{ start|date:"d.m" }} — {{ end|date:"d.m.Y" }}</small></th><th scope="col">Оплачено вперёд<small>На {{ end|date:"d.m.Y" }}</small></th><th scope="col">Действия</th></tr></thead>
+            <tbody>{% for student in students %}
+                <tr data-filter-row>
+                    <td>{% include "crm_person.html" with person=student %}</td>
+                    <td data-label="Как платит"><div>
+                        {% if student.billing == "package" and student.package_lessons %}Пакет на {{ student.package_lessons }} урок{{ student.package_ending }}{% else %}{{ student.billing_label }}{% endif %}
+                        <small class="crm-detail">{% if student.rate %}{{ student.rate }}/ч{% else %}Ставка не указана{% endif %}{% if student.lesson_minutes %} · {{ student.lesson_minutes }} мин{% endif %}</small>
+                    </div></td>
+                    <td data-label="Проведено уроков"><div>
+                        {% if student.has_activity %}{{ student.lessons }} зан. · {{ student.period_hours }}{% else %}Нет данных{% endif %}
+                        {% if student.last_crm_date %}<small class="crm-detail">Последний урок: {{ student.last_crm_date }}</small>{% endif %}
+                    </div></td>
+                    <td data-label="Оплачено вперёд"><div>{% if student.has_activity %}{% include "crm_advance.html" with item=student %}{% else %}Нет данных{% endif %}</div></td>
+                    <td class="crm-register-actions"><details class="crm-row-menu crm-dropdown">
+                        <summary aria-label="Действия: {{ student.name }}">{% include "crm_icon.html" with icon="more" %}</summary>
+                        <ul class="crm-popup">
+                            <li><a href="{{ student.payment_url }}">Добавить оплату</a></li>
+                            <li><a href="{{ student.card_url }}">Карточка и условия оплаты</a></li>
+                            <li><a href="{{ student.journal_url }}#crm-ledger">Учёт занятий и оплат</a></li>
+                            {% if student.platform_student_id %}<li><a href="{% url 'teacher-journal-student' student.platform_student_id %}">Учебный журнал</a></li>{% endif %}
+                        </ul>
+                    </details></td>
+                </tr>
+            {% empty %}<tr><td colspan="5">Карточек пока нет. Создайте первую, чтобы учитывать занятия и оплаты.</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+    {% include "crm_advance_note.html" %}
+    <p data-row-empty="crm-students" class="crm-empty" hidden>На этой странице совпадений нет.</p>
+    {% if next_url %}<p class="crm-table-note"><a class="crm-control" href="{{ next_url }}">Следующая страница</a></p>{% endif %}
+</section>

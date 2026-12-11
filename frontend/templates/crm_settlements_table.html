@@ -1,0 +1,30 @@
+<table aria-label="Расчёты с учениками" data-row-table="crm-entries">
+    <thead><tr>
+        <th scope="col">Ученик</th><th scope="col">Ученик заплатил<small>За выбранный период</small></th>
+        <th scope="col">Стоимость проведённых уроков<small>За тот же период</small></th>
+        <th scope="col">Аванс или долг<small>На {{ end|date:"d.m.Y" }}</small></th><th scope="col">Действия</th>
+    </tr></thead>
+    <tbody>{% for item in payment_rows %}
+        <tr data-filter-row>
+            <td>{% include "crm_person.html" with person=item %}</td>
+            <td data-label="Ученик заплатил"><div>{{ item.paid_display }}{% if item.last_paid_on %}<small class="crm-detail">Последний платёж {{ item.last_paid_on }}</small>{% endif %}</div></td>
+            <td data-label="Стоимость уроков"><div>{{ item.charge_display }}{% if item.held %}<small class="crm-detail">Проведено: {{ item.held }} зан.</small>{% endif %}</div></td>
+            <td data-label="Аванс или долг" class="crm-total-cell"><div>
+                <strong class="crm-balance-tag {% if item.balance > 0 %}is-credit{% elif item.balance < 0 %}is-due{% endif %}">{% if item.balance > 0 %}Внесено вперёд: {{ item.closing_amount }}{% elif item.balance < 0 %}Не оплачено: {{ item.closing_amount }}{% else %}Всё оплачено{% endif %}</strong>
+                <details class="crm-reckoning"><summary>Из чего сложилась сумма</summary>
+                    <dl>
+                        <div><dt>Баланс на начало · {{ start|date:"d.m" }}</dt><dd>{{ item.opening_display }}</dd></div>
+                        <div><dt>Ученик заплатил</dt><dd>+{{ item.paid_display }}</dd></div>
+                        <div><dt>Стоимость уроков</dt><dd>−{{ item.charge_display }}</dd></div>
+                        <div><dt>Баланс на конец · {{ end|date:"d.m" }}</dt><dd>{{ item.closing_display }}</dd></div>
+                    </dl>
+                    <a href="{{ item.journal_url }}">Посмотреть операции</a>
+                </details>
+            </div></td>
+            <td class="crm-register-actions"><details class="crm-row-menu crm-dropdown">
+                <summary aria-label="Действия: {{ item.name }}">{% include "crm_icon.html" with icon="more" %}</summary>
+                <ul class="crm-popup"><li><a href="{{ item.add_url }}">Добавить оплату</a></li><li><a href="{{ item.journal_url }}">Все операции</a></li><li><a href="{{ item.payments_url }}">История оплат</a></li></ul>
+            </details></td>
+        </tr>
+    {% empty %}<tr><td colspan="5">За выбранный период не было оплат и начислений. Переходящих остатков тоже нет.</td></tr>{% endfor %}</tbody>
+</table>

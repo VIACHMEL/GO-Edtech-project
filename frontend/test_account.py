@@ -6,9 +6,58 @@ import backend_client as backend
 
 
 class AccountPagesTests(SimpleTestCase):
-    def test_telegram_login_page_is_gone(self):
-        self.assertEqual(self.client.get("/login/telegram/").status_code, 404)
-        self.assertNotContains(self.client.get("/login/"), "Войти через Telegram")
+    @patch("backend_client.get_json")
+    def test_bot_login_is_browser_bound_and_rotates_session(self, api):
+        self.assertContains(self.client.get("/login/"), "Войти через Telegram")
+        ticket = "T" * 48
+        secret = "1" * 64
+        url = f"https://t.me/fixture_bot?start=signin_{ticket}"
+        api.return_value = {"ticket": ticket, "browser_secret": secret, "url": url, "label": "AA-0123"}
+        started = self.client.post("/login/telegram/", {"action": "start"}, HTTP_ACCEPT="application/json")
+        self.assertEqual(started.json()["url"], url)
+        self.assertNotContains(started, secret)
+        cookie = started.cookies["edtech_tg_login"]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Strict")
+        self.assertEqual(cookie["path"], "/login/telegram/")
+        api.return_value = {"ticket": ticket, "state": "pending", "url": url, "label": "AA-0123"}
+        waiting = self.client.get(started.json()["wait_url"])
+        self.assertContains(waiting, "AA-0123")
+        self.assertNotContains(waiting, secret)
+        self.assertEqual(waiting["Cache-Control"], "no-store")
+        api.assert_called_with("/api/v1/auth/telegram/status", method="POST",
+                               data={"ticket": ticket, "browser_secret": secret, "finish": False})
+        api.return_value = {"token": "new-session", "role": "teacher"}
+        checked = self.client.post("/login/telegram/", {"action": "check", "ticket": ticket})
+        self.assertRedirects(checked, "/teacher/", fetch_redirect_response=False)
+        self.assertEqual(checked.cookies["go_session"].value, "new-session")
+        self.assertTrue(checked.cookies["go_session"]["httponly"])
+        self.assertEqual(checked.cookies["edtech_tg_login"]["max-age"], 0)
+
+    @patch("backend_client.get_json")
+    def test_bot_login_cannot_finish_without_original_browser_cookie(self, api):
+        result = self.client.post("/login/telegram/", {"action": "check", "ticket": "T"*48, "browser_secret": "from-form"})
+        self.assertContains(result, "Начать", status_code=400)
+        self.assertNotIn("go_session", result.cookies)
+        api.assert_not_called()
+
+    @patch("backend_client.get_json")
+    def test_bot_login_start_requires_csrf(self, api):
+        from django.test import Client
+        protected = Client(enforce_csrf_checks=True)
+        self.assertEqual(protected.post("/login/telegram/", {"action": "start"}).status_code, 403)
+        api.assert_not_called()
+
+    @patch("backend_client.get_json")
+    def test_setting_requires_explicit_account_owner_action(self, api):
+        self.client.cookies["go_session"] = "student-session"
+        api.side_effect = [{"role": "student"}, {"token": "rotated"}]
+        result = self.client.post("/settings/?section=security", {"action": "telegram-login-setting",
+                                  "enabled": "yes", "current_password": "fixture-password"})
+        self.assertEqual(result.status_code, 302)
+        self.assertEqual(result.cookies["go_session"].value, "rotated")
+        api.assert_any_call("/api/v1/me/telegram/login-setting", "student-session", "POST",
+                            {"enabled": True, "password": "fixture-password"})
 
     @patch("backend_client.get_json")
     def test_telegram_notifications_open_bot_without_widget(self, api):
