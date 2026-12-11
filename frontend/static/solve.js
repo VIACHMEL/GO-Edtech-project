@@ -33,6 +33,7 @@ let focusedMode = "reader";
 const answers = {};
 const savedAnswers = new Map();
 const revisions = new Map();
+const lessonVerdicts = new Map();
 
 for (const task of variant.tasks) {
     answers[task.id] = task.answer_text;
@@ -43,7 +44,7 @@ function answerStatus(message, tone = "quiet") {
     solveStatus.textContent = message;
     solveStatus.dataset.tone = tone;
 }
-answerStatus(canAnswer ? "Изменений нет" : "Только просмотр");
+answerStatus(canAnswer && variant.lesson_id ? "При переходе ответ сохранится" : canAnswer ? "Изменений нет" : "Только просмотр");
 function unsavedAnswers() {
     return variant.tasks.some(task => answers[task.id] !== savedAnswers.get(task.id));
 }
@@ -140,12 +141,16 @@ function updateNavigator() {
         const index = Number(button.dataset.taskIndex);
         const task = variant.tasks[index];
         const answered = hasAnswer(task);
-        button.disabled = false;
         button.classList.toggle("answered", answered);
         button.classList.toggle("current", index === currentIndex);
         const saved = answers[task.id] === savedAnswers.get(task.id);
-        button.querySelector(".task-nav-state").textContent =
-            answered ? (saved ? "Ответ сохранён" : "Ответ введён") : "Не отвечено";
+        const verdict = lessonVerdicts.get(task.id);
+        const label = verdict === "correct" ? "Верный ответ" : verdict === "incorrect" ? "Неверный ответ"
+            : answered ? (saved ? "Ответ сохранён" : "Ответ введён") : "Не отвечено";
+        button.querySelector(".task-nav-state").textContent = label;
+        button.title = label;
+        if (verdict) button.dataset.verdict = verdict;
+        else delete button.dataset.verdict;
         if (index === currentIndex) button.setAttribute("aria-current", "step");
         else button.removeAttribute("aria-current");
     }
@@ -174,6 +179,8 @@ async function refreshLessonAnswers() {
             answers[task.id] = answer?.text ?? "";
             savedAnswers.set(task.id, answers[task.id]);
             task.photo_urls = answer?.photo_urls ?? [];
+            if (answer?.verdict === "correct" || answer?.verdict === "incorrect") lessonVerdicts.set(task.id, answer.verdict);
+            else lessonVerdicts.delete(task.id);
         }
         const currentAnswer = answers[currentTask.id];
         if (answerInput.value !== currentAnswer) answerInput.value = currentAnswer;
@@ -240,18 +247,42 @@ function showTask(index) {
     answerInput.value = answers[task.id] || "";
     answerInput.readOnly = !canAnswer;
     answerInput.disabled = busy;
-    previousButton.disabled = index === 0;
     nextButton.textContent = index === variant.tasks.length - 1 && canAnswer ? "Сдать вариант" : "Следующее задание";
-    nextButton.disabled = index === variant.tasks.length - 1 && !canAnswer;
     updateNavigator();
+    updateControls();
     updateView();
     boardContainer.dataset.currentIndex = index;
     boardContainer.dispatchEvent(new Event("solve:task-changed"));
     reader.scrollTop = 0;
 }
 
-function navigateToTask(index) {
+async function navigateToTask(index) {
+    if (busy) return;
     const fromAnswer = compactLayout.matches && focusedMode === "answer" && index !== currentIndex;
+    const task = variant.tasks[currentIndex];
+    if (index !== currentIndex && variant.lesson_id && canAnswer && answers[task.id] !== savedAnswers.get(task.id)) {
+        const trigger = document.activeElement;
+        let failed = false;
+        busy = true;
+        updateControls();
+        answerStatus("Сохраняем ответ…", "pending");
+        try {
+            await saveTaskAnswer(task);
+            answerStatus("Ответ сохранён", "saved");
+        } catch (error) {
+            failed = true;
+            // Return to the draft even if the answer dock was hidden on a phone.
+            focusedMode = compactLayout.matches ? "answer" : "reader";
+            updateView();
+            answerStatus(error instanceof TypeError ? "Нет связи. Ответ остался здесь. Повторите переход." : error.message, "error");
+            return;
+        } finally {
+            busy = false;
+            updateControls();
+            if (failed) answerInput.focus();
+            else if (!fromAnswer && trigger?.matches("[data-task-index], #solve-next, #solve-previous")) trigger.focus({preventScroll: true});
+        }
+    }
     showTask(index);
     if (fromAnswer && index === currentIndex) {
         focusedMode = "reader";
@@ -264,7 +295,8 @@ function navigateToTask(index) {
 
 answerInput.addEventListener("input", function () {
     answers[variant.tasks[currentIndex].id] = answerInput.value;
-    answerStatus(unsavedAnswers() ? "Не сохранено" : "Изменений нет", unsavedAnswers() ? "pending" : "quiet");
+    const dirty = unsavedAnswers();
+    answerStatus(dirty ? (variant.lesson_id ? "Сохранится при переходе" : "Не сохранено") : "Изменений нет", dirty ? "pending" : "quiet");
     updateNavigator();
 });
 for (const button of document.querySelectorAll("[data-task-index]")) {
@@ -298,7 +330,7 @@ async function attemptRequest(path, body, query = "") {
             throw new Error(data.error);
         }
         const message = response.status === 409
-            ? "Попытка или ответ изменились. Обновите страницу перед сохранением."
+            ? "Попытка или ответ изменились. Скопируйте свой текст, затем обновите страницу."
             : [401, 403, 404].includes(response.status)
                 ? "Сеанс изменился или доступ потерян. Войдите в нужный аккаунт в другой вкладке и повторите. Введённый текст остался здесь."
                 : "Не удалось сохранить данные. Попробуйте ещё раз.";
@@ -325,7 +357,10 @@ function updateControls() {
     answerInput.readOnly = !canAnswer;
     answerInput.disabled = busy;
     if (photoInput) photoInput.disabled = !canAnswer || busy;
-    saveAnswersButton.disabled = !canAnswer || busy;
+    if (saveAnswersButton) saveAnswersButton.disabled = !canAnswer || busy;
+    previousButton.disabled = busy || currentIndex === 0;
+    nextButton.disabled = busy || (currentIndex === variant.tasks.length - 1 && !canAnswer);
+    for (const button of document.querySelectorAll("[data-task-index]")) button.disabled = busy;
     finishButton.disabled = !canAnswer || busy;
     document.getElementById("solve-confirm").disabled = busy;
     document.getElementById("solve-continue").disabled = busy;
@@ -362,7 +397,7 @@ photoInput?.addEventListener("change", async function () {
     }
 });
 
-saveAnswersButton.addEventListener("click", async function () {
+saveAnswersButton?.addEventListener("click", async function () {
     if (busy || !canAnswer) return;
     busy = true;
     updateControls();

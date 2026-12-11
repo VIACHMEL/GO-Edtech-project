@@ -98,6 +98,10 @@ def lesson_answers(request, lesson, attempt):
             "id": answer["worksheet_item_id"],
             "text": answer["text"],
             "photo_urls": answer_photo_urls(attempt, answer["worksheet_item_id"], answer.get("data")),
+            # Go determines correctness from the frozen task and its grading mode.
+            # A photo without a text answer has nothing to compare automatically.
+            "verdict": {1: "correct", 0: "incorrect"}.get(answer.get("live_state"))
+            if answer["text"].strip() else None,
         } for answer in saved]})
     except backend.BackendError as error:
         response = JsonResponse({"error": error.message}, status=error.status)

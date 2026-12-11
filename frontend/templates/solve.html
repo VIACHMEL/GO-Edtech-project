@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ variant.title }} · GO</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'solve.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'solve.css' %}?v=6">
     <link rel="stylesheet" href="{% static 'december-workflow.css' %}?v=1">
 </head>
 <body class="solve-page">
@@ -25,10 +25,11 @@
     <main class="solve-main" id="solve-main" tabindex="-1">
         <div class="solve-toolbar">
             <p class="solve-mobile-position" id="solve-position" aria-live="polite"></p>
-            <nav class="task-navigator" aria-label="Задания варианта">
+            <nav class="task-navigator{% if variant.lesson_id %} lesson-task-navigator{% endif %}" aria-label="Задания варианта">
                 {% for task in variant.tasks %}
                     <button class="task-nav-button" type="button" data-task-index="{{ forloop.counter0 }}" disabled>
                         <span>{{ forloop.counter }}</span>
+                        {% if variant.lesson_id and variant.is_teacher %}<span class="task-verdict-icon" aria-hidden="true"></span>{% endif %}
                         <span class="task-nav-state visually-hidden">Не отвечено</span>
                     </button>
                 {% endfor %}
@@ -97,7 +98,7 @@
                 </div>
                 <div class="solve-controls">
                     <button class="secondary-button" id="solve-previous" type="button" disabled>Назад</button>
-                    <button class="secondary-button" id="solve-save" type="button" disabled{% if not variant.can_answer %} hidden{% endif %}>{% if variant.lesson_id %}Сохранить ответ{% else %}Сохранить черновик{% endif %}</button>
+                    {% if not variant.lesson_id and variant.can_answer %}<button class="secondary-button" id="solve-save" type="button" disabled>Сохранить черновик</button>{% endif %}
                     <button class="button" id="solve-next" type="button" disabled>Следующее задание</button>
                 </div>
             </div>
@@ -117,7 +118,7 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=8" defer></script>
+    <script src="{% static 'solve.js' %}?v=9" defer></script>
     {% if board_version %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}?v={{ board_version }}"></script>
     {% endif %}
