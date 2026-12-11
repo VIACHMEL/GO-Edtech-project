@@ -61,7 +61,7 @@ function updateView() {
     workspace.hidden = answerOnly;
     reader.hidden = boardOnly || answerOnly;
     boardPanel.hidden = !hasBoard || (!split && !boardOnly);
-    answerPanel.hidden = compact && !answerOnly;
+    answerPanel.hidden = boardOnly || (compact && !answerOnly);
     divider.hidden = !split;
     for (const button of modeButtons) {
         const mode = button.dataset.solveMode;
@@ -134,7 +134,8 @@ function showPhotos(task) {
 }
 
 function updateNavigator() {
-    position.textContent = "Задание " + (currentIndex + 1) + " из " + variant.tasks.length;
+    position.textContent = "В варианте: " + (currentIndex + 1) + " из " + variant.tasks.length +
+        (variant.tasks[currentIndex]?.exam_number ? " · В экзамене: № " + variant.tasks[currentIndex].exam_number : "");
     for (const button of document.querySelectorAll("[data-task-index]")) {
         const index = Number(button.dataset.taskIndex);
         const task = variant.tasks[index];
@@ -205,7 +206,7 @@ function showTask(index) {
     taskKind.textContent = [task.topic, task.kind].filter(Boolean).join(" · ");
     taskKind.hidden = !taskKind.textContent;
     taskTitle.textContent = !task.title || /^Позиция\s+\d+$/i.test(task.title)
-        ? "Задание №" + (index + 1) : task.title;
+        ? task.exam_number ? "Экзаменационное задание № " + task.exam_number : "Условие задания" : task.title;
     // condition_html генерирует Go из разрешённых тегов и локальных ссылок.
     if (task.condition_html) {
         prompt.innerHTML = task.condition_html;

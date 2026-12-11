@@ -96,3 +96,9 @@ document.querySelectorAll("[data-group-picker]").forEach((picker) => {
     compact.addEventListener("change", changeLayout);
     changeLayout();
 });
+const note = document.querySelector("#student-note");
+if (note) {
+    const status = note.form.querySelector("[data-note-state]");
+    const saved = status.textContent;
+    note.addEventListener("input", () => { status.textContent = note.value === note.defaultValue ? saved : "Есть несохранённые изменения"; });
+}

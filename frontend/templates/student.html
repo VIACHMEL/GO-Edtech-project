@@ -57,7 +57,7 @@
             </section>
         </div>
     </div>
-    <details class="study-invite">
+    <details class="study-invite" id="student-invite"{% if invite %} open{% endif %}>
         <summary>{% include "reference_icon.html" with icon="users" %} Принять приглашение</summary>
         <p>Если преподаватель прислал одноразовый код, введите его здесь, чтобы подключить этот аккаунт.</p>
         <form class="review-form" method="post" action="{% url 'student-accept-invitation' %}">

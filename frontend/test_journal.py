@@ -64,7 +64,7 @@ class JournalTests(SimpleTestCase):
         response = self.client.post("/teacher/students/9/?tab=journal", {
             "action": "student", "revision": 0, "weekly_hours": "2,5", "rate": "1800.50",
         })
-        self.assertRedirects(response, "/teacher/students/9/?tab=journal", fetch_redirect_response=False)
+        self.assertRedirects(response, "/teacher/students/9/?tab=journal&saved=student", fetch_redirect_response=False)
         api.assert_called_with("/api/v1/teacher/journal/9", "session", "PUT", {
             "expected_revision": 0, "weekly_minutes": 150, "weekly_plan": "", "rate_kopecks": 180050,
         })

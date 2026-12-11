@@ -162,6 +162,15 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		return
 	}
 	query := r.URL.Query()
+	if query.Get("view") == "availability" {
+		numbers, err := store.CatalogAvailability(r.Context())
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, map[string]any{"numbers": numbers})
+		return
+	}
 	if query.Get("view") == "oge-subtypes" {
 		options, err := store.ListOGEMathSubtypeOptions(r.Context())
 		if err != nil {
@@ -194,6 +203,7 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 	catalog := query.Get("view") == "catalog"
 	var tasks []*db.Task
 	var nextBeforeID *int64
+	var total int
 	var subtypes []string
 	var subtypeOptions []db.OGEMathSubtypeOption
 	if catalog {
@@ -207,6 +217,18 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		switch difficulty {
 		case "", "base", "advanced", "high", "unknown":
 		default:
+			sendError(w, db.ErrValidation)
+			return
+		}
+		filter.Search = strings.TrimSpace(query.Get("q"))
+		if keys := query.Get("topic_keys"); filter.Search != "" && keys != "" {
+			if len(keys) > 4096 {
+				sendError(w, db.ErrValidation)
+				return
+			}
+			filter.TopicKeys = strings.Split(keys, ",")
+		}
+		if utf8.RuneCountInString(filter.Search) > 160 {
 			sendError(w, db.ErrValidation)
 			return
 		}
@@ -235,7 +257,7 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 		}
 		var page db.TaskCatalogPage
 		page, err = store.ListTaskCatalog(r.Context(), filter, exactID, beforeID)
-		tasks, nextBeforeID = page.Tasks, page.NextBeforeID
+		tasks, nextBeforeID, total = page.Tasks, page.NextBeforeID, page.Total
 		if err == nil && exactID == 0 && filter.Subject == "math" && exam == "oge" {
 			subtypes, err = store.ListOGEMathSubtypes(r.Context(), filter.TaskNumber)
 		}
@@ -253,12 +275,13 @@ func teacherTasks(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 	}
 	if catalog {
 		sendJSON(w, 200, struct {
+			Total          int                       `json:"total"`
 			Tasks          []map[string]any          `json:"tasks"`
 			NextBeforeID   *int64                    `json:"next_before_id"`
 			Subtypes       []string                  `json:"subtypes,omitempty"`
 			SubtypeOptions []db.OGEMathSubtypeOption `json:"subtype_options,omitempty"`
 			TaskNumber     int                       `json:"task_number,omitempty"`
-		}{Tasks: result, NextBeforeID: nextBeforeID, Subtypes: subtypes, SubtypeOptions: subtypeOptions, TaskNumber: filter.TaskNumber})
+		}{Tasks: result, Total: total, NextBeforeID: nextBeforeID, Subtypes: subtypes, SubtypeOptions: subtypeOptions, TaskNumber: filter.TaskNumber})
 		return
 	}
 	sendJSON(w, 200, result)

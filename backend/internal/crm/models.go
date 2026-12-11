@@ -79,6 +79,7 @@ type Summary struct {
 	TotalStudents         int64             `json:"total_students"`
 	StudentActivity       []StudentActivity `json:"student_activity"`
 	ExpenseCategories     []ExpenseCategory `json:"expense_categories"`
+	CategorySuggestions   []string          `json:"category_suggestions,omitempty"`
 }
 
 type WeeklyTotals struct {

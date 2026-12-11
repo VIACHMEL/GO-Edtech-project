@@ -167,13 +167,30 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 				key := "image_" + strconv.Itoa(imageNumber)
 				if image, ok := images[key]; ok {
 					usedImages[image.URL] = true
-					alt := image.Name
+					kind := conditionImageClass(n)
+					alt := "Иллюстрация к заданию"
+					if strings.Contains(kind, "task-formula") {
+						alt = "Формула из условия"
+					}
+					w, h := 0, 0
 					for _, attribute := range n.Attr {
-						if attribute.Key == "alt" && attribute.Val != "" {
-							alt = attribute.Val
+						switch attribute.Key {
+						case "alt":
+							value := strings.TrimSpace(attribute.Val)
+							if value != "" && value != "pic" && value != "image" {
+								alt = value
+							}
+						case "width":
+							w, _ = strconv.Atoi(attribute.Val)
+						case "height":
+							h, _ = strconv.Atoi(attribute.Val)
 						}
 					}
-					fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy" class="%s">`, html.EscapeString(image.URL), html.EscapeString(alt), conditionImageClass(n))
+					size := ""
+					if w > 0 && h > 0 && w <= 8192 && h <= 8192 {
+						size = fmt.Sprintf(` width="%d" height="%d"`, w, h)
+					}
+					fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy" class="%s"%s>`, html.EscapeString(image.URL), html.EscapeString(alt), kind, size)
 				} else {
 					out.WriteString("<span>[Изображение недоступно]</span>")
 				}
@@ -223,7 +240,7 @@ func PresentCondition(condition db.TaskCondition, urlPrefix string) TaskPresenta
 	render(document)
 	for _, m := range result.Materials {
 		if m.Inline && !usedImages[m.URL] {
-			fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy" class="task-figure">`, html.EscapeString(m.URL), html.EscapeString(m.Name))
+			fmt.Fprintf(&out, `<img src="%s" alt="%s" loading="lazy" class="task-figure">`, html.EscapeString(m.URL), "Иллюстрация к заданию")
 		}
 	}
 	result.HTML = strings.TrimSpace(out.String())

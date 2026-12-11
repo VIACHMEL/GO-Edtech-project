@@ -217,6 +217,11 @@ def chart_activity(params, token, student_id, navigation, content, today):
         "next": "?" + urlencode({**common, "month": month_key(next_month), **({"activity": "week"} if weekly else {})}) + "#stats-activity",
     }
     week_nav = dict(month_nav)
+    if weekly:
+        week_nav = {
+            "back": "?" + urlencode({**common, "month": month_key(previous), "activity": "week", "week": (monthrange(previous.year, previous.month)[1] - 1) // 7 + 1}) + "#stats-volume",
+            "next": "?" + urlencode({**common, "month": month_key(next_month), "activity": "week", "week": 1}) + "#stats-volume",
+        }
     if weekly and week > 1:
         week_nav["back"] = "?" + urlencode({**common, "month": month_key(month), "activity": "week", "week": week - 1}) + "#stats-volume"
     if weekly and week < max_week:
@@ -226,10 +231,11 @@ def chart_activity(params, token, student_id, navigation, content, today):
         for day in row:
             count = counts.get(day, 0)
             level = int(count > 0) + int(count > 5) + int(count > 10) + int(count > 20)
-            days.append({"day": day, "count": count, "level": level})
+            days.append({"date": month.replace(day=day) if day else None, "day": day, "count": count, "level": level})
     return {"days": days, "month": MONTHS[month.month - 1], "year": month.year,
             "key": month_key(month), "month_nav": month_nav, "week_nav": week_nav,
-            "controls": common, "weekly": weekly, "bars": bars, "axis": range(ceiling, -1, -step),
+            "controls": common, "weekly": weekly,
+            "volume_period": f"{month.replace(day=first):%d.%m}–{month.replace(day=last):%d.%m.%Y}" if weekly else f"{MONTHS[month.month-1]} {month.year}", "bars": bars, "axis": range(ceiling, -1, -step),
             "week_url": "?" + urlencode({**common, "month": month_key(month), "activity": "week"}) + "#stats-volume",
             "month_url": "?" + urlencode({**common, "month": month_key(month)}) + "#stats-volume"}
 
@@ -251,7 +257,7 @@ def card_statistics(params, token, student_id=None):
     if all_time:
         navigation["period"] = "all"
     section = params.get("stat_view", "works" if params.get("cursor") else "summary")
-    sections = {"summary": "Обзор", "works": "Работы", "topics": "По номерам", "trend": "Динамика"}
+    sections = {"summary": "Обзор", "works": "История сдач", "topics": "По номерам", "trend": "Динамика"}
     if section not in sections:
         section = "summary"
     if section != "summary":
@@ -285,7 +291,10 @@ def card_statistics(params, token, student_id=None):
     cards = []
     for label, value, prior, unit, icon in metrics:
         delta = value - prior if value is not None and prior is not None else None
-        cards.append({"label": label, "value": f"{value}{unit}" if value is not None else "—", "icon": icon,
+        changed = {"target": ("Результат вырос", "Результат снизился"), "clock": ("Просрочка выросла", "Просрочка снизилась"),
+                   "clipboard": ("Проверено больше работ", "Проверено меньше работ"), "layers": ("Выполнено больше заданий", "Выполнено меньше заданий")}
+        cards.append({"label": label, "meaning": changed[icon][0 if delta and delta > 0 else 1],
+                      "tone": "neutral" if icon in ("clipboard", "layers") else "good" if bool(delta and delta > 0) != (icon == "clock") else "poor", "value": f"{value}{unit}" if value is not None else "—", "icon": icon,
                       "delta": f"{delta:+d}" + (" п.п." if unit else "") if delta else "",
                       "direction": "up" if delta and delta > 0 else "down"})
     topics = []

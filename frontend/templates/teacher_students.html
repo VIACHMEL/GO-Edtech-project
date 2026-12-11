@@ -1,5 +1,5 @@
 {% extends "teacher_base.html" %}
-{% load static %}
+{% load static tz %}
 {% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% endblock %}
 {% block content %}
 <div class="people-page roster-page">
@@ -8,7 +8,7 @@
         <a class="button" href="{% url 'teacher-invite' %}"><span aria-hidden="true">＋</span> Пригласить ученика</a>
     </div>
     <form class="people-filters" method="get" action="{% url 'teacher-students' %}" role="search" data-people-filters>
-        {% if group_id %}<input type="hidden" name="group" value="{{ group_id }}">{% endif %}
+        {% if group_id %}{% if not selected_student %}<input type="hidden" name="group" value="{{ group_id }}">{% endif %}{% endif %}
         <div class="people-search">
             <button type="submit" aria-label="Найти"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></svg></button>
             <input type="search" name="q" value="{{ query }}" placeholder="Имя, логин или Telegram" aria-label="Имя, логин или Telegram">
@@ -19,6 +19,8 @@
         <select name="status" class="people-filter-select" aria-label="Статус">
             <option value="">Статус · все</option><option value="active"{% if status %} selected{% endif %}>Активные</option>
         </select>
+        {% if selected_student %}<label class="roster-field">Группа<select name="group" class="people-filter-select"><option value="">Все ученики</option>{% for group in groups %}<option value="{{ group.id }}"{% if group.id == group_id %} selected{% endif %}>{{ group.name }}</option>{% endfor %}</select></label>{% endif %}
+        <label class="roster-field">На странице<select name="size" class="people-filter-select">{% for value in sizes %}<option value="{{ value }}"{% if value == size %} selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
         <noscript><button type="submit" class="secondary-button">Применить</button></noscript>
     </form>
     <div class="people-roster{% if selected_student %} with-person{% endif %}">
@@ -40,7 +42,7 @@
             <div class="people-card people-table-frame">
                 <table class="people-table roster-table">
                     <thead><tr><th scope="col">Ученик</th>
-                        {% if not selected_student %}<th scope="col" class="people-login">Логин</th><th scope="col" class="people-telegram">Telegram</th>{% endif %}
+                        {% if show_contacts %}<th scope="col" class="people-login">Логин / Telegram</th>{% endif %}
                         {% if selected_student %}<th scope="col" class="people-group">Группа</th><th scope="col" class="people-grade">Класс</th>
                         {% else %}<th scope="col" class="people-grade">Класс</th><th scope="col" class="people-group">Группа</th>{% endif %}
                         <th scope="col" class="people-state">Статус</th>
@@ -49,7 +51,7 @@
                     {% for student in students %}
                         <tr data-people-row{% if student.id == selected_student.id %} class="people-selected"{% endif %}>
                             <td>{% include "people_identity.html" with student=student url=student.url %}</td>
-                            {% if not selected_student %}<td class="people-login">{{ student.username|default:"—" }}</td><td class="people-telegram">{{ student.telegram|default:"—" }}</td>{% endif %}
+                            {% if show_contacts %}<td class="people-login"><span>{{ student.username }}</span><small>{{ student.telegram }}</small>{% if not student.username and not student.telegram %}—{% endif %}</td>{% endif %}
                             {% if selected_student %}<td class="people-group">{{ student.group_label|default:"Без группы" }}</td><td class="people-grade">{{ student.grade_label|default:"—" }}</td>
                             {% else %}<td class="people-grade">{{ student.grade_label|default:"—" }}</td><td class="people-group">{{ student.group_label|default:"Без группы" }}</td>{% endif %}
                             <td class="people-state">{% include "people_status.html" with student=student %}</td>
@@ -63,8 +65,8 @@
                     </tbody>
                 </table>
             </div>
-            {% if not selected_student and students %}<div class="people-pagination">
-                <p role="status">Показано {{ shown }} из {{ matched }}</p>
+            {% if students %}<div class="people-pagination">
+                <p role="status">Ученики {{ first }}–{{ last }} из {{ matched }}</p>
                 <nav aria-label="Страницы списка">{% if prev_url %}<a class="secondary-button" href="{{ prev_url }}">Назад</a>{% endif %}{% if next_url %}<a class="secondary-button" href="{{ next_url }}">Далее</a>{% endif %}</nav>
             </div>{% endif %}
         </section>
@@ -72,15 +74,17 @@
         <aside class="people-card people-inspector" aria-labelledby="person-title">
             <div class="people-inspector-heading">
                 {% include "people_avatar.html" with student=selected_student %}
-                <div><h2 id="person-title">{{ selected_student.name }}</h2><p>{{ selected_student.grade_label }}{% if selected_student.grade_label and selected_student.group_label %} · {% endif %}{{ selected_student.group_label }}</p></div>
+                <div><p>Кратко об ученике</p><h2 id="person-title">{{ selected_student.name }}</h2><p>{{ selected_student.grade_label }}{% if selected_student.grade_label and selected_student.group_label %} · {% endif %}{{ selected_student.group_label }}</p></div>
                 <a class="secondary-button people-close" href="{{ close_url }}" aria-label="Закрыть карточку">{% include "people_icon.html" with icon="close" %}</a>
             </div>
             {% include "people_tabs.html" with tabs=inspector_tabs label="Сведения об ученике" %}
             {% if tab == "homework" %}
-                <ul class="people-inspector-list">{% for work in works %}<li><a class="text-link" href="{{ work.url }}">{{ work.worksheet_title }}</a></li>{% empty %}<li>Активных работ пока нет</li>{% endfor %}</ul>
+                {% include "people_work_preview.html" %}
             {% elif tab == "boards" %}
-                <ul class="people-inspector-list">{% for board in boards %}<li><a class="text-link" href="{{ board.url }}">{{ board.title }}</a></li>{% empty %}<li>Сохранённых досок пока нет</li>{% endfor %}</ul>
+                <ul class="people-inspector-list">{% for board in boards %}<li><a class="text-link" href="{{ board.url }}">{{ board.title }}</a><small>Обновлена {{ board.updated|localtime|date:"d.m.Y" }}</small></li>{% empty %}<li>Сохранённых досок пока нет</li>{% endfor %}</ul>
             {% else %}
+                <section class="roster-next"><h3>Ближайшее занятие</h3>{% if next_lesson %}<a class="text-link" href="{% url 'teacher-lesson-room' next_lesson.id %}">{{ next_lesson.title }}</a><small>{{ next_lesson.start|localtime|date:"d.m.Y · H:i" }}</small>{% else %}<p>На ближайшие 30 дней занятий нет.</p>{% endif %}</section>
+                <h3 class="roster-section-title">Ближайшие домашние работы</h3>{% include "people_work_preview.html" %}
                 <dl class="people-contact-list">
                     <div><dt>Почта</dt><dd>{{ selected_student.email|default:"—" }}</dd></div>
                     <div><dt>Телефон</dt><dd>{{ selected_student.phone|default:"—" }}</dd></div>
@@ -88,10 +92,10 @@
                     <div><dt>Логин</dt><dd>{{ selected_student.username|default:"—" }}</dd></div>
                 </dl>
             {% endif %}
-            <div class="roster-inspector-actions"><a class="button people-open-person" href="{{ selected_student.full_url }}{% if tab != 'overview' %}?tab={{ tab }}{% endif %}">
-                {% include "people_icon.html" with icon="person-card" %} Открыть карточку ученика
+            <div class="roster-inspector-actions"><a class="button people-open-person" href="{{ selected_student.full_url }}">
+                {% include "people_icon.html" with icon="person-card" %} Полный профиль
             </a>
-            <a class="secondary-button people-open-person" href="{{ selected_student.full_url }}?tab=journal">Журнал занятий</a></div>
+            </div>
         </aside>
         {% endif %}
     </div>

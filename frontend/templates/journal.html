@@ -5,6 +5,7 @@
 {% block content %}
 {% if embedded %}{% include "student_card_header.html" %}{% endif %}
 <div class="ref-journal">
+    {% if notice %}<p class="form-notice" role="status">{{ notice }}</p>{% endif %}
     {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
     {% if not embedded %}
     <header class="journal-heading">
@@ -47,11 +48,12 @@
         <a class="secondary-button" href="?tab=journal">Вернуться к журналу</a>
     </section>
     {% else %}
+    <p class="journal-scope">Итоги показанных занятий на этой странице. Фильтры ниже меняют эти числа.</p>
     <section class="journal-metrics" aria-label="Итоги показанных занятий">
         {% for label, value, tone in metrics %}
         <div data-tone="{{ tone }}">
             {% if tone == "time" %}{% include "reference_icon.html" with icon="clock" %}{% elif tone == "paid" %}{% include "reference_icon.html" with icon="check" %}{% elif tone == "scheduled" %}{% include "reference_icon.html" with icon="layers" %}{% else %}{% include "reference_icon.html" with icon="calendar" %}{% endif %}
-            <strong>{{ value }}{% if tone == "time" %} ч{% endif %}</strong><span>{{ label }}</span>
+            <strong data-journal-metric="{{ tone }}">{{ value }}{% if tone == "time" %} ч{% endif %}</strong><span>{{ label }}</span>
         </div>
         {% endfor %}
     </section>
@@ -62,7 +64,7 @@
             <div class="journal-view-switch" aria-label="Вид журнала">
                 <button type="button" data-journal-view="table" aria-pressed="true">{% include "reference_icon.html" with icon="grid" %} Таблица</button>
                 <button type="button" data-journal-view="calendar" aria-pressed="false">{% include "reference_icon.html" with icon="calendar" %} Календарь</button>
-                <button type="button" data-journal-view="list" aria-pressed="false">{% include "reference_icon.html" with icon="list" %} Список</button>
+                <button type="button" data-journal-view="list" aria-pressed="false">{% include "reference_icon.html" with icon="list" %} Карточки</button>
             </div>
             <div class="journal-filters">
                 <label><span class="visually-hidden">Статус занятия</span><select data-row-field="status"><option value="">Статус: Все</option>{% for value, label in lesson_statuses.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}<option value="in_progress">Идёт урок</option></select></label>
@@ -97,7 +99,7 @@
                 {% if teacher %}<th scope="col"><span class="visually-hidden">Действия</span></th>{% endif %}
             </tr></thead>
             <tbody>{% for row in lessons %}
-                <tr id="lesson-{{ row.id }}" data-filter-row data-status="{{ row.status }}" data-payment="{{ row.payment }}" data-homework="{% if row.homework_id %}yes{% else %}no{% endif %}">
+                <tr id="lesson-{{ row.id }}" data-filter-row data-minutes="{{ row.minutes }}" data-status="{{ row.status }}" data-payment="{{ row.payment }}" data-homework="{% if row.homework_id %}yes{% else %}no{% endif %}">
                     {% if teacher %}<td class="journal-check"><input type="checkbox" name="entry" form="journal-bulk" value="{{ row.id }}:{{ row.revision }}" data-journal-select aria-label="Выбрать занятие «{{ row.title }}»"></td>{% endif %}
                     <td class="journal-date" data-label="Дата и время"><time datetime="{{ row.start|date:'c' }}">{{ row.start|localtime|date:"d.m.Y · H:i" }}</time></td>
                     <th scope="row" data-label="Тема урока">
@@ -113,9 +115,9 @@
                     <td data-label="Материалы">{% include "journal_material_links.html" %}</td>
                     {% if teacher %}<td class="journal-actions-cell">
                         <button type="button" class="journal-edit" popovertarget="edit-lesson-{{ row.id }}" aria-label="Изменить занятие «{{ row.title }}»">⋯</button>
-                        <div class="journal-actions journal-edit-panel" id="edit-lesson-{{ row.id }}" popover>
+                        <div class="journal-actions journal-edit-panel" id="edit-lesson-{{ row.id }}" popover{% if error_lesson == row.id|stringformat:"s" %} data-journal-open{% endif %}>
                             <div class="journal-table-heading journal-dialog-head"><div><p>{{ row.start|localtime|date:"d.m.Y · H:i" }}</p><h3>{{ row.title }}</h3></div><button type="button" class="secondary-button" popovertarget="edit-lesson-{{ row.id }}" popovertargetaction="hide">Закрыть</button></div>
-                            <a class="text-link journal-reschedule" href="/teacher/calendar/?day={{ row.start|localtime|date:'Y-m-d' }}&amp;edit={{ row.id }}#lesson-form">Изменить дату в календаре</a>
+                            <a class="text-link journal-reschedule" href="/teacher/calendar/?day={{ row.start|localtime|date:'Y-m-d' }}&amp;edit={{ row.id }}#lesson-form">Перенести занятие в календаре →</a><p class="journal-scope">Дата и время меняются в календаре. Сначала сохраните изменения урока.</p>
                             {% include "journal_editor.html" %}
                         </div>
                     </td>{% endif %}
@@ -129,7 +131,7 @@
             <div class="journal-calendar-grid"><b>Пн</b><b>Вт</b><b>Ср</b><b>Чт</b><b>Пт</b><b>Сб</b><b>Вс</b>
                 {% for cell in month.cells %}<div>{% if cell.day %}<strong>{{ cell.day }}</strong>{% endif %}
                     {% for row in cell.lessons %}
-                        <a data-lesson-target="lesson-{{ row.id }}" href="#lesson-{{ row.id }}">{{ row.start|localtime|date:"H:i" }} · {{ row.title }}</a>
+                        <a data-lesson-target="lesson-{{ row.id }}" href="#lesson-{{ row.id }}" title="{{ row.title }} · {{ row.status_label }}"><strong>{{ row.start|localtime|date:"H:i" }}</strong><span>{{ row.title }}</span><small>{{ row.status_label }}</small></a>
                     {% endfor %}
                 </div>{% endfor %}
             </div></section>{% endfor %}

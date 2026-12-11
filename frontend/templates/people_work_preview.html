@@ -1,0 +1,1 @@
+{% load tz %}<ul class="people-inspector-list">{% for work in works %}<li><a class="text-link" href="{{ work.url }}">{{ work.worksheet_title }}</a><small>{% include "assignment_status.html" %} · {% if work.local_deadline %}до {{ work.local_deadline|localtime|date:"d.m, H:i" }}{% else %}без срока{% endif %}</small></li>{% empty %}<li>Активных работ пока нет</li>{% endfor %}</ul>

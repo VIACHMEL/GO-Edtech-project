@@ -12,7 +12,7 @@ import (
 )
 
 const assignmentColumns = "id,worksheet_id,student_id,assigned_by,group_id,distribution_id::text,due_at,status,assigned_at,max_attempts,feedback_mode"
-const attemptColumns = "id,assignment_id,worksheet_id,attempt_no,status,started_at,submitted_at,result_published_at,is_late"
+const attemptColumns = "id,assignment_id,worksheet_id,attempt_no,status,started_at,submitted_at,result_published_at,is_late,result_published_by"
 
 func activeLearningUser(ctx context.Context, tx pgx.Tx, id int64, role string) error {
 	var actual string
@@ -395,7 +395,7 @@ func (db *DB) UpdateAssignmentDeadline(ctx context.Context, teacher, id int64, d
 // scanAttempt deliberately contains no answers or grading internals.
 func scanAttempt(row pgx.Row) (*Attempt, error) {
 	a := new(Attempt)
-	err := row.Scan(&a.ID, &a.AssignmentID, &a.WorksheetID, &a.AttemptNo, &a.Status, &a.StartedAt, &a.SubmittedAt, &a.ResultPublishedAt, &a.IsLate)
+	err := row.Scan(&a.ID, &a.AssignmentID, &a.WorksheetID, &a.AttemptNo, &a.Status, &a.StartedAt, &a.SubmittedAt, &a.ResultPublishedAt, &a.IsLate, &a.ResultPublishedBy)
 	if err != nil {
 		return nil, worksheetError(err)
 	}

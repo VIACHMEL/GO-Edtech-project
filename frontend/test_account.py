@@ -107,5 +107,5 @@ class AccountPagesTests(SimpleTestCase):
         api.assert_any_call("/api/v1/me/password", "old-session", "POST", {
             "current_password": "old-password", "new_password": "new-password",
         })
-        self.assertRedirects(response, "/settings/?section=security&saved=1", fetch_redirect_response=False)
+        self.assertRedirects(response, "/settings/?section=security&saved=password", fetch_redirect_response=False)
         self.assertEqual(response.cookies["go_session"].value, "fresh-session")

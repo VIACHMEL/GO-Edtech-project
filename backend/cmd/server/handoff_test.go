@@ -41,7 +41,7 @@ func TestExactDistributionAndLessonFilterHTTP(t *testing.T) {
 	must(f.store.UpdateAssignmentDeadline(ctx, f.teacher.ID, peer.ID, &later))
 	must(f.store.SetAssignmentStatus(ctx, f.teacher.ID, peer.ID, "closed"))
 	must(f.store.RemoveGroupMember(ctx, group.ID, f.peer.ID))
-	// More than a whole page of unstarted assignments precede the started draft.
+	// A homework draft and a full page of unstarted assignments must never be shown as lesson work.
 	for range 25 {
 		f.assignment(worksheet)
 	}
@@ -49,10 +49,23 @@ func TestExactDistributionAndLessonFilterHTTP(t *testing.T) {
 	_, err = f.store.Pool.Exec(ctx, "UPDATE users SET telegram_id=$2,telegram_reminders=true WHERE id=$1", f.student.ID, f.student.ID*1000)
 	must(err)
 	teacher, other, learner := f.tokens[f.teacher.ID], f.tokens[f.other.ID], f.tokens[f.student.ID]
-	var lesson db.HomeworkPage
-	decoded(t, f.json("GET", "/teacher/homework?tab=lesson&limit=1", teacher, nil, 200), &lesson)
-	if lesson.Total != 1 || len(lesson.Rows) != 1 || lesson.NextBeforeID != nil || lesson.Rows[0].ID != student.ID {
-		t.Fatal(lesson)
+	var lessonPage db.HomeworkPage
+	decoded(t, f.json("GET", "/teacher/homework?tab=lesson&limit=1", teacher, nil, 200), &lessonPage)
+	if lessonPage.Total != 0 || len(lessonPage.Rows) != 0 {
+		t.Fatal("homework draft leaked into lesson work", lessonPage)
+	}
+	classroom, err := f.store.CreateLesson(ctx, f.teacher.ID, db.LessonInput{
+		Title: "Lesson fixture", StudentID: &f.student.ID, StartAt: due, EndAt: due.Add(time.Hour),
+	})
+	must(err)
+	must(f.store.StartLesson(ctx, f.teacher.ID, classroom.ID))
+	activity, err := f.store.AddLessonActivity(ctx, f.teacher.ID, classroom.ID, db.LessonActivityInput{WorksheetID: worksheet.ID})
+	must(err)
+	decoded(t, f.json("GET", "/teacher/homework?tab=lesson&limit=1", teacher, nil, 200), &lessonPage)
+	if lessonPage.Total != 1 || len(lessonPage.Rows) != 1 || lessonPage.NextBeforeID != nil ||
+		lessonPage.Rows[0].AttemptID != activity.AttemptID || lessonPage.Rows[0].LessonID == nil ||
+		*lessonPage.Rows[0].LessonID != classroom.ID {
+		t.Fatal("real lesson attempt is missing", lessonPage)
 	}
 	path := "/teacher/homework?distribution_id=" + key
 	var page db.HomeworkPage
@@ -100,9 +113,9 @@ func TestExactDistributionAndLessonFilterHTTP(t *testing.T) {
 	}
 	_, err = f.store.SubmitAttempt(ctx, f.student.ID, attempt.ID)
 	must(err)
-	decoded(t, f.json("GET", "/teacher/homework?tab=lesson&limit=1", teacher, nil, 200), &lesson)
-	if lesson.Total != 0 || len(lesson.Rows) != 0 {
-		t.Fatal("submitted attempt remained in lesson", lesson)
+	decoded(t, f.json("GET", "/teacher/homework?tab=lesson&limit=1", teacher, nil, 200), &lessonPage)
+	if lessonPage.Total != 1 || len(lessonPage.Rows) != 1 || lessonPage.Rows[0].AttemptID != activity.AttemptID {
+		t.Fatal("submitting homework changed the lesson queue", lessonPage)
 	}
 	decoded(t, f.json("GET", assignmentPath, teacher, nil, 200), &detail)
 	if detail.CanRemind || detail.AttemptStatus != "submitted" {

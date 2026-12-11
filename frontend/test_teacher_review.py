@@ -54,7 +54,7 @@ class TeacherReviewTests(SimpleTestCase):
         api.side_effect = self.view_context()
         response = self.client.get("/teacher/reviews/13/")
         self.assertContains(response, "Задания варианта")
-        self.assertContains(response, '?item=8&amp;tab=review#answer-8')
+        self.assertContains(response, '?item=8&amp;tab=review')
         self.assertContains(response, "Сохранить проверку")
 
     @patch("backend_client.get_json")
@@ -119,3 +119,17 @@ class TeacherReviewTests(SimpleTestCase):
                     self.assertIsNone(response.context["selected_answer"])
                     self.assertNotContains(response, "Обратная связь")
                     self.assertNotContains(response, 'data-mark="partial"')
+
+    @patch("backend_client.get_json")
+    def test_publish_preview_names_actual_student_and_comments(self, api):
+        self.first.update(score="1", comment="Отлично", is_correct=True)
+        self.second.update(score="0", comment="", is_correct=False, exam_type="oge", exam_number=21)
+        api.side_effect = self.view_context()
+        response = self.client.get("/teacher/reviews/13/?tab=review&item=7")
+        self.assertEqual(response.context["comment_count"],1)
+        self.assertEqual(response.context["next_error"]["worksheet_item_id"],8)
+        self.assertContains(response, "<strong>Анна</strong>", html=True)
+        self.assertContains(response, "Комментариев к заданиям")
+        self.assertContains(response, "Следующая ошибка")
+        self.assertContains(response, "ОГЭ № 21")
+        self.assertNotContains(response, "condition-preview.js")

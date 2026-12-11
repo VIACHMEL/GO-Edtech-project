@@ -249,15 +249,19 @@ class HomeworkTests(SimpleTestCase):
     def test_review_page_keeps_cursor_and_opens_only_submitted_attempts(self, api):
         api.side_effect = [
             {"id": 2, "role": "teacher"},
-            [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active"}],
+            {"rows": [{"id": 8, "student_id": 5, "worksheet_title": "Уравнения", "status": "active",
+                       "attempt_id":14, "attempt_status":"submitted", "submitted_at":"2026-12-11T12:00:00Z"}], "total":8},
             {"students": [{"id": 5, "name": "Маша", "initials": "М"}]},
             [{"id": 13, "status": "draft", "attempt_no": 1}, {"id": 14, "status": "submitted", "attempt_no": 2}],
         ]
-        response = self.client.get("/teacher/reviews/?assignment=8&before_id=10")
-        self.assertContains(response, "/teacher/reviews/?assignment=8&amp;before_id=10")
-        self.assertContains(response, "/teacher/reviews/14/")
+        response = self.client.get("/teacher/reviews/?assignment=8&tab=review&student=5&sort=oldest&before_id=10")
+        self.assertEqual(len(response.context["assignments"]),1)
+        self.assertEqual(response.context["homework_total"],8)
+        self.assertContains(response, '/teacher/reviews/14/?sort=oldest&amp;tab=review&amp;student=5&amp;before_id=10')
         self.assertNotContains(response, "/solve/?attempt=13")
-        api.assert_any_call("/api/v1/teacher/assignments?limit=21&before_id=10", "session")
+        self.assertNotContains(response, "Не указана")
+        api.assert_any_call("/api/v1/teacher/homework?limit=20&tab=review&student_id=5&sort=oldest&before_id=10", "session")
+        self.assertFalse(any("/teacher/assignments?" in c.args[0] for c in api.call_args_list))
 
     @patch("backend_client.get_json")
     def test_calendar_shows_the_students_moscow_deadlines_for_the_selected_week(self, api):
@@ -328,7 +332,7 @@ class HomeworkTests(SimpleTestCase):
         data = {
             "/api/v1/me": {"id": 2, "role": "teacher"},
             "/api/v1/teacher/homework?limit=20&tab=lesson&before_id=30": {
-                "total": 1, "rows": [{"id": 8, "student_id": 5, "worksheet_title": "Начатый черновик",
+                "total": 1, "rows": [{"id": 8, "student_id": 5, "lesson_id": 99, "worksheet_title": "Начатый черновик",
                                       "status": "active", "attempt_status": "draft", "attempt_id": 13}],
             },
             "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Маша"}]},
@@ -336,4 +340,6 @@ class HomeworkTests(SimpleTestCase):
         api.side_effect = lambda path, token: data[path]
         response = self.client.get("/teacher/reviews/?tab=lesson&before_id=30")
         self.assertContains(response, "Начатый черновик")
+        self.assertContains(response, "/teacher/lessons/99/?student=5")
+        self.assertNotContains(response, "/solve/?attempt=13")
         api.assert_any_call("/api/v1/teacher/homework?limit=20&tab=lesson&before_id=30", "session")

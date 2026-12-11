@@ -1,0 +1,5 @@
+        <label>Номер<select class="text-input" name="task_number"><option value="">Все номера</option></select></label>
+        <label data-picker-level>Сложность<select name="difficulty" class="text-input"><option value="">Любая</option><option value="base">Базовый</option><option value="advanced">Средний</option><option value="high">Сложный</option><option value="unknown">Не указана</option></select></label>
+        <label data-picker-subtype hidden>Подтип<input class="text-input" name="subtype" list="subtypes-{{ prefix }}" maxlength="200" placeholder="Начните вводить"><datalist id="subtypes-{{ prefix }}"></datalist></label>
+        <label>Текст или тема<input type="search" name="q" class="text-input" maxlength="160" placeholder="Слово или фраза"></label>
+        <label>Точный ID<input name="id" class="text-input" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" placeholder="ID задания"></label>

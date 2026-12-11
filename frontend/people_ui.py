@@ -24,8 +24,8 @@ COLORS = ("sand", "sage", "lilac", "blue", "rose")
 COLOR_NAMES = ("Песочный", "Зелёный", "Сиреневый", "Голубой", "Розовый")
 STUDENT_TABS = {"journal": "Журнал занятий", "overview": "Профиль", "homework": "Работы", "boards": "Материалы и доски", "statistics": "Статистика", "notes": "Заметки"}
 GROUP_TABS = {"members": "Участники", "assignments": "Задания", "schedule": "Расписание", "boards": "Доски"}
-INSPECTOR_TABS = {"overview": "Профиль", "homework": "Работы", "boards": "Доски"}
-ROSTER_PAGE_SIZE = 5
+INSPECTOR_TABS = {"overview": "Кратко", "homework": "Работы", "boards": "Доски"}
+ROSTER_PAGE_SIZES = (10, 25, 50)
 WORK_PAGE_SIZE = 10
 
 
@@ -85,8 +85,10 @@ def present_group(item):
             "exam_label": EXAMS.get(exam, ""), "url": reverse("teacher-group-detail", args=[item["id"]])}
 
 
-def student_work(token, student_id, before="", work_status="active"):
-    params = {"tab": work_status, "student_id": student_id, "limit": WORK_PAGE_SIZE}
+def student_work(token, student_id, before="", work_status="active", *, preview=False):
+    params = {"tab": work_status, "student_id": student_id, "limit": 3 if preview else WORK_PAGE_SIZE}
+    if preview:
+        params["sort"] = "deadline"
     if before:
         params["before_id"] = before
     result = teacher_homework_page(token, params)
@@ -94,7 +96,7 @@ def student_work(token, student_id, before="", work_status="active"):
     works = []
     for work in result["rows"]:
         deadline = parse_datetime(work["due_at"]) if work.get("due_at") else None
-        works.append({**work, "local_deadline": deadline, "deadline_passed": bool(deadline and deadline < now),
+        works.append({**work, "submitted_date": parse_datetime(work["submitted_at"]) if work.get("submitted_at") else None, "local_deadline": deadline, "deadline_passed": bool(deadline and deadline < now),
                       "url": query_url("/teacher/assignments/", tab=work_status, student=student_id, assignment=work["id"])})
     from work_lists import profile_agenda_groups
     return {"works": works, "work_agenda_groups": profile_agenda_groups(works) if work_status == "active" else [],
@@ -131,8 +133,10 @@ def teacher_students(request):
         students = [present_student(item) for item in data["students"]]
         students = [item for item in students if (group_id is None or any(group["id"] == group_id for group in item["groups"]))
                     and (not subject or any(group["id"] in matched_group_ids for group in item["groups"]))]
-        pagination = {"q": query, "status": status, "group": group_id, "subject": subject}
-        group_filters = {"q": query, "status": status, "subject": subject}
+        size = next((size for size in ROSTER_PAGE_SIZES if str(size) == request.GET.get("size")), ROSTER_PAGE_SIZES[0])
+        page = min(page, max(1, (len(students) + size - 1) // size))
+        pagination = {"size": size if size != ROSTER_PAGE_SIZES[0] else None, "q": query, "status": status, "group": group_id, "subject": subject}
+        group_filters = {"size": pagination["size"], "q": query, "status": status, "subject": subject}
         for item in groups:
             item["filter_url"] = query_url(**group_filters, group=item["id"])
         filters = {**pagination, "page": page if page > 1 else None}
@@ -140,23 +144,33 @@ def teacher_students(request):
         if selected_id and selected is None:
             raise Http404("Ученик не найден в текущем списке")
         extra = {}
-        if selected and tab == "homework":
-            extra = student_work(token, selected["id"])
+        if selected and tab == "overview":
+            now = datetime.now(get_current_timezone())
+            horizon = query_url("/api/v1/teacher/lessons", **{"from": now.date(), "to": now.date() + timedelta(days=30)})
+            upcoming = [{**lesson, "start": parse_datetime(lesson["start_at"])} for lesson in backend.get_json(horizon, token)
+                        if (lesson.get("student_id") == selected["id"] or any(
+                            person["id"] == selected["id"] for person in lesson.get("participants") or []))]
+            extra.update(student_work(token, selected["id"], preview=True))
+            extra["next_lesson"] = min((lesson for lesson in upcoming if lesson["start"] >= now),
+                                       key=lambda lesson: lesson["start"], default=None)
+        elif selected and tab == "homework":
+            extra = student_work(token, selected["id"], preview=True)
         elif selected and tab == "boards":
             extra = {"boards": student_boards(token, selected["id"])}
     except backend.BackendError as error:
         return private(request_error(error))
-    start = (page - 1) * ROSTER_PAGE_SIZE
-    visible = students[start:start + ROSTER_PAGE_SIZE]
+    start = (page - 1) * size
+    visible = students[start:start + size]
     for item in visible:
         item["url"] = query_url(**filters, student=item["id"])
     return render_private(request, "teacher_students.html", {
         "profile": profile, "page_title": "Ученики", "active_page": "students",
-        "students": visible, "total": data["total"], "matched": len(students), "shown": min(start + ROSTER_PAGE_SIZE, len(students)),
+        "students": visible, "total": data["total"], "matched": len(students), "first": start + 1, "last": start + len(visible), "size": size, "sizes": ROSTER_PAGE_SIZES,
+        "show_contacts": not selected and any(row.get("username") or row.get("telegram") for row in visible),
         "query": query, "status": status, "group_id": group_id, "subject": subject, "subjects": subjects,
         "groups": groups, "all_groups_url": query_url(**group_filters),
         "prev_url": query_url(**pagination, page=page - 1) if page > 1 else "",
-        "next_url": query_url(**pagination, page=page + 1) if start + ROSTER_PAGE_SIZE < len(students) else "",
+        "next_url": query_url(**pagination, page=page + 1) if start + size < len(students) else "",
         "selected_student": selected, "close_url": query_url(**filters), "tab": tab,
         "inspector_tabs": tabs_for(INSPECTOR_TABS, tab, **filters, student=selected_id), **extra,
     })
@@ -198,6 +212,8 @@ def teacher_student_detail(request, student_id):
                 form_error, error_status = error.message, error.status
         if tab in ("overview", "notes"):
             extra["settings"] = backend.get_json(detail_path + "/settings", token)
+            extra["updated_note"] = parse_datetime(extra["settings"]["note_updated_at"]) if extra["settings"].get("note_updated_at") else None
+            extra["editing_contacts"] = request.GET.get("edit") == "1" or request.POST.get("action") == "contacts"
             extra["weekly_hours"] = study_hours(extra["settings"].get("weekly_minutes"))
             extra["hourly_rate"] = rate_rubles(extra["settings"].get("rate_kopecks"))
             if request.method == "POST":
@@ -213,6 +229,11 @@ def teacher_student_detail(request, student_id):
                          first_url=query_url(tab=tab, work_status=work_status) if before else "")
         elif tab == "boards":
             extra["boards"] = student_boards(token, student_id)
+            cursor = request.GET.get("cursor", "")
+            library = backend.get_json(query_url(f"/api/v1/teacher/journal/{student_id}", materials=1, cursor=cursor), token)
+            extra["file_lessons"] = [{**row, "start": parse_datetime(row["start_at"])} for row in library.get("lessons", []) if row.get("materials")]
+            extra["older_files_url"] = query_url(tab=tab, cursor=library["next_cursor"]) if library.get("next_cursor") else ""
+            extra["files_paged"] = bool(cursor)
         elif tab == "statistics":
             extra = {**card_statistics(request.GET, token, student_id), "embedded_statistics": True}
             programs = {(row["exam_label"], row["subject_label"]) for row in extra["topics"] if row["exam_type"]}
@@ -390,7 +411,8 @@ def teacher_invite(request):
     action = (request.POST.get("action", "invite") if request.method == "POST"
               else "invite" if request.GET.get("mode") == "invite" else "credentials")
     context = {"page_title": "Пригласить ученика", "active_page": "students",
-               "values": request.POST, "mode": action}
+               "values": request.POST, "mode": action, "login_url": request.build_absolute_uri("/login/"),
+               "program_options": [f"{subject} · {exam}" for subject in SUBJECTS.values() for exam in EXAMS.values()]}
     try:
         # Keep the older code-only POST contract (the Go endpoint enforces the role).
         if request.method == "GET" or "action" in request.POST:

@@ -1,23 +1,27 @@
 {% if tab == "expenses" %}
+<div class="crm-expense-intro"><h2>Записи расходов</h2><p class="crm-caption">Категория меняет список и CSV. Графики и бюджет выше показывают все расходы за период.</p></div>
 <header class="crm-expense-toolbar">
     <nav aria-label="Категории расходов">{% for category in category_tabs %}
         <a class="crm-control" href="{{ category.url }}"{% if category.active %} aria-current="page"{% endif %}>{% include "crm_icon.html" with icon=category.icon %} {{ category.label }} ({{ category.count }})</a>
     {% endfor %}</nav>
     <label class="crm-search" data-row-filter="crm-entries">{% include "crm_icon.html" with icon="search" %}<input type="search" data-row-search aria-label="Поиск расходов на странице" placeholder="Поиск по расходам…"></label>
-    <a class="crm-control" href="{{ expense_export_url }}">{% include "crm_icon.html" with icon="download" %} Экспорт</a>
+    <a class="crm-control" href="{{ expense_export_url }}">{% include "crm_icon.html" with icon="download" %} Скачать CSV</a>
     {% for kind, url in add_links %}<a class="crm-control is-yellow" href="{{ url }}">{% include "crm_icon.html" with icon="plus" %} Добавить расход</a>{% endfor %}
 </header>
 {% endif %}
 <section id="crm-ledger" class="crm-records{% if tab == 'payments' and not selected_student %} crm-register{% else %} crm-event-list{% endif %}">
+    {% if tab == "expenses" %}<p class="crm-export-note">В CSV войдут все расходы за период{% if selected_category %} в категории «{{ selected_category }}»{% endif %}, со всех страниц. Поиск по странице не влияет на файл.</p>{% endif %}
     {% if tab != "expenses" %}
     <header class="crm-records-head">
         {% if tab == "payments" and not selected_student %}<div class="crm-register-title"><h2>Кто оплатил занятия</h2><p>Оплаты и уроки с {{ start|date:"d.m.Y" }} по {{ end|date:"d.m.Y" }}. Аванс или долг учитывает и предыдущие месяцы.</p></div>
+        {% elif selected_student %}<h2>Операции за период</h2>
         {% else %}<h2>{% if tab == "payments" %}{% include "crm_icon.html" with icon="card" %} История оплат{% elif tab == "lessons" %}{% include "crm_icon.html" with icon="calendar" %} Занятия{% else %}Учёт занятий и оплат{% endif %}</h2>{% endif %}
         <label class="crm-search" data-row-filter="crm-entries">{% include "crm_icon.html" with icon="search" %}<input type="search" data-row-search aria-label="Поиск в записях на странице" placeholder="{% if tab == 'payments' %}Найти ученика или сумму{% else %}Поиск записи…{% endif %}"></label>
-        {% if tab == "payments" %}<button class="crm-control" data-crm-reminders>{% include "crm_icon.html" with icon="bell" %} Напомнить</button>{% endif %}
+        {% if tab == "payments" and not selected_student %}<button class="crm-control" data-crm-reminders>{% include "crm_icon.html" with icon="bell" %} Напомнить</button>{% endif %}
+        {% if add_links|length > 1 %}<details class="crm-dropdown crm-add-menu"><summary class="crm-control is-green">Новая операция {% include "crm_icon.html" with icon="down" %}</summary><div class="crm-popup">{% endif %}
         {% for kind, url in add_links %}
-            <a class="crm-control is-green" href="{{ url }}">{% include "crm_icon.html" with icon="plus" %} {% if kind == "payment" %}Добавить оплату{% elif kind == "lesson" %}Добавить занятие{% else %}Добавить расход{% endif %}</a>
-        {% endfor %}
+            <a class="crm-control is-green" href="{{ url }}">{% include "crm_icon.html" with icon="plus" %} {% if kind == "payment" %}Добавить оплату{% elif kind == "lesson" %}Учесть занятие{% else %}Добавить расход{% endif %}</a>
+        {% endfor %}{% if add_links|length > 1 %}</div></details>{% endif %}
     </header>
     {% endif %}
     <div class="crm-table"{% if tab != "payments" or selected_student %} tabindex="0" role="region" aria-label="Журнал CRM"{% endif %}>
@@ -35,23 +39,23 @@
                     <td data-event-label="Назначение">{% if entry.purpose %}<span class="crm-pill" data-tone="plain">{{ entry.purpose }}</span>{% else %}—{% endif %}</td>
                     <td data-event-label="Действия"><a class="crm-inline-action" href="{{ entry.edit_url }}" aria-label="Изменить расход за {{ entry.date_label }}">{% include "crm_icon.html" with icon="edit" %}</a>
                         <details class="crm-row-menu crm-dropdown"><summary aria-label="Действия с расходом за {{ entry.date_label }}">{% include "crm_icon.html" with icon="more" %}</summary>
-                            <ul class="crm-popup"><li><a href="{{ entry.edit_url }}">Изменить или отменить расход</a></li></ul>
+                            <ul class="crm-popup"><li><a href="{{ entry.edit_url }}">Изменить или аннулировать расход</a></li></ul>
                         </details></td>
                 </tr>
-            {% empty %}<tr><td colspan="7">За выбранный период записей нет.</td></tr>{% endfor %}
+            {% empty %}<tr><td colspan="7">{% if selected_category %}В категории «{{ selected_category }}» за выбранный период расходов нет.{% else %}За выбранный период записей нет.{% endif %}</td></tr>{% endfor %}
             </tbody>
         </table>
         {% else %}
         <table aria-label="Журнал CRM" data-row-table="crm-entries">
-            <thead><tr><th>Дата</th><th>Запись</th><th>Ученик</th><th>Сумма</th><th>Способ оплаты</th><th>Комментарий</th><th>Действия</th></tr></thead>
+            <thead><tr><th>Дата</th><th>Запись</th><th>Ученик</th><th>Сумма</th><th>Как прошёл платёж</th><th>Комментарий</th><th>Действия</th></tr></thead>
             <tbody>
             {% for entry in entries %}
                 <tr data-filter-row>
                     <td data-event-label="Дата">{{ entry.date_label }}</td><td data-event-label="Запись"><div>{{ entry.label }}{% if entry.duration_minutes %}<br>{{ entry.status_label }} · {{ entry.duration_minutes }} мин{% endif %}{% if entry.category %}<br>{{ entry.category }}{% endif %}</div></td>
-                    <td data-event-label="Ученик">{{ entry.student_name|default:"—" }}</td><td data-event-label="Сумма" class="crm-money">{{ entry.amount }}</td><td data-event-label="Способ оплаты">{{ entry.payment_method|default:"—" }}</td><td data-event-label="Комментарий">{{ entry.note|default:"—" }}</td>
+                    <td data-event-label="Ученик">{{ entry.student_name|default:"—" }}</td><td data-event-label="Сумма" class="crm-money">{{ entry.amount }}</td><td data-event-label="Как прошёл платёж">{{ entry.payment_method|default:"—" }}</td><td data-event-label="Комментарий">{{ entry.note|default:"—" }}</td>
                     <td data-event-label="Действия"><a class="crm-inline-action" href="{{ entry.edit_url }}" aria-label="Изменить запись за {{ entry.date_label }}">{% include "crm_icon.html" with icon="edit" %}</a></td>
                 </tr>
-            {% empty %}<tr><td colspan="7">За выбранный период записей нет.</td></tr>{% endfor %}
+            {% empty %}<tr><td colspan="7">{% if selected_category %}В категории «{{ selected_category }}» за выбранный период расходов нет.{% else %}За выбранный период записей нет.{% endif %}</td></tr>{% endfor %}
             </tbody>
         </table>
         {% endif %}

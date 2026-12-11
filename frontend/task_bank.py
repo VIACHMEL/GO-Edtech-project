@@ -1,6 +1,8 @@
 """Task bank and preview backed by the Go catalog and worksheet API."""
 
 import json
+from django.utils.html import strip_tags
+from html import unescape
 from urllib.parse import urlencode
 
 from django.http import Http404, JsonResponse
@@ -14,7 +16,7 @@ import backend_client as backend
 from learning_ui import request_error
 
 
-FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty", "sort", "subtype")
+FILTERS = ("subject", "year", "task_number", "task_type", "limit", "id", "exam_type", "difficulty", "sort", "subtype", "q")
 SUBJECTS = {"math": "Математика", "informatics": "Информатика"}
 TASK_TYPES = {"short_answer": "Краткий ответ", "extended_answer": "Развёрнутый ответ"}
 EXAMS = {"ege": "ЕГЭ", "oge": "ОГЭ"}
@@ -74,6 +76,7 @@ def label_tasks(tasks):
         subject = task.get("subject", "")
         task_type = task.get("task_type", "")
         task["subject_label"] = SUBJECTS.get(subject, subject)
+        task["catalog_excerpt"] = " ".join(unescape(strip_tags(task.get("content_text") or task.get("condition_html") or "")).split())[:220]
         task["type_label"] = TASK_TYPES.get(task_type, task_type)
         task["difficulty_label"] = DIFFICULTIES.get(task.get("difficulty"), DIFFICULTIES["unknown"])
         task["exam_label"] = EXAMS.get(task.get("exam_type"), "")
@@ -146,16 +149,22 @@ def teacher_bank(request):
             filters["sort"] = "number"
     # Exact-ID lookups are also used by the manual replacement editor. Keep old
     # number-filtered bookmarks usable while gating the unfiltered catalog.
-    searched = bool(filters["id"] or (subject_selected and (exam_selected or filters["task_number"])))
+    searched = bool(filters["id"] or filters["q"] or (subject_selected and (exam_selected or filters["task_number"])))
     active_filters = {name: value for name, value in filters.items() if value}
     before_id = request.GET.get("before_id", "").strip()
     query = {"view": "catalog", **active_filters}
+    if filters["q"]:
+        text = filters["q"].casefold()
+        matches = [f"{subject}:{exam}:{n}" for (subject, exam), topics in EXAM_TOPICS.items()
+                   for n, label in enumerate(topics, 1) if text in label.casefold()]
+        if matches:
+            query["topic_keys"] = ",".join(matches)
     if before_id:
         query["before_id"] = before_id
     try:
         profile = teacher_profile(token)
-        if request.GET.get("facets") == "oge-subtypes":
-            response = JsonResponse(backend.get_json("/api/v1/teacher/tasks?view=oge-subtypes", token))
+        if request.GET.get("facets") in {"oge-subtypes", "availability"}:
+            response = JsonResponse(backend.get_json("/api/v1/teacher/tasks?view=" + request.GET["facets"], token))
             response["Cache-Control"] = "no-store"
             return response
         page = {"tasks": [], "next_before_id": None}
@@ -176,7 +185,7 @@ def teacher_bank(request):
     response = render(request, "teacher_bank.html", {
         "profile": profile, "page_title": "Банк заданий", "active_page": "bank",
         "tasks": page["tasks"], "filters": filters, "subjects": SUBJECTS, "task_types": TASK_TYPES,
-        "searched": searched, "show_difficulty": show_difficulty,
+        "total": page.get("total"), "searched": searched, "show_difficulty": show_difficulty,
         "subtypes": page.get("subtypes", []) if oge_math else [],
         "subtype_options": page.get("subtype_options", []) if oge_math else [],
         "oge_math": oge_math,
@@ -229,7 +238,9 @@ def teacher_generate(request):
     columns = tuple(request.POST.getlist(field) for field in ("number", "count", "level"))
     rows = list(zip(*columns)) or [("", "1", "")]
     level_columns = tuple(request.POST.getlist(field) for field in ("level_number", "base", "advanced", "high"))
-    level_rows = list(zip(*level_columns)) or [("", "0", "0", "0")]
+    any_counts = request.POST.getlist("any_count") or ["0"] * len(level_columns[0])
+    level_columns += (any_counts,)
+    level_rows = list(zip(*level_columns)) or [("", "0", "0", "0", "0")]
     requirements = []
     groups, error, status = [], "", 200
     if request.method == "POST":
@@ -238,7 +249,7 @@ def teacher_generate(request):
                 if len({len(column) for column in level_columns}) != 1:
                     raise ValueError
                 for number, *counts in level_rows:
-                    for level, count in zip(("base", "advanced", "high"), counts):
+                    for level, count in zip(("base", "advanced", "high", ""), counts):
                         if int(count) < 0:
                             raise ValueError
                         if int(count):
@@ -331,7 +342,7 @@ def teacher_worksheets(request):
         "difficulty": difficulty, "difficulties": WORKSHEET_DIFFICULTIES,
         "first_url": "?" + urlencode(options) if before != "0" else "",
         "next_url": "?" + urlencode({**options, "before_id": worksheets[19]["id"]}) if len(worksheets) > 20 else "",
-        "subject": subject, "search": search, "subjects": SUBJECTS,
+        "subject": subject, "status": status, "search": search, "subjects": SUBJECTS,
         "before_id": before, "title_limit": WORKSHEET_TITLE_LIMIT, "archive_error": archive_error,
     }, status=response_status)
     response["Cache-Control"] = "no-store"

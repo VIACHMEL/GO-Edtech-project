@@ -137,6 +137,12 @@ func TestTeacherCRMPostgres(t *testing.T) {
 	requestCRM(t, mux, "teacher", "PUT", "settings", map[string]any{
 		"monthly_goal_minor": 300000, "weekly_goal_minutes": 360,
 	}, 200)
+	namesURL := "summary?from=2025-01-01&to=2025-01-31&include=expense_categories"
+	names := decodeCRMTest[crm.Summary](t, requestCRM(t, mux, "teacher", "GET", namesURL, nil, 200))
+	otherNames := decodeCRMTest[crm.Summary](t, requestCRM(t, mux, "other", "GET", namesURL, nil, 200))
+	if len(names.CategorySuggestions) != 1 || names.CategorySuggestions[0] != expense.Category || len(otherNames.CategorySuggestions) != 0 {
+		t.Fatalf("unscoped or missing expense suggestions: teacher=%v other=%v", names.CategorySuggestions, otherNames.CategorySuggestions)
+	}
 	negative := expense
 	negative.AmountMinor = crmPtr(int64(-1))
 	requestCRM(t, mux, "teacher", "POST", "entries", negative, 400)

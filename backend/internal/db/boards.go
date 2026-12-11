@@ -62,6 +62,7 @@ type SolveTask struct {
 	ItemID, BoardID int64
 	VersionID       int64
 	Position        int
+	ExamNumber      int
 	Part            *int16
 	Prompt, Answer  string
 	Revision        int
@@ -104,16 +105,17 @@ func (db *DB) GetSolveAttempt(ctx context.Context, actor, attemptID int64) (Solv
 			JOIN worksheets w ON w.id=a.worksheet_id WHERE a.id=$1`, assignment.ID).Scan(&result.Title, &result.LessonID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,i.exam_part_snapshot,COALESCE(i.content_snapshot,''),
+		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,t.task_number,i.exam_part_snapshot,COALESCE(i.content_snapshot,''),
     COALESCE(ans.answer_text,''),ans.answer_revision
 FROM attempt_answers ans JOIN worksheet_items i ON i.id=ans.worksheet_item_id
+JOIN task_versions v ON v.id=i.task_version_id JOIN tasks t ON t.id=v.task_id
 WHERE ans.attempt_id=$1 ORDER BY i.position`, a.ID)
 		if err != nil {
 			return err
 		}
 		tasks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (SolveTask, error) {
 			var t SolveTask
-			err := row.Scan(&t.ItemID, &t.VersionID, &t.Position, &t.Part, &t.Prompt, &t.Answer, &t.Revision)
+			err := row.Scan(&t.ItemID, &t.VersionID, &t.Position, &t.ExamNumber, &t.Part, &t.Prompt, &t.Answer, &t.Revision)
 			return t, err
 		})
 		if err != nil {

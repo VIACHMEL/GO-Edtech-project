@@ -143,3 +143,17 @@
     .ref-journal .journal-metrics strong { font-size: 22px; }
     .journal-filters .ref-search { width: 100%; }
 }
+
+.journal-scope,.journal-choice-help {font-size:.875rem;line-height:1.45;color:var(--text-secondary)}
+.journal-choice-help {max-width:22em;margin:.4rem .5rem .75rem}
+.journal-form-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.ref-journal .journal-chip-trigger .journal-tag{overflow-wrap:normal;word-break:normal;font-size:.86rem;padding:4px 7px}
+.ref-journal .journal-chip-trigger{gap:4px}.ref-journal .journal-chip-trigger svg{flex-shrink:0}
+.journal-calendar-grid a span {display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.journal-calendar-grid a small {display:block;font-size:.68rem}
+.journal-file-picker {position:relative;cursor:pointer}
+.journal-file-select {display:inline-flex;width:fit-content;padding:.4rem .7rem;border:1px solid var(--border);border-radius:6px;color:var(--text-primary)}
+.journal-file-picker input[type=file] {position:absolute;width:1px;height:1px;opacity:0}
+.journal-file-picker:focus-within .journal-file-select {outline:2px solid var(--focus);outline-offset:2px}
+.journal-file-picker [data-file-name] {font-size:.85rem;overflow-wrap:anywhere}
+@media(min-width:861px){.journal-table:not(.ref-list-view){min-width:880px}.ref-journal .journal-table-scroll{overflow-x:auto}}

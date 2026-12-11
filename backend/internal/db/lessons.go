@@ -10,6 +10,7 @@ import (
 )
 
 type Lesson struct {
+	StartedAt     *time.Time          `json:"started_at,omitempty"`
 	Participants  []LessonParticipant `json:"participants,omitempty"`
 	ID            int64               `json:"id"`
 	Title         string              `json:"title"`
@@ -34,7 +35,7 @@ type LessonInput struct {
 
 const teacherLessonQuery = `SELECT l.id, l.title, l.start_at, l.end_at,
 	l.student_id, l.group_id, COALESCE(s.name, g.name), l.revision,
-    CASE WHEN l.group_id IS NOT NULL THEN (SELECT jsonb_agg(jsonb_build_object('id',learner.id,'name',learner.name) ORDER BY learner.name,learner.id) ` + activeLessonLearners + `) END, l.student_id IS NOT NULL
+    CASE WHEN l.group_id IS NOT NULL THEN (SELECT jsonb_agg(jsonb_build_object('id',learner.id,'name',learner.name) ORDER BY learner.name,learner.id) ` + activeLessonLearners + `) END, l.student_id IS NOT NULL, l.started_at
 	FROM lessons l
 	LEFT JOIN users s ON s.id=l.student_id
 	LEFT JOIN groups g ON g.id=l.group_id`
@@ -47,7 +48,7 @@ func scanLesson(row pgx.Row, teacher bool) (Lesson, error) {
 	} else {
 		fields = append(fields, &lesson.TeacherName)
 	}
-	fields = append(fields, &lesson.Individual)
+	fields = append(fields, &lesson.Individual, &lesson.StartedAt)
 	if err := row.Scan(fields...); err != nil {
 		return Lesson{}, worksheetError(err)
 	}
@@ -58,16 +59,16 @@ func scanLesson(row pgx.Row, teacher bool) (Lesson, error) {
 
 func (db *DB) ListTeacherLessons(ctx context.Context, teacher int64, from, to time.Time) ([]Lesson, error) {
 	const query = teacherLessonQuery + ` WHERE l.teacher_id=$1
-		AND l.start_at >= $2 AND l.start_at < $3 ORDER BY l.start_at,l.id`
+		AND l.end_at > $2 AND l.start_at < $3 ORDER BY l.start_at,l.id`
 	return db.listLessons(ctx, teacher, "teacher", from, to, query)
 }
 
 func (db *DB) ListStudentLessons(ctx context.Context, student int64, from, to time.Time) ([]Lesson, error) {
-	const query = `SELECT l.id, l.title, l.start_at, l.end_at, t.name, l.student_id IS NOT NULL
+	const query = `SELECT l.id, l.title, l.start_at, l.end_at, t.name, l.student_id IS NOT NULL, l.started_at
 		FROM lesson_participants p JOIN lessons l ON l.id=p.lesson_id
 		JOIN users t ON t.id=l.teacher_id
 		JOIN teacher_students ts ON ts.teacher_id=l.teacher_id AND ts.student_id=p.student_id AND ts.status='active'
-		WHERE p.student_id=$1 AND l.start_at >= $2 AND l.start_at < $3
+		WHERE p.student_id=$1 AND l.end_at > $2 AND l.start_at < $3
 		ORDER BY l.start_at,l.id`
 	return db.listLessons(ctx, student, "student", from, to, query)
 }
@@ -174,6 +175,11 @@ func (db *DB) saveLesson(ctx context.Context, teacher, id int64, input LessonInp
 			return err
 		}
 		if replaceParticipants {
+			if input.ExpectedRevision != nil {
+				if _, err := tx.Exec(ctx, "DELETE FROM lesson_preparation WHERE lesson_id=$1", id); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.Exec(ctx, "DELETE FROM lesson_participants WHERE lesson_id=$1", id); err != nil {
 				return err
 			}

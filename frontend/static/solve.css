@@ -313,3 +313,7 @@
     .solve-progress progress { display: none; }
     #finish-dialog .dialog-actions > button { flex: 1 1 100%; }
 }
+
+.solve-mobile-position { display:block; font-size:.84rem; font-weight:600; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+.solve-dock[hidden],.solve-task-details[hidden],.solve-board[hidden] {display:none!important}
+.solve-main:has(.solve-workspace[data-view="board"]) {grid-template-rows:auto minmax(0,1fr)}

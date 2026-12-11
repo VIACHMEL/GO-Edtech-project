@@ -12,13 +12,14 @@ import (
 )
 
 type StudentCardSettings struct {
-	Phone         string `json:"phone"`
-	Telegram      string `json:"telegram"`
-	Program       string `json:"program"`
-	Note          string `json:"note"`
-	AvatarColor   string `json:"avatar_color"`
-	WeeklyMinutes *int   `json:"weekly_minutes,omitempty"`
-	RateKopecks   *int64 `json:"rate_kopecks,omitempty"`
+	Phone         string     `json:"phone"`
+	Telegram      string     `json:"telegram"`
+	Program       string     `json:"program"`
+	Note          string     `json:"note"`
+	NoteUpdatedAt *time.Time `json:"note_updated_at,omitempty"`
+	AvatarColor   string     `json:"avatar_color"`
+	WeeklyMinutes *int       `json:"weekly_minutes,omitempty"`
+	RateKopecks   *int64     `json:"rate_kopecks,omitempty"`
 }
 
 type StudentCardPatch struct {
@@ -35,7 +36,7 @@ const activeStudentCard = `ts.teacher_id=$1 AND ts.student_id=$2 AND ts.status='
 
 func scanStudentCard(row pgx.Row) (StudentCardSettings, error) {
 	var card StudentCardSettings
-	err := row.Scan(&card.Phone, &card.Telegram, &card.Program, &card.Note, &card.AvatarColor)
+	err := row.Scan(&card.Phone, &card.Telegram, &card.Program, &card.Note, &card.AvatarColor, &card.NoteUpdatedAt)
 	if err != nil {
 		return StudentCardSettings{}, userDBError("student card", err)
 	}
@@ -44,13 +45,13 @@ func scanStudentCard(row pgx.Row) (StudentCardSettings, error) {
 
 func (db *DB) GetStudentCard(ctx context.Context, teacher, student int64) (StudentCardSettings, error) {
 	var card StudentCardSettings
-	err := db.Pool.QueryRow(ctx, `SELECT ts.phone,ts.telegram,ts.program,ts.note,ts.avatar_color,
+	err := db.Pool.QueryRow(ctx, `SELECT ts.phone,ts.telegram,ts.program,ts.note,ts.avatar_color,ts.note_updated_at,
 		COALESCE(p.weekly_minutes,c.weekly_minutes),COALESCE(p.rate_kopecks,c.rate_minor)
 		FROM teacher_students ts
 		LEFT JOIN journal_student_profiles p ON p.teacher_id=ts.teacher_id AND p.student_id=ts.student_id
 		LEFT JOIN crm_students c ON c.teacher_id=ts.teacher_id AND c.platform_student_id=ts.student_id
 		WHERE `+activeStudentCard, teacher, student).Scan(
-		&card.Phone, &card.Telegram, &card.Program, &card.Note, &card.AvatarColor, &card.WeeklyMinutes, &card.RateKopecks)
+		&card.Phone, &card.Telegram, &card.Program, &card.Note, &card.AvatarColor, &card.NoteUpdatedAt, &card.WeeklyMinutes, &card.RateKopecks)
 	if err != nil {
 		return StudentCardSettings{}, userDBError("student card", err)
 	}
@@ -63,8 +64,9 @@ func (db *DB) UpdateStudentCard(ctx context.Context, teacher, student int64, pat
 	}
 	return scanStudentCard(db.Pool.QueryRow(ctx, `UPDATE teacher_students ts SET
 		phone=COALESCE(trim($3),phone),telegram=COALESCE(trim($4),telegram),program=COALESCE(trim($5),program),
-		note=COALESCE($6,note),avatar_color=COALESCE($7,avatar_color)
-		WHERE `+activeStudentCard+` RETURNING phone,telegram,program,note,avatar_color`,
+		note_updated_at=CASE WHEN $6::text IS NOT NULL THEN now() ELSE note_updated_at END,
+        note=COALESCE($6,note),avatar_color=COALESCE($7,avatar_color)
+		WHERE `+activeStudentCard+` RETURNING phone,telegram,program,note,avatar_color,note_updated_at`,
 		teacher, student, patch.Phone, patch.Telegram, patch.Program, patch.Note, patch.AvatarColor))
 }
 
@@ -82,8 +84,8 @@ func (db *DB) CreateTeacherStudent(ctx context.Context, teacher int64, input New
 		return nil, err
 	}
 	var id int64
-	err = tx.QueryRow(ctx, `INSERT INTO teacher_students (teacher_id,student_id,phone,telegram,program,note)
-		SELECT t.id,$2,trim($3),trim($4),trim($5),$6 FROM users t
+	err = tx.QueryRow(ctx, `INSERT INTO teacher_students (teacher_id,student_id,phone,telegram,program,note,note_updated_at)
+		SELECT t.id,$2,trim($3),trim($4),trim($5),$6,CASE WHEN $6<>'' THEN now() END FROM users t
 		WHERE t.id=$1 AND t.role='teacher' AND t.status='active' FOR SHARE
 		RETURNING student_id`, teacher, student.ID, card.Phone, card.Telegram, card.Program, card.Note).Scan(&id)
 	if err != nil {

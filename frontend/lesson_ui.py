@@ -54,20 +54,30 @@ def lesson_list(request, role):
     if selected:
         lessons = [x for x in lessons if x["recipient_key"] == selected or
                    any("student:"+str(p["id"])==selected for p in x.get("participants",[]))]
-    upcoming = {}
-    past = {}
+    lessons = sorted((e for e in lessons if first <= e["start"].date() < following), key=lambda e: (e["start"], e["id"]))
+    next_lesson = next((e for e in lessons if first <= today < following and e["end"] > now), None)
+    upcoming, past, unstarted, current = {}, {}, {}, {}
     for event in lessons:
         day = event["start"].date()
         if role == "teacher":
             event["edit_url"] = month_url(role, day, edit=event["id"]) + "#lesson-form"
         event["in_progress_window"] = event["start"] <= now < event["end"]
-        event_groups = upcoming if event["end"] > now else past
+        event["state_label"] = ("Начато преподавателем" if event.get("started_at") else
+                                "Не было запущено" if event["end"] <= now else "Запланировано")
+        if event is next_lesson:
+            continue
+        if day == today:
+            event_groups = current
+        elif event["end"] > now:
+            event_groups = upcoming
+        else:
+            event_groups = past if event.get("started_at") else unstarted
         event_groups.setdefault(day, []).append(event)
     return render_private(request, "lesson_list.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": "Уроки",
         "active_page": "lessons", "active_page_url": f"{role}-lessons", "first": first, "today": today,
         "recipients":recipients,"selected_recipient":selected,"upcoming_days": upcoming.items(), "past_days": reversed(list(past.items())),
-        "next_lesson": next((event for event in lessons if event["end"] > now), None),
+        "next_lesson": next_lesson, "today_days": current.items(), "unstarted_days":reversed(list(unstarted.items())) if unstarted else [],
         "is_current_month": first <= today < following, "teacher": role == "teacher",
         "previous": previous.isoformat()[:7], "following": following.isoformat()[:7],
         "calendar_url": month_url(role, first),
@@ -114,23 +124,33 @@ def lesson_room(request, role, lesson):
                     raise backend.BackendError(403, "Добавлять задания может преподаватель.")
                 if action == "start":
                     backend.get_json(path + "/start", token, "POST", {})
-                elif action in {"worksheet_id", "task_id"}:
+                elif action == "remove_prepared":
+                    backend.get_json(path + "/preparation", token, "POST", {"remove": activity_id(request.POST.get("remove", ""))})
+                    if request.POST.get("student_id"):
+                        room_url += "?" + urlencode({"student":activity_id(request.POST["student_id"])})
+                elif action in {"worksheet_id", "task_id", "prepare_worksheet_id", "prepare_task_id"}:
+                    staging = action.startswith("prepare_")
+                    action = action.removeprefix("prepare_")
                     data = {action: activity_id(request.POST.get(action, ""))}
                     if request.POST.get("student_id"):
                         data["student_id"] = activity_id(request.POST["student_id"])
                         room_url += "?" + urlencode({"student":data["student_id"]})
-                    backend.get_json(path + "/activities", token, "POST", data)
+                    backend.get_json(path + ("/preparation" if staging else "/activities"), token, "POST", data)
                 else:
                     raise backend.BackendError(400, "Неизвестное действие.")
                 return redirect(room_url)
             except backend.BackendError as error:
-                if error.status not in (400, 409) or not teacher:
+                if error.status not in (400, 404, 409) or not teacher:
                     raise
                 error_message, response_status = error.message, error.status
+                if action == "start" and error.status in (404,409):
+                    error_message = "Не удалось начать занятие. Проверьте участников и материалы плана: недоступный вариант можно убрать и попробовать снова."
         room = backend.get_json(path, token)
         room["starts"] = parse_datetime(room["start_at"])
         room["ends"] = parse_datetime(room["end_at"])
         activities = room["activities"]
+        prepared = room.get("prepared") or []
+        room["past_window"] = room["ends"] <= datetime.now(get_current_timezone())
         roster = room.get("participants",[]) if teacher else []
         selected_student = None
         if roster:
@@ -140,6 +160,7 @@ def lesson_room(request, role, lesson):
                 person["initials"]="".join(x[0].upper() for x in words[:2])
             selected_student = next((p for p in roster if str(p["id"])==str(request.GET.get("student") or request.POST.get("student_id"))),roster[0])
             activities=[a for a in activities if a["student_id"]==selected_student["id"]]
+            prepared=[p for p in prepared if not p.get("student_id") or p["student_id"]==selected_student["id"]]
         elif teacher and room.get("individual") is False:
             grouped = {}
             for activity in activities:
@@ -148,18 +169,27 @@ def lesson_room(request, role, lesson):
             activities = grouped.values()
         variants, tasks = [], []
         filters = {name: request.GET.get(name, "") for name in ("subject", "exam_type", "task_number")}
-        if teacher and room.get("started_at"):
-            variants = backend.get_json("/api/v1/teacher/worksheets?status=published&limit=100", token)["worksheets"]
+        next_tasks_url = ""
+        sheet_search = request.GET.get("find_variant", "").strip()[:100]
+        if teacher:
+            path = "/api/v1/teacher/worksheets?status=published&limit=100"
+            variants = backend.get_json(path + ("&" + urlencode({"q":sheet_search}) if sheet_search else ""), token)["worksheets"]
             if filters["subject"] in SUBJECTS and filters["exam_type"] in EXAMS:
                 query = {key: value for key, value in filters.items() if value}
-                tasks = backend.get_json("/api/v1/teacher/tasks?" + urlencode({"view": "catalog", "limit": 20, **query}), token)["tasks"]
+                cursor = request.GET.get("before_id", "")
+                if cursor.isascii() and cursor.isdecimal(): query["before_id"] = cursor
+                results = backend.get_json("/api/v1/teacher/tasks?" + urlencode({"view": "catalog", "limit": 12, **query}), token)
+                tasks = results["tasks"]
+                if results.get("next_before_id"):
+                    next_tasks_url = "?" + urlencode({**query, "before_id": results["next_before_id"],
+                                                        **({"student":selected_student["id"]} if selected_student else {})}) + "#bank-picker"
     except backend.BackendError as error:
         return request_error(error)
     response = render(request, "lesson_room.html", {
         "base_template": f"{role}_base.html", "profile": profile, "page_title": room["title"],
         "active_page": "lessons", "room": room, "room_url": room_url, "teacher": teacher, "variants": variants,
         "activities": activities,"roster":roster,"selected_student":selected_student,
-        "tasks": tasks, "filters": filters, "subjects": SUBJECTS, "exams": EXAMS, "error_message": error_message,
+        "sheet_search":sheet_search, "prepared": prepared, "tasks": tasks, "next_tasks_url":next_tasks_url, "filters": filters, "subjects": SUBJECTS, "exams": EXAMS, "error_message": error_message,
     }, status=response_status)
     response["Cache-Control"] = "no-store"
     return response

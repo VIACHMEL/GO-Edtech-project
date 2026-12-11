@@ -4,8 +4,8 @@
             {% if attempt.status == "draft" %}
                 <a class="text-link" href="/solve/?attempt={{ attempt.id }}">Открыть попытку №{{ attempt.attempt_no }}</a> · В работе
             {% elif is_teacher %}
-                <a class="text-link" href="{% url 'teacher-review' attempt.id %}">{% if attempt.status == "reviewed" %}Открыть{% else %}Проверить{% endif %} попытку №{{ attempt.attempt_no }}</a>
-                {% if attempt.status == "reviewed" %} · Опубликована{% endif %}
+                <a class="text-link" href="{% url 'teacher-review' attempt.id %}{% if review_mode %}?{{ homework_query }}{% endif %}">{% if attempt.status == "reviewed" %}Открыть{% else %}Проверить{% endif %} попытку №{{ attempt.attempt_no }}</a>
+                {% if attempt.status == "reviewed" %} · Опубликована{% if attempt.published_by_name %} · Проверку подтвердил: {{ attempt.published_by_name }}{% elif attempt.result_published_at %} · Автор подтверждения не записан{% endif %}{% endif %}
                 {% if attempt.is_late %} · Сдана с опозданием{% endif %}
             {% else %}
                 <a class="text-link" href="{% url 'student-result' attempt.id %}">Результат попытки №{{ attempt.attempt_no }}</a>

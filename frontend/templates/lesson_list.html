@@ -15,11 +15,11 @@
     {% if is_current_month and next_lesson %}
     <section class="lesson-next" aria-labelledby="lesson-next-title">
         <div>
-            <p class="lesson-next-label">{% if next_lesson.in_progress_window %}Сейчас по расписанию{% else %}Ближайший урок{% endif %}</p>
+            <p class="lesson-next-label">{% if next_lesson.start.date == today %}Сегодня · {% endif %}{% if next_lesson.in_progress_window %}Сейчас по расписанию{% else %}Ближайший урок{% endif %}</p>
             <h2 id="lesson-next-title">{{ next_lesson.title }}</h2>
-            <p><time datetime="{{ next_lesson.start|date:'c' }}">{{ next_lesson.start|localtime|date:"j E, H:i" }}</time>–{{ next_lesson.end_time }}{% if next_lesson.person %} · {{ next_lesson.person }}{% endif %}</p>
+            <p><time datetime="{{ next_lesson.start|date:'c' }}">{{ next_lesson.start|localtime|date:"j E, H:i" }}</time>–{{ next_lesson.end_time }} · {{ next_lesson.state_label }}{% if next_lesson.person %} · {{ next_lesson.person }}{% endif %}</p>
         </div>
-        <a class="button" href="{{ next_lesson.room_url }}">Открыть комнату</a>
+        <div class="lesson-agenda-actions">{% if next_lesson.edit_url %}<a class="secondary-button" href="{{ next_lesson.edit_url }}">Изменить время</a>{% endif %}<a class="button" href="{{ next_lesson.room_url }}">Открыть урок</a></div>
     </section>
     {% endif %}
     <div class="schedule-toolbar"><div class="lesson-month">
@@ -32,13 +32,16 @@
     </div>
     {% if teacher and recipients %}<form class="agenda-filter" method="get"><input type="hidden" name="month" value="{{ first|date:'Y-m' }}"><label for="agenda-recipient">Ученик или группа</label><select class="text-input" name="recipient" id="agenda-recipient"><option value="">Все участники</option>{% for key,name in recipients %}<option value="{{ key }}"{% if key == selected_recipient %} selected{% endif %}>{{ name }}</option>{% endfor %}</select><button class="secondary-button">Показать</button></form>{% endif %}
     </div>
+    {% if is_current_month and today_days %}<section aria-labelledby="today-lessons" class="lesson-period"><h3 id="today-lessons">Сегодня</h3>{% include "lesson_agenda_days.html" with days=today_days %}</section>{% endif %}
     <section aria-labelledby="upcoming-lessons" class="lesson-period">
         <h3 id="upcoming-lessons">Предстоящие</h3>
         {% include "lesson_agenda_days.html" with days=upcoming_days empty_text="Предстоящих уроков в этом месяце нет." %}
     </section>
     <section aria-labelledby="past-lessons" class="lesson-period">
         <h3 id="past-lessons">Прошедшие по расписанию</h3>
-        {% include "lesson_agenda_days.html" with days=past_days empty_text="В этом месяце ещё нет прошедших уроков." %}
+        <h4 class="lesson-history-label">Начатые преподавателем</h4>
+        {% include "lesson_agenda_days.html" with days=past_days empty_text="Нет начатых уроков за прошедшие дни." %}
+        {% if unstarted_days %}<h4 class="lesson-history-label">Не были начаты</h4>{% include "lesson_agenda_days.html" with days=unstarted_days %}{% endif %}
     </section>
 </div>
 {% endlanguage %}

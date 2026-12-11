@@ -82,7 +82,7 @@ export function createBoardSession(url, { onScene, onStatus, prepareOperation })
     function showCurrentStatus() {
         if (denied) status("Доступ к доске прекращён.");
         else if (!connected && draft?.pending) status("Переподключаем доску. Есть локальные правки.");
-        else if (!connected) status("Подключаем доску…");
+        else if (!connected) status("Открываем доску…");
         else if (!canEdit && draft.pending) status("Только просмотр. Есть локальные правки.");
         else if (!canEdit) status("Только просмотр");
         else if (draft.error) status(draftErrors[draft.error]);

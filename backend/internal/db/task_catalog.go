@@ -19,6 +19,7 @@ const filteredTasksSQL = `
 
 type TaskCatalogPage struct {
 	Tasks        []*Task
+	Total        int
 	NextBeforeID *int64
 }
 
@@ -40,14 +41,16 @@ const sourceOrdinal = `^[0-9]+([.][0-9]+)*[.)]?[[:space:]]+`
 
 var fipiType = regexp.MustCompile(`(?i)` + sourceTypeFields)
 var ordinal = regexp.MustCompile(sourceOrdinal)
-var familySequence = regexp.MustCompile(`[-–][[:space:]]*[0-9]+$`)
+
+const roadPattern = `^дороги([[:space:]]*[-–]?[[:space:]]*[0-9]+)?$`
+
+var roads = regexp.MustCompile(`(?i)` + roadPattern)
 
 // The same rules are used for both SQL facets/filtering and returned card labels.
 const catalogSubtype = `CASE
     WHEN ` + rawCatalogSubtype + ` ~* '` + sourceTypeFields + `' THEN
         btrim(regexp_replace(` + rawCatalogSubtype + `, '^.*` + sourceTypeFields + `', 'Задание \1 · тип \2\3', 'i'))
-    WHEN t.task_number BETWEEN 1 AND 5 AND ` + rawCatalogSubtype + `<>'' THEN
-        '1–5 · ' || btrim(regexp_replace(regexp_replace(btrim(split_part(` + rawCatalogSubtype + `,'→',1)), '` + sourceOrdinal + `', ''), '[-–][[:space:]]*[0-9]+$', ''))
+    WHEN t.task_number BETWEEN 1 AND 5 AND btrim(regexp_replace(btrim(split_part(` + rawCatalogSubtype + `,'→',1)),'` + sourceOrdinal + `','')) ~* '` + roadPattern + `' THEN '1–5 · Дороги'
     WHEN ` + rawCatalogSubtype + ` LIKE '%→%' AND ` + rawCatalogSubtype + ` ILIKE '%фипи%' THEN
         'Задание ' || t.task_number::text || ' · ' || btrim(regexp_replace(btrim(substr(` + rawCatalogSubtype + `, strpos(` + rawCatalogSubtype + `, '→') + 1)),'` + sourceOrdinal + `',''))
     ELSE ` + rawCatalogSubtype + ` END `
@@ -66,7 +69,9 @@ func OGEMathSubtype(task *Task) string {
 			}
 			if task.TaskNumber >= 1 && task.TaskNumber <= 5 {
 				family := ordinal.ReplaceAllString(strings.TrimSpace(strings.SplitN(raw, "→", 2)[0]), "")
-				return "1–5 · " + strings.TrimSpace(familySequence.ReplaceAllString(family, ""))
+				if roads.MatchString(family) {
+					return "1–5 · Дороги"
+				}
 			}
 			if _, leaf, ok := strings.Cut(raw, "→"); ok && strings.Contains(strings.ToLower(raw), "фипи") {
 				return fmt.Sprintf("Задание %d · %s", task.TaskNumber, ordinal.ReplaceAllString(strings.TrimSpace(leaf), ""))
@@ -127,46 +132,58 @@ func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, b
 	if exactID < 0 || beforeID < 0 || (exactID != 0 && beforeID != 0) {
 		return TaskCatalogPage{}, ErrValidation
 	}
-	cursor := `t.id < $6`
+	cursor := `t.id < $11`
 	order := `t.id DESC`
 	switch filter.Sort {
 	case "", "id":
 	case "number":
-		cursor = `(t.task_number, -t.id) > (SELECT t.task_number, -t.id FROM tasks t WHERE t.id = $6)`
+		cursor = `(t.task_number, -t.id) > (SELECT t.task_number, -t.id FROM tasks t WHERE t.id = $11)`
 		order = `t.task_number ASC, t.id DESC`
 	case "difficulty_asc":
-		cursor = `(` + catalogDifficultyRank + `, -t.id) > (SELECT ` + catalogDifficultyRank + `, -t.id FROM tasks t WHERE t.id = $6)`
+		cursor = `(` + catalogDifficultyRank + `, -t.id) > (SELECT ` + catalogDifficultyRank + `, -t.id FROM tasks t WHERE t.id = $11)`
 		order = catalogDifficultyRank + ` ASC, t.id DESC`
 	case "difficulty_desc":
-		cursor = `(` + catalogDifficultyRank + `, t.id) < (SELECT ` + catalogDifficultyRank + `, t.id FROM tasks t WHERE t.id = $6)`
+		cursor = `(` + catalogDifficultyRank + `, t.id) < (SELECT ` + catalogDifficultyRank + `, t.id FROM tasks t WHERE t.id = $11)`
 		order = catalogDifficultyRank + ` DESC, t.id DESC`
 	case "added":
-		cursor = `(t.created_at, t.id) < (SELECT t.created_at, t.id FROM tasks t WHERE t.id = $6)`
+		cursor = `(t.created_at, t.id) < (SELECT t.created_at, t.id FROM tasks t WHERE t.id = $11)`
 		order = `t.created_at DESC, t.id DESC`
 	case "subtype":
 		if filter.Subject != "math" || filter.ExamType != "oge" {
 			return TaskCatalogPage{}, ErrValidation
 		}
 		key := `(` + catalogSubtype + ` = ''), ` + catalogSubtype + `, t.task_number, -t.id`
-		cursor = `(` + key + `) > (SELECT ` + key + ` FROM tasks t WHERE t.id = $6)`
+		cursor = `(` + key + `) > (SELECT ` + key + ` FROM tasks t WHERE t.id = $11)`
 		order = key
 	default:
 		return TaskCatalogPage{}, ErrValidation
 	}
 	limit := taskReadLimit(filter.Limit)
-	tasks, err := db.queryFilteredTasks(ctx, filter, `
-		AND ($5::bigint = 0 OR t.id = $5)
-		AND ($6::bigint = 0 OR `+cursor+`)
-		AND ($7 = '' OR t.exam_type = $7)
-		AND ($8 = '' OR `+taskDifficultySQL+` = $8)
-		AND ($10 = '' OR `+catalogSubtype+` = $10)
-		ORDER BY `+order+`
-		LIMIT $9
-	`, exactID, beforeID, filter.ExamType, filter.Difficulty, limit+1, filter.Subtype)
+	conditions := `
+        FROM tasks t JOIN task_versions v ON t.current_version_id=v.id
+        WHERE ($1='' OR t.subject=$1) AND ($2=0 OR t.year=$2) AND ($3=0 OR t.task_number=$3)
+        AND ($4='' OR t.task_type=$4) AND ($5::bigint=0 OR t.id=$5)
+        AND ($6='' OR t.exam_type=$6) AND ($7='' OR ` + taskDifficultySQL + `=$7)
+        AND ($8='' OR ` + catalogSubtype + `=$8)
+        AND ($9='' OR strpos(lower(v.content_text),lower($9))>0 OR t.task_number::text=$9
+             OR strpos(lower(` + rawCatalogSubtype + `),lower($9))>0
+             OR (t.subject||':'||t.exam_type||':'||t.task_number::text)=ANY($10::text[])
+             OR strpos(lower(regexp_replace(v.condition_html,'<[^>]+>',' ','g')),lower($9))>0)`
+	args := []any{filter.Subject, filter.Year, filter.TaskNumber, filter.TaskType, exactID, filter.ExamType, filter.Difficulty, filter.Subtype, filter.Search, filter.TopicKeys}
+	var total int
+	if err := db.Pool.QueryRow(ctx, `SELECT count(*)`+conditions, args...).Scan(&total); err != nil {
+		return TaskCatalogPage{}, err
+	}
+	rows, err := db.Pool.Query(ctx, `SELECT `+selectTaskColumns+conditions+` AND ($11::bigint=0 OR `+cursor+`) ORDER BY `+order+` LIMIT $12`, append(args, beforeID, limit+1)...)
 	if err != nil {
 		return TaskCatalogPage{}, err
 	}
-	page := TaskCatalogPage{Tasks: tasks}
+	defer rows.Close()
+	tasks, err := rowsToTasks(rows)
+	if err != nil {
+		return TaskCatalogPage{}, err
+	}
+	page := TaskCatalogPage{Tasks: tasks, Total: total}
 	if len(tasks) > limit {
 		page.Tasks = tasks[:limit]
 		page.NextBeforeID = &page.Tasks[limit-1].ID
@@ -189,4 +206,31 @@ func (db *DB) queryFilteredTasks(ctx context.Context, filter TaskFilter, orderAn
 	}
 	defer rows.Close()
 	return rowsToTasks(rows)
+}
+
+type CatalogNumber struct {
+	Subject    string `json:"subject"`
+	Exam       string `json:"exam_type"`
+	Number     int    `json:"number"`
+	Count      int    `json:"count"`
+	Difficulty string `json:"difficulty"`
+}
+
+func (db *DB) CatalogAvailability(ctx context.Context) ([]CatalogNumber, error) {
+	rows, err := db.Pool.Query(ctx, `SELECT t.subject,t.exam_type,t.task_number,`+taskDifficultySQL+`,count(*) FROM tasks t
+    WHERE t.current_version_id IS NOT NULL AND t.task_number>0 AND t.subject IN ('math','informatics')
+    AND t.exam_type IN ('oge','ege') GROUP BY 1,2,3,4 ORDER BY 1,2,3,4`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []CatalogNumber{}
+	for rows.Next() {
+		var n CatalogNumber
+		if err = rows.Scan(&n.Subject, &n.Exam, &n.Number, &n.Difficulty, &n.Count); err != nil {
+			return nil, err
+		}
+		result = append(result, n)
+	}
+	return result, rows.Err()
 }

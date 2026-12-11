@@ -1,6 +1,6 @@
 {% extends "teacher_base.html" %}
 {% load static %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'review-studio.css' %}?v=2">{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'review-studio.css' %}?v=3">{% endblock %}
 {% block content %}
 <div class="review-studio" data-attempt-status="{{ attempt.status }}">
     {% if assignment.lesson_id %}<a class="rs-back" href="{% url 'teacher-lesson-room' assignment.lesson_id %}?student={{ assignment.student_id }}">← К уроку</a>{% else %}<a class="rs-back" href="{{ review_queue_url }}">← К проверке работ</a>{% endif %}
@@ -20,7 +20,7 @@
             <div><strong>Ученик ещё решает работу</strong><p>Оценивать ответы можно после сдачи.</p></div>
         {% else %}
             <div class="rs-total"><span class="rs-label">{% if attempt.status == "reviewed" %}Общий балл{% else %}Сумма баллов{% endif %}</span><strong {% if score_summary.graded %}aria-label="{{ score_summary.score }} из {{ score_summary.max_score }}"{% endif %}>{% if score_summary.graded or attempt.status == "reviewed" %}{{ score_summary.score }} <small>из {{ score_summary.max_score }}</small>{% else %}<span class="rs-no-marks">Ещё нет</span>{% endif %}</strong></div>
-            <div class="rs-meter"><span>{% if attempt.status == "reviewed" %}<b>Результат опубликован</b>{% if score_summary.percentage is not None %}<small>{{ score_summary.percentage }}%</small>{% endif %}{% else %}<b>Выставлено оценок</b><small>{{ score_summary.graded }} из {{ answers|length }}</small>{% endif %}</span>
+            <div class="rs-meter"><span>{% if attempt.status == "reviewed" %}<b>Результат опубликован</b>{% if attempt.result_published_by and attempt.result_published_by == profile.id %}<small>Подтвердил: {{ profile.name|default:"вы" }}</small>{% endif %}{% if score_summary.percentage is not None %}<small>{{ score_summary.percentage }}%</small>{% endif %}{% else %}<b>Выставлено оценок</b><small>{{ score_summary.graded }} из {{ answers|length }}</small>{% endif %}</span>
                 {% if attempt.status == "submitted" %}<progress class="learning-meter" max="{{ answers|length }}" value="{{ score_summary.graded }}" aria-label="Проверено заданий"></progress>{% elif score_summary.percentage is not None %}<progress class="learning-meter" max="100" value="{{ score_summary.percentage }}" aria-label="Доля набранных баллов"></progress>{% endif %}
             </div>
             {% if can_publish %}<button class="button" type="button" data-open-dialog="publish-result">Подтвердить проверку</button>{% elif attempt.status == "submitted" %}<p>Для публикации оцените все задания.</p>{% endif %}
@@ -30,16 +30,18 @@
         <details class="rs-index" open data-rs-index>
             <summary><span>Задания варианта</span><small>{{ answers|length }}</small></summary>
             {% if attempt.status == 'submitted' %}<form id="review-selection" method="post" action="{% url 'teacher-review-selection' attempt.id %}?{{ review_query }}" data-review-selection>{% csrf_token %}</form>{% endif %}
+            {% if attempt.status == 'submitted' %}<button type="button" class="rs-mode" data-review-mode aria-pressed="false" hidden>Выбрать для автопроверки</button>{% endif %}
             <ol>
             {% for work in answers %}<li{% if work == active_answer %} class="is-current"{% endif %}>
-                {% if attempt.status == 'submitted' %}<input type="checkbox" name="item" value="{{ work.worksheet_item_id }}:{{ work.answer_revision }}" form="review-selection" aria-label="Автопроверка задания № {{ work.position }}"{% if not work.can_select_auto_grade %} disabled{% endif %}>{% endif %}
-                <a data-review-item href="?item={{ work.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ work.worksheet_item_id }}"{% if work == active_answer %} aria-current="page"{% endif %}>
-                    <span class="rs-index-line"><b>№ {{ work.position }}</b><span class="rs-mark" data-mark="{{ work.mark }}">{{ work.mark_label }}</span></span>
-                    {% if work.condition_excerpt %}<span class="rs-snippet">{{ work.condition_excerpt|truncatechars:105 }}</span>{% endif %}
+                {% if attempt.status == 'submitted' %}<input type="checkbox" class="rs-pick" data-pending="{% if work.score is None %}1{% else %}0{% endif %}" name="item" value="{{ work.worksheet_item_id }}:{{ work.answer_revision }}" form="review-selection" aria-label="Автопроверка задания № {{ work.position }}"{% if not work.can_select_auto_grade %} disabled{% endif %}>{% endif %}
+                <a data-review-item href="?item={{ work.worksheet_item_id }}&amp;{{ review_query }}"{% if work == active_answer %} aria-current="page"{% endif %}>
+                    <span class="rs-index-line"><b>Задание {{ work.position }}</b><span class="rs-mark" data-mark="{{ work.mark }}">{{ work.mark_label }}</span></span>{% if work.catalog_label %}<small class="rs-catalog">{{ work.catalog_label }}</small>{% endif %}
                 </a>
             </li>{% endfor %}
             </ol>
             {% if attempt.status == 'submitted' %}<footer class="rs-bulk">
+                <p>Только краткие ответы. Ручные оценки не изменятся.</p>
+                <button class="rs-mode" type="button" data-review-pending>Выбрать непроверенные</button>
                 <label><input type="checkbox" data-review-all disabled> Выбрать все</label><small data-review-count aria-live="polite"></small>
                 <button type="submit" class="secondary-button" form="review-selection" disabled>Проверить выбранные</button>
             </footer>{% endif %}
@@ -47,9 +49,9 @@
         {% with answer=active_answer %}
         <article class="rs-item" id="answer-{{ answer.worksheet_item_id }}">
             <header class="rs-item-head"><div><p class="rs-label">Задание {{ answer.position }} из {{ answers|length }}</p><h2 data-task-title>{% if attempt.status == "submitted" %}Проверка ответа{% else %}Разбор ответа{% endif %}</h2></div>
-                <nav aria-label="Переход между заданиями">{% if previous_answer %}<a aria-label="Предыдущее задание" href="?item={{ previous_answer.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ previous_answer.worksheet_item_id }}">←</a>{% endif %}{% if next_answer %}<a aria-label="Следующее задание" href="?item={{ next_answer.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ next_answer.worksheet_item_id }}">→</a>{% endif %}</nav>
+                <nav aria-label="Переход между заданиями">{% if next_error %}<a class="rs-next-error" href="?item={{ next_error.worksheet_item_id }}&amp;{{ review_query }}">Следующая ошибка</a>{% endif %}{% if previous_answer %}<a aria-label="Предыдущее задание" href="?item={{ previous_answer.worksheet_item_id }}&amp;{{ review_query }}">←</a>{% endif %}{% if next_answer %}<a aria-label="Следующее задание" href="?item={{ next_answer.worksheet_item_id }}&amp;{{ review_query }}">→</a>{% endif %}</nav>
             </header>
-            <details class="rs-condition"><summary><span>Условие и материалы{% if answer.condition_excerpt %}<small class="rs-condition-preview">{{ answer.condition_excerpt|truncatechars:145 }}</small>{% endif %}</span></summary>{% if answer.content_text or answer.condition_html or answer.materials %}{% include "task_condition.html" with task=answer %}{% else %}<p>Условие задания недоступно.</p>{% endif %}</details>
+            <details class="rs-condition"><summary><span>Условие и материалы{% if answer.condition_excerpt %}<small class="rs-condition-preview">{{ answer.condition_excerpt|truncatechars:145 }}</small>{% endif %}</span></summary><div class="rs-condition-scroll" role="region" aria-label="Полное условие" tabindex="0">{% if answer.content_text or answer.condition_html or answer.materials %}{% include "task_condition.html" with task=answer %}{% else %}<p>Условие задания недоступно.</p>{% endif %}</div></details>
             <dl class="rs-compare"><div><dt>Ответ ученика</dt><dd>{{ answer.text|default:"Нет текстового ответа"|linebreaksbr }}</dd>{% include "review_photos.html" %}</div>
             <div class="rs-reference"><dt>Правильный ответ</dt><dd>{% if answer.expected_answer %}{{ answer.expected_answer|linebreaksbr }}{% else %}<span class="rs-muted">Эталон не задан</span>{% endif %}</dd></div></dl>
             <section class="rs-editor"><header><h3>{% if attempt.status == "reviewed" %}Оценка{% else %}Оценка и комментарий{% endif %}</h3>
@@ -74,7 +76,7 @@
     </div>
     {% if attempt.status != 'draft' %}<details class="rs-ledger"><summary>Ответы и баллы по всем заданиям <small>{{ answers|length }}</small></summary>
         <div class="rs-lines" role="list">
-            {% for work in answers %}<div class="rs-line" role="listitem"><a href="?item={{ work.worksheet_item_id }}&amp;{{ review_query }}#answer-{{ work.worksheet_item_id }}">Задание № {{ work.position }}</a>
+            {% for work in answers %}<div class="rs-line" role="listitem"><a href="?item={{ work.worksheet_item_id }}&amp;{{ review_query }}">Задание № {{ work.position }}</a>
                 <span><small>Ответ ученика</small>{{ work.text|default:"Без ответа"|linebreaksbr }}{% if work.photo_urls %} · Есть фото{% endif %}</span><span><small>Эталон</small>{{ work.expected_answer|default:"Нет эталона"|linebreaksbr }}</span>
                 <span class="rs-mark" data-mark="{{ work.mark }}">{% if work.display_score %}{{ work.display_score }} из {{ work.display_maximum }}{% else %}На проверке{% endif %}</span>
             </div>{% endfor %}
@@ -82,6 +84,6 @@
     {% include "review_publish_correction.html" %}
     {% else %}<p class="empty-state">В этой попытке пока нет заданий.</p>{% endif %}
 </div>
-{% include "condition_preview.html" %}
+
 {% endblock %}
-{% block scripts %}<script defer src="{% static 'reference-records.js' %}"></script><script defer src="{% static 'review-studio.js' %}"></script><script defer src="{% static 'learning-dialogs.js' %}?v=2"></script><script defer src="{% static 'condition-preview.js' %}?v=2"></script>{% endblock %}
+{% block scripts %}<script defer src="{% static 'reference-records.js' %}"></script><script defer src="{% static 'review-studio.js' %}?v=3"></script><script defer src="{% static 'learning-dialogs.js' %}?v=2"></script>{% endblock %}

@@ -208,3 +208,10 @@ body:has(.board-editor[data-expanded="true"]) {
         min-width: 44px;
     }
 }
+
+.board-editor[data-can-edit="false"] .solve-board-canvas {position:relative}
+.board-read-surface {position:absolute;inset:0}
+.board-editor[data-can-edit="false"] .layer-ui__wrapper {display:none!important}
+.board-read-surface {z-index:2;cursor:grab;touch-action:none}
+.board-read-surface:active {cursor:grabbing}
+.board-read-surface:focus-visible {outline:3px solid var(--focus);outline-offset:-3px}

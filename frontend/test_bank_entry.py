@@ -89,3 +89,21 @@ class BankEntryTests(SimpleTestCase):
         response = self.client.get("/teacher/bank/?subject=math&exam_type=oge&task_number=12")
         self.assertContains(response, "Нет заданий с указанным подтипом")
         self.assertContains(response, "ID 42")
+
+    @patch("backend_client.get_json")
+    def test_literal_search_spans_catalog_without_subject_and_keeps_cursor(self, api):
+        api.side_effect = [self.teacher, {"tasks":[self.task],"total":12,"next_before_id":42}]
+        result = self.client.get("/teacher/bank/", {"q":"текст"})
+        self.assertContains(result,"Найдено: 12")
+        self.assertContains(result,"before_id=42")
+        self.assertNotContains(result,"condition-preview.js")
+        self.assertContains(result,"Условие и материалы")
+        self.assertIn("q=",api.call_args.args[0])
+
+    @patch("backend_client.get_json")
+    def test_availability_is_authorized_and_distinguished_from_task_selection(self,api):
+        data={"numbers":[{"subject":"math","exam_type":"oge","number":12,"count":3,"difficulty":"base"}]}
+        api.side_effect=[self.teacher,data]
+        response=self.client.get("/teacher/bank/?facets=availability",headers={"Accept":"application/json"})
+        self.assertEqual(response.json(),data)
+        self.assertEqual(api.call_args.args,("/api/v1/teacher/tasks?view=availability","test-token"))

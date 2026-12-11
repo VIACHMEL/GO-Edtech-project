@@ -93,10 +93,12 @@ type TaskFilter struct {
 	Year       int
 	TaskNumber int
 	TaskType   string
-	ExamType   string // Catalog filter.
-	Difficulty string // Catalog filter.
-	Subtype    string // OGE math catalog filter.
-	Sort       string // Catalog order.
+	ExamType   string   // Catalog filter.
+	Difficulty string   // Catalog filter.
+	TopicKeys  []string // Topic matches from the localized exam-topic dictionary.
+	Search     string   // Literal substring of the current condition, or an exam task number.
+	Subtype    string   // OGE math catalog filter.
+	Sort       string   // Catalog order.
 
 	Limit int // Кол-во возвращаемых задач
 }

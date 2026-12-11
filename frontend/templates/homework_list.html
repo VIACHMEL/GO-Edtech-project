@@ -7,20 +7,17 @@
     <a href="{{ url }}" data-tone="{{ tone }}"{% if current %} aria-current="page"{% endif %}>{% include "homework_icon.html" %}<span>{% if key == 'deliveries' %}Выдачи{% elif key == 'active' %}У учеников в работе{% elif key == 'completed' %}Завершено у учеников{% else %}Черновики вариантов{% endif %}</span><strong>{{ value|default_if_none:"—" }}</strong></a>
     {% endfor %}
 </nav>
+{% if homework_tab == 'drafts' %}<p class="field-hint">Это черновики из <a class="text-link" href="/teacher/worksheets/?status=draft">библиотеки вариантов</a>. Ученикам они ещё не выданы.</p>{% endif %}
 
 <div class="homework-tools" data-homework-tools="homework">
-    <label class="homework-search">{% include "homework_icon.html" with icon="search" %}<span class="visually-hidden">Поиск по текущей странице</span><input data-row-search type="search" placeholder="{% if homework_tab == 'drafts' %}Название работы{% else %}Работа или имя ученика{% endif %}"></label>
     <form class="homework-server-filters" method="get">
+        <label class="homework-search">{% include "homework_icon.html" with icon="search" %}<span class="visually-hidden">Поиск по всем работам</span><input name="q" value="{{ homework_search }}" maxlength="160" type="search" placeholder="{% if homework_tab == 'drafts' %}Название черновика{% else %}Работа или имя ученика{% endif %}"></label>
+        <button class="secondary-button" type="submit">Найти</button>
         {% if homework_tab != 'drafts' %}<label class="homework-select"><span class="visually-hidden">Ученик</span><select name="student"><option value="">Все ученики</option>{% for student in students %}<option value="{{ student.id }}"{% if filter_student_id == student.id|stringformat:"s" %} selected{% endif %}>{{ student.name }}</option>{% endfor %}</select>{% include "homework_icon.html" with icon="chevron" %}</label>{% endif %}
-        <label class="homework-select"><span class="visually-hidden">Статус</span><select name="tab">
-            <option value="deliveries"{% if homework_tab == 'deliveries' %} selected{% endif %}>Любой статус</option>
-            <option value="active"{% if homework_tab == 'active' %} selected{% endif %}>Активные</option>
-            <option value="completed"{% if homework_tab == 'completed' %} selected{% endif %}>Завершённые</option>
-            <option value="drafts"{% if homework_tab == 'drafts' %} selected{% endif %}>Черновики</option>
-        </select>{% include "homework_icon.html" with icon="chevron" %}</label>
+        <input type="hidden" name="tab" value="{{ homework_tab }}">
         {% if homework_tab != 'drafts' %}<label class="homework-select"><span class="visually-hidden">Порядок всех работ</span><select name="sort">
             <option value="">Сначала новые</option><option value="deadline"{% if homework_sort == 'deadline' %} selected{% endif %}>Ближайший срок сдачи</option><option value="deadline_desc"{% if homework_sort == 'deadline_desc' %} selected{% endif %}>Поздний срок сдачи</option></select>{% include "homework_icon.html" with icon="chevron" %}</label>{% endif %}
-        <noscript><button class="secondary-button" type="submit">Показать</button></noscript>
+
     </form>
 <details class="wi-local-tools"><summary>Ещё</summary><div><span>Только на этой странице</span>    {% if homework_tab != 'drafts' %}<label class="homework-select homework-select-icon">{% include "homework_icon.html" with icon="calendar" %}<span class="visually-hidden">Срок сдачи на странице</span><select data-homework-deadline><option value="">Любой срок</option><option value="dated">Есть срок</option><option value="undated">Без срока</option></select></label>{% endif %}
     <label class="homework-select homework-select-icon homework-sort">{% include "homework_icon.html" with icon="sort" %}<span class="visually-hidden">Сортировка на странице</span><select data-homework-sort><option value="new">Исходный порядок</option><option value="old">Обратный порядок</option><option value="name">По названию</option></select>{% include "homework_icon.html" with icon="chevron" %}</label>
@@ -41,18 +38,18 @@
                 <td data-label="Задания">{{ draft.task_count|default_if_none:"—" }}</td>
                 <td><a class="secondary-button homework-action" href="/teacher/builder/?draft={{ draft.id }}">{% include "homework_icon.html" with icon="open" %}Продолжить подготовку</a></td>
             </tr>
-        {% empty %}<tr><td colspan="3">Черновиков пока нет.</td></tr>{% endfor %}</tbody>
+        {% empty %}<tr><td colspan="3">{% if homework_search %}По запросу «{{ homework_search }}» ничего не найдено. <a class="text-link" href="{{ clear_homework_search }}">Сбросить поиск</a>{% else %}Черновиков пока нет.{% endif %}</td></tr>{% endfor %}</tbody>
     {% else %}
         <colgroup><col class="homework-col-work"><col class="homework-col-recipients"><col class="homework-col-deadline"><col class="homework-col-status"><col></colgroup>
-        <thead><tr><th scope="col">Работа</th><th scope="col">Кому назначена</th><th scope="col">Срок сдачи</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+        <thead><tr><th scope="col">Работа</th><th scope="col">Кому назначена</th><th scope="col">Срок сдачи</th><th scope="col">{% if homework_tab == 'deliveries' %}Сдали работу{% else %}Состояние ученика{% endif %}</th><th scope="col">Действия</th></tr></thead>
         {% if homework_tab == 'deliveries' %}
         <tbody>{% for delivery in deliveries %}
             {% include "homework_list_row.html" with work=delivery.primary %}
-        {% empty %}<tr><td colspan="5">Назначенных работ пока нет.</td></tr>{% endfor %}</tbody>
+        {% empty %}<tr><td colspan="5">{% if homework_search %}По запросу «{{ homework_search }}» ничего не найдено. <a class="text-link" href="{{ clear_homework_search }}">Сбросить поиск</a>{% else %}Назначенных работ пока нет.{% endif %}</td></tr>{% endfor %}</tbody>
         {% else %}
         <tbody>{% for work in assignments %}
             {% include "homework_list_row.html" %}
-        {% empty %}<tr><td colspan="5">В этом разделе пока нет работ.</td></tr>{% endfor %}</tbody>
+        {% empty %}<tr><td colspan="5">{% if homework_search %}По запросу «{{ homework_search }}» ничего не найдено. <a class="text-link" href="{{ clear_homework_search }}">Сбросить поиск</a>{% else %}В этом разделе пока нет работ.{% endif %}</td></tr>{% endfor %}</tbody>
         {% endif %}
     {% endif %}
     </table>

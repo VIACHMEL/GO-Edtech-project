@@ -144,3 +144,32 @@ class CalendarLessonTests(SimpleTestCase):
         response = client.post("/teacher/calendar/?new=1", {"title": "Занятие"})
         self.assertEqual(response.status_code, 403)
         api.assert_not_called()
+
+    @patch("backend_client.get_json")
+    def test_calendar_filter_counts_and_conflicts_are_distinct_from_deadlines(self, api):
+        dates = {"start_at": "2026-12-01T10:00:00Z", "end_at": "2026-12-01T11:00:00Z"}
+        lesson = {**LESSON, **dates}
+        overlapping = {**lesson, "id": 13, "start_at": "2026-12-01T10:30:00Z", "end_at": "2026-12-01T11:30:00Z"}
+        adjacent = {**lesson, "id": 14, "start_at": "2026-12-01T11:30:00Z", "end_at": "2026-12-01T12:15:00Z"}
+        deadline = {"id": 8, "status": "active", "due_at": dates["start_at"], "worksheet_title":"Домашняя работа"}
+        for kind,count in [("",4),("deadline",1),("lesson",3)]:
+            api.side_effect = [STUDENT, [deadline], [lesson, overlapping, adjacent]]
+            res=self.client.get("/student/calendar/",{"view":"month","day":"2026-12-01","kind":kind})
+            self.assertEqual(len(res.context["agenda"]),count)
+            if kind!="deadline":
+                self.assertEqual([x.get("overlap", False) for x in res.context["agenda"] if "end" in x], [True,True,False])
+            self.assertEqual(next(d["lesson_count"] for d in res.context["days"] if d["selected"]),3 if kind!="deadline" else 0)
+
+    @patch("backend_client.get_json")
+    def test_availability_returns_authorized_local_wall_times_only(self, api):
+        api.side_effect=[TEACHER,[LESSON]]
+        res=self.client.get("/teacher/calendar/?availability=2026-11-30&until=2026-11-30")
+        self.assertEqual(res["Cache-Control"],"no-store")
+        self.assertEqual(res.json()["busy"],[{"id":12,"title":"Разбор пробника","start":"2026-11-30T01:15","end":"2026-11-30T02:00"}])
+
+    @patch("backend_client.get_json")
+    def test_google_window_builds_form_with_exact_wall_time_and_length(self, api):
+        api.side_effect = [TEACHER,{"students":[{"id":5,"name":"Лев"}]},{"groups":[]},[],[]]
+        r=self.client.get("/teacher/calendar/?view=month&day=2030-12-04&new=1&slot=09%3A15&minutes=35")
+        self.assertContains(r,'value="2030-12-04T09:15"')
+        self.assertContains(r,'value="2030-12-04T09:50"')

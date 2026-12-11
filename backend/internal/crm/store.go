@@ -156,3 +156,15 @@ LEFT JOIN crm_settings cfg ON cfg.teacher_id=$1`,
 		&result.TotalStudents, &result.StudentActivity, &result.ExpenseCategories)
 	return result, storageError(err)
 }
+
+// ExpenseCategoryNames is loaded only for the operation editor. Suggestions
+// span the teacher's active expense records, independent of the report period.
+func (s Store) ExpenseCategoryNames(ctx context.Context, teacher int64) ([]string, error) {
+	rows, err := s.DB.Pool.Query(ctx, `SELECT DISTINCT category FROM crm_entries
+WHERE teacher_id=$1 AND kind='expense' AND voided_at IS NULL AND category<>'' ORDER BY category`, teacher)
+	if err != nil {
+		return nil, storageError(err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	return names, storageError(err)
+}

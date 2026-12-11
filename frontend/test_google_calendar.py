@@ -25,7 +25,8 @@ class GoogleCalendarTests(SimpleTestCase):
                           "end_at": "2030-12-04T11:00:00Z", "sync_status": "pending"}]},
         ]
         response = self.client.get(self.page + "?day=2030-12-04")
-        self.assertContains(response, "09:00–10:00")
+        self.assertContains(response, "09:00–10:00 · 60 мин")
+        self.assertContains(response, "new=1&amp;slot=09%3A00&amp;minutes=60")
         self.assertContains(response, "Требуется синхронизация")
         self.assertEqual(response["Referrer-Policy"], "same-origin")
         api.assert_called_with(self.api_path + "?day=2030-12-04&timezone=Europe%2FMoscow", "fixture-session")

@@ -137,6 +137,26 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 	checkPending(1)
 	must(f.db.PublishAttemptResult(f.ctx, teacher.ID, reopened.ID))
 	checkPending(0)
+	published, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "reviewed", Limit: 10, StudentID: student.ID, Sort: "oldest"})
+	must(err)
+	if len(published.Rows) != 1 || published.Rows[0].PublishedAt == nil || published.Rows[0].MaxScore == nil || *published.Rows[0].MaxScore != 1 || published.Rows[0].Score == nil || *published.Rows[0].Score != 0 {
+		t.Fatalf("published score and actual review date: %+v", published.Rows)
+	}
+	history, err := f.db.ListAssignmentAttempts(f.ctx, teacher.ID, groupAssignmentID)
+	must(err)
+	if len(history) != 2 || history[1].ResultPublishedBy == nil || *history[1].ResultPublishedBy != teacher.ID {
+		t.Fatalf("published attempt missing publisher: %+v", history)
+	}
+	lessonQueue, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "lesson", Limit: 10})
+	must(err)
+	if lessonQueue.Total != 0 {
+		t.Fatal("a homework attempt leaked into the lesson queue")
+	}
+	notFound, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "deliveries", Limit: 1, Query: "nonexistent title"})
+	must(err)
+	if notFound.Total != 0 {
+		t.Fatalf("unmatched homework visible: %+v", notFound)
+	}
 	summary, err := f.db.GetResultSummary(f.ctx, teacher.ID, "teacher", ResultSummaryOptions{StudentID: &student.ID, Limit: 10})
 	must(err)
 	if len(summary.History) != 1 || !summary.History[0].IsLate {
@@ -217,6 +237,39 @@ func TestHomeworkPaginatesWholeDistributionsAndFiltersBeforePaging(t *testing.T)
 	must(err)
 	if len(pupil) != 1 || pupil[0].ID != previous.ID {
 		t.Fatalf("student cursor ignored deadline: %+v", pupil)
+	}
+	// Clock order must not be inferred from assignment identifiers or the
+	// display grouping. The cursor should preserve the global sort.
+	var orderedIDs []int64
+	for _, row := range assignments {
+		if row.StudentID == student.ID {
+			continue
+		}
+		attempt, err := f.db.StartOrResumeAttempt(f.ctx, row.StudentID, row.ID)
+		must(err)
+		_, err = f.db.SubmitAttempt(f.ctx, row.StudentID, attempt.ID)
+		must(err)
+		_, err = f.pool.Exec(f.ctx, "UPDATE attempts SET submitted_at=$2 WHERE id=$1", attempt.ID, time.Now().UTC().Add(time.Duration(len(orderedIDs)-2)*time.Hour))
+		must(err)
+		orderedIDs = append(orderedIDs, row.ID)
+		if len(orderedIDs) == 2 {
+			break
+		}
+	}
+	oldest, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "review", Sort: "oldest", Limit: 1})
+	must(err)
+	if oldest.Total != 2 || len(oldest.Rows) != 1 || oldest.Rows[0].ID != orderedIDs[0] || oldest.NextBeforeID == nil {
+		t.Fatalf("oldest pending: %+v", oldest)
+	}
+	next, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "review", Sort: "oldest", Limit: 1, BeforeID: *oldest.NextBeforeID})
+	must(err)
+	if len(next.Rows) != 1 || next.Rows[0].ID != orderedIDs[1] || next.NextBeforeID != nil {
+		t.Fatalf("chronological cursor: %+v", next)
+	}
+	newest, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "review", Sort: "newest", Limit: 1})
+	must(err)
+	if len(newest.Rows) != 1 || newest.Rows[0].ID != orderedIDs[1] {
+		t.Fatalf("newest pending: %+v", newest)
 	}
 	must(f.db.UnlinkTeacherStudent(f.ctx, teacher.ID, page.Rows[0].StudentID))
 	afterUnlink, err := f.db.ListTeacherHomework(f.ctx, teacher.ID, 0, *page.NextBeforeID, 1, false)

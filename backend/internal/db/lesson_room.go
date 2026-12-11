@@ -26,7 +26,13 @@ type LessonActivity struct {
 	StudentName  string `json:"student_name,omitempty"`
 }
 
+type PreparedMaterial struct {
+	ID        int64  `json:"id"`
+	StudentID int64  `json:"student_id,omitempty"`
+	Title     string `json:"title"`
+}
 type LessonRoom struct {
+	Prepared     []PreparedMaterial  `json:"prepared,omitempty"`
 	Participants []LessonParticipant `json:"participants,omitempty"`
 	ID           int64               `json:"id"`
 	Title        string              `json:"title"`
@@ -116,6 +122,16 @@ func (db *DB) GetLessonRoom(ctx context.Context, actor, id int64, role string) (
 			}
 		}
 		if room.StartedAt == nil {
+			if role == "teacher" {
+				rows, err := tx.Query(ctx, `SELECT p.id,COALESCE(p.student_id,0),COALESCE(w.title,'Задание № '||t.task_number::text)
+                    FROM lesson_preparation p LEFT JOIN worksheets w ON w.id=p.worksheet_id
+                    LEFT JOIN tasks t ON t.id=p.task_id WHERE p.lesson_id=$1 ORDER BY p.id`, id)
+				if err != nil {
+					return err
+				}
+				room.Prepared, err = pgx.CollectRows(rows, pgx.RowToStructByPos[PreparedMaterial])
+				return err
+			}
 			return err
 		}
 		rows, err := tx.Query(ctx, activityQuery+" ORDER BY a.id", id, role, actor)
@@ -145,7 +161,25 @@ func (db *DB) StartLesson(ctx context.Context, teacher, id int64) error {
 		if _, err := lessonLearners(ctx, tx, id); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "UPDATE lessons SET started_at=now(), revision=revision+1 WHERE id=$1", id)
+		rows, err := tx.Query(ctx, `SELECT COALESCE(student_id,0),COALESCE(worksheet_id,0),COALESCE(task_id,0)
+            FROM lesson_preparation WHERE lesson_id=$1 ORDER BY id`, id)
+		if err != nil {
+			return err
+		}
+		prepared, err := pgx.CollectRows(rows, pgx.RowToStructByPos[LessonActivityInput])
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, "UPDATE lessons SET started_at=now(), revision=revision+1 WHERE id=$1", id); err != nil {
+			return err
+		}
+		for _, in := range prepared {
+			var out LessonActivity
+			if err = issueLessonActivity(ctx, tx, teacher, id, in, &out); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, "DELETE FROM lesson_preparation WHERE lesson_id=$1", id)
 		return err
 	})
 }
@@ -163,48 +197,52 @@ func (db *DB) AddLessonActivity(ctx context.Context, teacher, id int64, in Lesso
 		if room.StartedAt == nil {
 			return fmt.Errorf("%w: сначала начните занятие", ErrConflict)
 		}
-		students, err := lessonLearners(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if in.StudentID != 0 {
-			found := false
-			for _, member := range students {
-				if member == in.StudentID {
-					found = true
-					break
-				}
+		return issueLessonActivity(ctx, tx, teacher, id, in, &activity)
+	})
+	return activity, err
+}
+
+func issueLessonActivity(ctx context.Context, tx pgx.Tx, teacher, id int64, in LessonActivityInput, out *LessonActivity) error {
+	students, err := lessonLearners(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if in.StudentID != 0 {
+		found := false
+		for _, member := range students {
+			if member == in.StudentID {
+				found = true
+				break
 			}
-			if !found {
-				return ErrNotFound
-			}
-			students = []int64{in.StudentID}
 		}
-		worksheet, distribution, err := lessonActivityDistribution(ctx, tx, teacher, id, in)
-		if err != nil {
-			return err
+		if !found {
+			return ErrNotFound
 		}
-		for _, student := range students {
-			row := tx.QueryRow(ctx, `INSERT INTO assignments
+		students = []int64{in.StudentID}
+	}
+	worksheet, distribution, err := lessonActivityDistribution(ctx, tx, teacher, id, in)
+	if err != nil {
+		return err
+	}
+	for _, student := range students {
+		row := tx.QueryRow(ctx, `INSERT INTO assignments
 				(worksheet_id,student_id,assigned_by,distribution_id,lesson_id,lesson_task_id)
 				VALUES($1,$2,$3,$4,$5,NULLIF($6::bigint,0)) ON CONFLICT(distribution_id,student_id) DO NOTHING
 				RETURNING `+assignmentColumns, worksheet, student, teacher, distribution, id, in.TaskID)
-			assignment, err := scanAssignment(row, false)
-			if errors.Is(err, ErrNotFound) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if _, err := createAttempt(ctx, tx, assignment); err != nil {
-				return err
-			}
+		assignment, err := scanAssignment(row, false)
+		if errors.Is(err, ErrNotFound) {
+			continue
 		}
-		activity, err = scanLessonActivity(tx.QueryRow(ctx, activityQuery+" AND a.distribution_id=$4 AND ($5::bigint=0 OR a.student_id=$5) ORDER BY a.id LIMIT 1",
-			id, "teacher", teacher, distribution, in.StudentID))
-		return err
-	})
-	return activity, err
+		if err != nil {
+			return err
+		}
+		if _, err := createAttempt(ctx, tx, assignment); err != nil {
+			return err
+		}
+	}
+	*out, err = scanLessonActivity(tx.QueryRow(ctx, activityQuery+" AND a.distribution_id=$4 AND ($5::bigint=0 OR a.student_id=$5) ORDER BY a.id LIMIT 1",
+		id, "teacher", teacher, distribution, in.StudentID))
+	return err
 }
 
 // The lesson row is locked before resolving the distribution and issuing attempts.
@@ -249,4 +287,42 @@ func createLessonWorksheet(ctx context.Context, tx pgx.Tx, teacher, task int64) 
 		return 0, err
 	}
 	return w.ID, publishWorksheet(ctx, tx, w)
+}
+
+// PrepareLessonMaterial edits the private plan only; it never creates assignments.
+func (db *DB) PrepareLessonMaterial(ctx context.Context, teacher, id, remove int64, in LessonActivityInput) error {
+	return db.learningTx(ctx, teacher, "teacher", func(tx pgx.Tx) error {
+		room, err := authorizedLessonRoom(ctx, tx, teacher, id, "teacher", true)
+		if err != nil {
+			return err
+		}
+		if room.StartedAt != nil {
+			return ErrConflict
+		}
+		if remove > 0 {
+			res, err := tx.Exec(ctx, "DELETE FROM lesson_preparation WHERE id=$1 AND lesson_id=$2", remove, id)
+			if err == nil && res.RowsAffected() == 0 {
+				return ErrNotFound
+			}
+			return err
+		}
+		if in.StudentID < 0 || in.TaskID < 0 || in.WorksheetID < 0 || (in.TaskID == 0) == (in.WorksheetID == 0) {
+			return ErrValidation
+		}
+		var valid bool
+		if err = tx.QueryRow(ctx, `SELECT ($3::bigint=0 OR EXISTS(SELECT 1 FROM lessons l WHERE l.id=$1 AND EXISTS(SELECT 1 `+activeLessonLearners+` AND learner.id=$3))) AND
+            (( $4::bigint>0 AND EXISTS(SELECT 1 FROM worksheets w WHERE w.id=$4 AND w.teacher_id=$2 AND w.status='published'
+                AND NOT EXISTS(SELECT 1 FROM assignments a WHERE a.worksheet_id=w.id AND a.lesson_task_id IS NOT NULL))) OR
+             ($5::bigint>0 AND EXISTS(SELECT 1 FROM tasks t WHERE t.id=$5 AND t.current_version_id IS NOT NULL)))`,
+			id, teacher, in.StudentID, in.WorksheetID, in.TaskID).Scan(&valid); err != nil {
+			return err
+		}
+		if !valid {
+			return ErrNotFound
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO lesson_preparation(lesson_id,student_id,worksheet_id,task_id)
+            VALUES($1,NULLIF($2::bigint,0),NULLIF($3::bigint,0),NULLIF($4::bigint,0)) ON CONFLICT DO NOTHING`,
+			id, in.StudentID, in.WorksheetID, in.TaskID)
+		return err
+	})
 }

@@ -37,13 +37,16 @@ type AttemptDTO struct {
 	AttemptNo         int        `json:"attempt_no"`
 	Status            string     `json:"status"` // "draft", "submitted", "reviewed"
 	StartedAt         time.Time  `json:"started_at"`
-	SubmittedAt       *time.Time `json:"submitted_at"`        // null, если еще черновик
+	SubmittedAt       *time.Time `json:"submitted_at"` // null, если еще черновик
+	ResultPublishedBy *int64     `json:"result_published_by,omitempty"`
 	ResultPublishedAt *time.Time `json:"result_published_at"` // когда опубликована оценка
 	IsLate            bool       `json:"is_late"`             // сдано ли после дедлайна
 }
 
 // ответ ученика, каким его видит преподаватель (включая скрытые поля)
 type TeacherAnswerDTO struct {
+	ExamNumber      int            `json:"exam_number,omitempty"`
+	ExamType        string         `json:"exam_type,omitempty"`
 	WorksheetItemID int64          `json:"worksheet_item_id"`
 	TaskVersionID   int64          `json:"-"`
 	Content         string         `json:"content,omitempty"`

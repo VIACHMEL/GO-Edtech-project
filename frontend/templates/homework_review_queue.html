@@ -5,35 +5,41 @@
     </div>
     <div class="wi-bar">
         <nav class="wi-tabs" aria-label="Проверка работ">
-            <a href="?tab=review{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'review' %} aria-current="page"{% endif %}>На проверку{% if homework_tab == 'review' and homework_total is not None %}<small>{{ homework_total }}</small>{% endif %}</a>
-            <a href="?tab=reviewed{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'reviewed' %} aria-current="page"{% endif %}>Проверенные{% if homework_tab == 'reviewed' and homework_total is not None %}<small>{{ homework_total }}</small>{% endif %}</a>
-            <a href="?tab=lesson{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'lesson' %} aria-current="page"{% endif %}>На уроке{% if homework_tab == 'lesson' and homework_total is not None %}<small>{{ homework_total }}</small>{% endif %}</a>
+            <a href="?tab=review{% if homework_sort == 'oldest' or homework_sort == 'newest' %}&amp;sort={{ homework_sort }}{% endif %}{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'review' %} aria-current="page"{% endif %}>На проверку{% if homework_tab == 'review' and homework_total is not None %}<small>{{ homework_total }}</small>{% endif %}</a>
+            <a href="?tab=reviewed{% if homework_sort == 'oldest' or homework_sort == 'newest' %}&amp;sort={{ homework_sort }}{% endif %}{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'reviewed' %} aria-current="page"{% endif %}>Проверенные{% if homework_tab == 'reviewed' and homework_total is not None %}<small>{{ homework_total }}</small>{% endif %}</a>
+            <a href="?tab=lesson{% if filter_student_id %}&amp;student={{ filter_student_id }}{% endif %}"{% if homework_tab == 'lesson' %} aria-current="page"{% endif %}>Работы на уроках{% if homework_tab == 'lesson' and homework_total is not None %}<small>{{ homework_total }}</small>{% endif %}</a>
         </nav>
         <form class="wi-filter" method="get" data-work-filter>
             <input type="hidden" name="tab" value="{{ homework_tab }}">
             <label>{% include "homework_icon.html" with icon="users" %}<span class="visually-hidden">Фильтр по ученику</span><select name="student"><option value="">Все ученики</option>{% for student in students %}<option value="{{ student.id }}"{% if filter_student_id == student.id|stringformat:"s" %} selected{% endif %}>{{ student.name }}</option>{% endfor %}</select></label>
+            {% if homework_tab != 'lesson' %}<label><span class="visually-hidden">Порядок попыток</span><select name="sort"><option value="">По вариантам</option><option value="oldest"{% if homework_sort == 'oldest' %} selected{% endif %}>Сначала давние</option><option value="newest"{% if homework_sort == 'newest' %} selected{% endif %}>Сначала свежие</option></select></label>{% endif %}
             <button type="submit" class="secondary-button" data-enhanced-submit>Показать</button>
         </form>
     </div>
-    {% if selected %}<section class="wi-attempts" aria-label="Попытки"><h2>{{ selected.worksheet_title }}</h2>{% include "homework_attempts.html" %}</section>{% endif %}
+    {% if selected %}<section class="wi-attempts" aria-label="Попытки"><a class="text-link" href="{{ list_url }}">← К очереди</a><h2>{{ selected.student.name }} · {{ selected.worksheet_title }}</h2>{% include "homework_attempts.html" %}</section>{% endif %}
     {% if review_batches %}
     <div class="wi-batches">{% for batch in review_batches %}
     <section class="wi-list wi-batch" aria-label="{{ page_title }}">
         <header class="wi-batch-head"><div class="wi-batch-icon" aria-hidden="true">{% include "homework_icon.html" with icon="clipboard" %}</div><div><h2>{{ batch.title }}</h2>{% include "homework_subject.html" with work=batch %}</div><small>В списке: {{ batch.rows|length }}</small></header>
-        <ul>{% for work in batch.rows %}<li class="wi-grid">
+        <ul>{% for work in batch.rows %}<li class="wi-grid" id="queue-{{ work.id }}">
             <div class="wi-person"><span class="wi-avatar" aria-hidden="true">{% firstof work.student.initials work.student.name|slice:":1" "У" %}</span><div>
                 <span class="wi-name">{{ work.student.name|default:"Ученик" }}</span>
                 {% if homework_tab != 'lesson' %}<a class="wi-worksheet" href="{{ work.open_url }}">История попыток</a>{% endif %}
             </div></div>
-            {% if homework_tab == 'lesson' %}<div class="wi-time">{% if work.progress.total %}{% include "homework_progress.html" %}{% else %}Ещё нет ответов{% endif %}</div>
-            {% else %}<div class="wi-time">{% if work.submitted_local %}<time datetime="{{ work.submitted_at }}">{{ work.submitted_local|date:"j E Y" }}<small>{{ work.submitted_local|date:"H:i" }}</small></time>{% else %}Не указана{% endif %}</div>{% endif %}
-            {% if homework_tab == 'lesson' and work.attempt_id %}<a class="wi-action" href="/solve/?attempt={{ work.attempt_id }}" aria-label="Открыть доску: {{ work.student.name }}, {{ work.worksheet_title }}">Открыть доску <span aria-hidden="true">→</span></a>
+            <div class="wi-time">
+                {% if homework_tab == 'lesson' %}{% if work.attempt_status == 'reviewed' %}Результат опубликован{% elif work.attempt_status == 'submitted' %}Сдано на проверку{% else %}В работе{% endif %}
+                {% elif homework_tab == 'reviewed' %}<strong>{% if work.score is not None and work.max_score is not None %}{{ work.score|floatformat:"-2" }} из {{ work.max_score|floatformat:"-2" }}{% else %}Баллы не записаны{% endif %}</strong><small>Проверено {{ work.local_published|default:"—" }}</small>
+                {% elif work.submitted_local %}<time datetime="{{ work.submitted_at }}">{{ work.submitted_local|date:"j E Y" }}<small>{{ work.submitted_local|date:"H:i" }} · ждёт {{ work.wait_label }}</small></time>{% endif %}
+                {% if work.progress.total and homework_tab != 'reviewed' %}<small>Ответов: {{ work.progress.saved }} из {{ work.progress.total }}</small>{% endif %}
+            </div>
+            {% if homework_tab == 'lesson' and work.lesson_id %}<a class="wi-action" href="{% url 'teacher-lesson-room' work.lesson_id %}?student={{ work.student_id }}">Открыть урок <span aria-hidden="true">→</span></a>
             {% elif work.attempt_id %}<a class="wi-action" href="{% url 'teacher-review' work.attempt_id %}{% if homework_query %}?{{ homework_query }}{% endif %}" aria-label="{% if homework_tab == 'reviewed' %}Результат{% else %}Проверить{% endif %}: {{ work.student.name }}, {{ work.worksheet_title }}">{% if homework_tab == 'reviewed' %}Результат{% else %}Проверить{% endif %} <span aria-hidden="true">→</span></a>
             {% else %}<a class="wi-action" href="{{ work.open_url }}">Попытки <span aria-hidden="true">→</span></a>{% endif %}
         </li>{% endfor %}</ul>
     </section>{% endfor %}</div>
     {% elif not selected %}<section class="wi-empty">{% include "homework_icon.html" with icon="clipboard" %}
-        <h2>{% if homework_tab == 'lesson' %}Нет открытых попыток{% elif homework_tab == 'reviewed' %}Проверенных работ пока нет{% else %}Нет работ на проверку{% endif %}</h2>
+        <h2>{% if homework_tab == 'lesson' %}На уроках ещё не решали варианты{% elif homework_tab == 'reviewed' %}Проверенных работ пока нет{% else %}Нет работ на проверку{% endif %}</h2>
+        {% if homework_tab == 'lesson' %}<p>Здесь появятся варианты, начатые учениками в комнате урока. Домашние работы сюда не попадают.</p><a href="/teacher/lessons/">К расписанию уроков</a>{% endif %}
         {% if filter_student_id %}<a href="?tab={{ homework_tab }}">Показать всех учеников</a>{% elif homework_tab == 'review' %}<p>Сданные учениками работы появятся здесь.</p>{% endif %}
     </section>{% endif %}
 

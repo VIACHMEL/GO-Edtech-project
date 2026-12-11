@@ -24,6 +24,8 @@ class LessonListTests(SimpleTestCase):
         self.assertContains(response, 'href="/teacher/lessons/4/"')
         self.assertContains(response, "Групповой урок")
         self.assertContains(response, "Ближайший урок")
+        self.assertEqual(response.content.decode().count('href="/teacher/lessons/3/"'),1)
+        self.assertContains(response, "Не были начаты")
         self.assertContains(response, "Декабрь 2026")
         self.assertContains(response, "16:00")
         self.assertContains(response, "?view=month&amp;day=2026-12-05&amp;edit=3#lesson-form")
@@ -51,3 +53,16 @@ class LessonListTests(SimpleTestCase):
     def test_student_cannot_load_the_teacher_lesson_list(self, api):
         self.assertEqual(self.client.get("/teacher/lessons/").status_code, 403)
         api.assert_called_once_with("/api/v1/me", "")
+
+    @patch("lesson_ui.backend.get_json")
+    def test_waiting_room_private_plan_is_teacher_only(self, api):
+        room = {"title":"План", "start_at":"2030-12-01T10:00:00Z", "end_at":"2030-12-01T11:00:00Z",
+                "started_at":None, "activities":[], "individual":True, "prepared":[{"id":7,"title":"Закрытая подготовка"}]}
+        api.side_effect = [{"role":"teacher"},room,{"worksheets":[]}]
+        r=self.client.get("/teacher/lessons/4/")
+        self.assertContains(r,"Закрытая подготовка")
+        self.assertContains(r,"Убрать из плана")
+        api.side_effect=[{"role":"student"},room]
+        r=self.client.get("/student/lessons/4/")
+        self.assertNotContains(r,"Закрытая подготовка")
+        self.assertNotContains(r,"Подготовить материалы")

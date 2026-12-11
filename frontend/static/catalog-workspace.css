@@ -123,3 +123,61 @@
     .worksheet-library .worksheets-table .data-table tbody tr[data-updated] > td:last-child { grid-column: 2; justify-self: end; align-self: center; }
     .worksheet-library .worksheets-table .data-table .records-actions { justify-content: flex-end; gap: 4px; }
 }
+
+.catalog-browser .catalog-excerpt,.catalog-builder .catalog-excerpt { color:var(--text-secondary); font-size:.9rem; line-height:1.45; margin:.25rem 0; overflow-wrap:anywhere; }
+.catalog-browser .bank-card-head {border:0; margin:0; padding:0;}
+.catalog-browser .catalog-condition { margin-top:.75rem; border-top:1px solid var(--border); padding-top:.6rem; }
+.catalog-condition>summary,.builder-original>summary {cursor:pointer;font-weight:600;}
+.catalog-condition[open]>summary {margin-bottom:.75rem;}
+.catalog-browser [data-subtype-box] {display:grid;align-content:start;gap:4px;}
+.catalog-browser .catalog-query {max-width:640px;}
+.catalog-browser .bank-selection {scroll-margin-top:1rem;}
+.catalog-browser .bank-direct-search form {margin:0;}
+.catalog-builder .catalog-dirty {display:inline-block;color:var(--text-secondary);font-weight:600;}
+.catalog-builder .catalog-builder-aside > * {grid-row:auto;}
+.catalog-builder .builder-publish {display:grid;gap:.55rem;}
+.catalog-builder .builder-publish > .button {grid-row:auto;}
+.catalog-builder .builder-publish small {font-weight:400;}
+.catalog-builder .catalog-builder-aside :is(header p,p.field-hint) {margin:4px 0;}
+.catalog-builder .builder-bank-panel form.learning-toolbar {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); align-items:end;gap:10px;}
+.catalog-builder .builder-bank-panel form.learning-toolbar label {display:grid;gap:4px;min-width:0;}
+.catalog-builder .builder-bank-panel .text-input {min-width:0;max-width:100%;width:100%;}
+.catalog-builder .builder-original {padding:10px 0;border-bottom:1px solid var(--border);}
+.catalog-builder .builder-bank-items {margin:0;padding:0;list-style:none;}
+.catalog-builder .builder-bank-items .builder-bank-task {border-bottom:1px solid var(--border);padding-block:12px;}
+.catalog-generator .pick-mode-fields[data-pick-mode="common"] :is(.pick-row,.pick-grid-label) {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;}
+.catalog-generator .pick-mode-fields[data-pick-mode="levels"] :is(.pick-row,.pick-grid-label) {display:grid;grid-template-columns:minmax(130px,1.7fr) repeat(4,minmax(45px,1fr)) auto;gap:6px;}
+.catalog-generator .pick-row :is(input,select) {width:100%;min-width:0;}
+.worksheet-library .data-table:not(.ref-list-view) .ref-record-title a {overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;}
+.worksheet-library .data-table.ref-list-view tbody tr[data-updated] {align-content:start;grid-template-rows:auto;}
+.worksheet-library .data-table.ref-list-view tbody tr[data-updated]>td:last-child {align-self:end;margin-top:auto;}
+.catalog-img-missing {display:inline-block;background:var(--bg-hover);padding:.15em .5em;border-radius:4px;font-size:.88em;color:var(--text-secondary);}
+.catalog-source-text {font-size:.875rem;line-height:1.35;color:var(--text-secondary);margin:8px 0;}
+.catalog-source-text summary {cursor:pointer;}
+@media(max-width:760px){
+    .catalog-generator .pick-mode-fields[data-pick-mode] fieldset.pick-row {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .catalog-generator .pick-mode-fields[data-pick-mode] .pick-grid-label {display:none;}
+    .catalog-generator .pick-mode-fields[data-pick-mode=levels] fieldset.pick-row>label:first-of-type {grid-column:1/-1;}
+    .catalog-browser .bank-card {padding:12px;}
+}
+
+.catalog-browser .page-heading:has(#bank-basket:not([hidden])) {position:sticky;top:0;z-index:5;align-items:center;background:var(--surface);padding-block:8px;border-bottom:1px solid var(--border);}
+@media(max-width:600px){.catalog-browser .page-heading:has(#bank-basket:not([hidden])) h1{font-size:1.13rem;margin:0;}
+.catalog-browser .page-heading:has(#bank-basket:not([hidden])) .review-actions {gap:4px;flex-wrap:wrap;}
+}
+
+.catalog-workspace .task-condition img.task-figure.catalog-img-pending {min-height:6rem;max-width:100%;}
+.catalog-workspace .task-condition img.task-formula.catalog-img-pending {min-height:1em;min-width:1em;}
+
+.worksheet-tile-count {display:none;}
+.worksheet-library .data-table.ref-list-view .worksheet-tile-count {display:inline;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tbody tr[data-updated] {position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;align-content:stretch;gap:8px;padding:14px;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td {margin:0;padding:0;min-width:0;width:auto;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:first-child {position:absolute;inset:15px auto auto 12px;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:nth-child(2) {grid-column:1/-1;padding-inline-start:24px;padding-bottom:8px;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:nth-child(4) {display:none;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:nth-child(6) {grid-column:1/-1;align-self:start;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:nth-last-child(2){align-self:end;}
+.worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:last-child{justify-self:end;align-self:end;}
+.worksheet-library .ref-list-view .worksheet-mobile-label {display:block;font-size:.75rem;line-height:1.2;}
+.catalog-builder .catalog-section-head {position:sticky;top:0;z-index:2;background:var(--surface);padding-bottom:8px;}

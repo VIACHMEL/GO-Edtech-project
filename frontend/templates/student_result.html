@@ -1,6 +1,6 @@
 {% extends "student_base.html" %}
 {% load static %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'review-studio.css' %}?v=2">{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'review-studio.css' %}?v=3">{% endblock %}
 {% block content %}
 <div class="review-studio rs-student">
     {% if assignment.lesson_id %}<a class="rs-back" href="{% url 'student-lesson-room' assignment.lesson_id %}">← К уроку</a>{% else %}<a class="rs-back" href="/student/assignments/?assignment={{ attempt.assignment_id }}">← Домашние работы</a>{% endif %}
@@ -45,6 +45,6 @@
         </li>{% empty %}<li>В этой попытке пока нет заданий.</li>{% endfor %}</ol>
     </section>
     {% endif %}
-</div>{% include "condition_preview.html" %}
+</div>
 {% endblock %}
-{% block scripts %}<script defer src="{% static 'review-studio.js' %}"></script><script defer src="{% static 'condition-preview.js' %}?v=2"></script>{% endblock %}
+{% block scripts %}<script defer src="{% static 'review-studio.js' %}?v=3"></script>{% endblock %}

@@ -122,3 +122,38 @@
 .journal-edit-panel .journal-upload small { font-size:.8rem; color:var(--text-secondary); font-weight:400; }
 .journal-edit-panel .journal-upload input[type="file"] { font:inherit; font-size:.85rem; padding:6px; border:1px solid var(--border); border-radius:7px; color:var(--text-secondary); }
 .journal-edit-panel .journal-upload input::file-selector-button { font:inherit; font-weight:600; margin-inline-end:7px; padding:5px 8px; border:0; border-radius:4px; background:var(--bg-active); color:var(--text-primary); cursor:pointer; }
+
+/* Calendar: counts use shapes as well as color, the full agenda stays reachable without JS. */
+.cal-type-switch,.cal-legend,.calendar-markers,.planner-mode {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cal-type-switch {margin:0 0 14px}
+.cal-type-switch a,.planner-mode button {padding:6px 12px;border:1px solid var(--border);border-radius:8px;color:var(--text-secondary);text-decoration:none}
+.cal-type-switch a[aria-current],.planner-mode button[aria-pressed="true"] {background:var(--bg-active);border-color:var(--accent);color:var(--text-primary)}
+.teaching-calendar .month-day {min-height:59px;align-content:center;gap:1px}
+.calendar-markers {min-height:14px;gap:3px;justify-content:center;flex-wrap:nowrap}
+.calendar-markers b {font-weight:600;font-size:.68rem;line-height:1.1;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.calendar-markers .is-lesson::before,.cal-legend span:first-child::first-letter {content:'●';color:var(--accent);font-size:.64rem}
+.calendar-markers .is-deadline::before,.cal-legend span:nth-child(2)::first-letter {content:'◆';color:var(--text-secondary);font-size:.64rem}
+.cal-legend {font-size:.8rem;color:var(--text-secondary);margin:14px 0 0}
+.teaching-calendar.calendar-week-view {grid-template-columns:minmax(0,1fr)}
+.week-ledger-row {display:grid;grid-template-columns:minmax(75px,9rem) minmax(0,1fr);align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.week-ledger-row h3 {margin:0;font-size:.94rem}.week-ledger-row h3 a {color:var(--text-primary)}
+.week-ledger-row>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:7px;align-items:start}
+.week-ledger-row>div>small {color:var(--text-secondary)}
+.week-ledger-row .calendar-event {min-width:0;margin:0;padding:7px 10px;overflow-wrap:anywhere}
+.week-ledger-row .calendar-event small {font-size:.78rem}
+.time-overlap,.room-history-note {padding:7px 10px;border-inline-start:3px solid var(--accent);background:var(--bg-active);color:var(--text-primary);font-size:.85rem}
+.planner-mode {grid-column:1/-1}.planner-mode[hidden],.time-overlap[hidden] {display:none}
+.planner-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:12px;background:var(--bg-hover);border-radius:8px}
+.planner-comparison dt {color:var(--text-secondary);font-size:.82rem}.planner-comparison dd {margin:4px 0 0;font-weight:600;overflow-wrap:anywhere}
+.calendar-lesson-options label:not(:first-child) {margin-top:12px}#lesson-length {max-width:9rem}
+.room-preparation,.room-history-note,.room-bank-picker {margin:15px 20px}.room-preparation h3,.room-bank-picker h3 {font-size:1rem;margin:0 0 8px}
+.room-preparation .room-materials li {padding-inline:0}.room-bank-picker {border-top:1px solid var(--border);padding-top:14px}
+.room-condition {margin-top:6px}.room-condition summary {cursor:pointer;color:var(--accent)}
+.room-condition .task-condition {max-height:42vh;overflow:auto;overflow-wrap:anywhere}.room-condition img:not(.task-inline-formula) {max-width:100%;height:auto}
+.room-bank-picker .dashboard-list>li {flex-wrap:wrap}.room-bank-picker .dashboard-list>li>div {flex:1 1 190px;min-width:0}
+.room-bank-picker .dashboard-list>li:has(.room-condition[open])>div {flex-basis:100%}
+@media(max-width:680px) {.cal-week-ledger{display:none}.calendar-week-days{display:grid}.teaching-calendar .month-day{min-height:49px}.room-bank-picker,.room-preparation{margin:12px}}
+
+.room-search > div {display:flex;align-items:center;gap:8px}.room-search > div input {flex:1;min-width:0}
+
+.lesson-history-label {font-size:.88rem;color:var(--text-secondary);margin:14px 0 7px}

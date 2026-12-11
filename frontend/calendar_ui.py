@@ -5,7 +5,7 @@ import calendar
 from urllib.parse import urlencode
 
 from django import forms
-from django.http import HttpResponseNotAllowed
+from django.http import HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -151,6 +151,16 @@ def deadline_events(role, token, dates, students):
     } for deadline, work in deadlines]
 
 
+def mark_overlaps(events):
+    # Half-open intervals: back-to-back lessons do not conflict. Deadlines are not lessons.
+    active = []
+    for lesson in sorted((e for e in events if "end" in e), key=lambda e: e["start"]):
+        active = [e for e in active if e["end"] > lesson["start"]]
+        for other in active:
+            other["overlap"] = lesson["overlap"] = True
+        active.append(lesson)
+
+
 def lesson_events(role, token, monday, following):
     params={"from":monday.isoformat(),"to":following.isoformat()}
     # Legacy clients and this API default to Europe/Moscow if the parameter is omitted.
@@ -163,7 +173,7 @@ def lesson_events(role, token, monday, following):
         end = parse_datetime(lesson["end_at"]).astimezone(get_current_timezone())
         events.append({
             "id": lesson["id"], "start": start, "end": end, "time": start.strftime("%H:%M"),
-            "participants":lesson.get("participants") or [] if role=="teacher" else [],
+            "started_at": lesson.get("started_at"), "participants":lesson.get("participants") or [] if role=="teacher" else [],
             "recipient_key": f"group:{lesson['group_id']}" if lesson.get("group_id") else f"student:{lesson.get('student_id')}",
             "end_time": end.strftime("%H:%M" if start.date() == end.date() else "%d.%m %H:%M"),
             "title": lesson["title"], "person": lesson.get("recipient_name") or lesson.get("teacher_name"),
@@ -204,7 +214,11 @@ def calendar_page(request, role):
     monday = dates[0]
     page_day = selected if month_mode else monday
     make_url = month_url if month_mode else calendar_url
-    form = students = None
+    filter_kind = request.GET.get("kind", "")
+    if filter_kind not in {"lesson", "deadline"}:
+        filter_kind = ""
+    kind_params = {"kind": filter_kind} if filter_kind else {}
+    form = students = lesson = None
     edit_id = ""
     saved_status = 200
     has_recipients = False
@@ -213,6 +227,18 @@ def calendar_page(request, role):
         profile = backend.get_json("/api/v1/me", token)
         if profile["role"] != role:
             raise backend.BackendError(403, "Этот раздел недоступен для вашей роли.")
+        if teacher and not writing and request.GET.get("availability"):
+            try:
+                begin = date.fromisoformat(request.GET["availability"])
+                finish = date.fromisoformat(request.GET.get("until", request.GET["availability"])) + timedelta(days=1)
+                if not 0 < (finish - begin).days <= 62: raise ValueError
+            except (OverflowError, ValueError):
+                return JsonResponse({"error": "Укажите период до 62 дней."}, status=400)
+            busy = lesson_events(role, token, begin, finish)
+            response = JsonResponse({"busy": [{"id": e["id"], "title": e["title"], "start": e["start"].strftime("%Y-%m-%dT%H:%M"),
+                                               "end": e["end"].strftime("%Y-%m-%dT%H:%M")} for e in busy]})
+            response["Cache-Control"] = "no-store"
+            return response
         if teacher:
             edit_id = request.POST.get("lesson_id", "") if writing else request.GET.get("edit", "")
             if edit_id and (not edit_id.isascii() or not edit_id.isdecimal() or len(edit_id) > 19
@@ -229,6 +255,15 @@ def calendar_page(request, role):
                 data=request.POST if writing else None,
             )
             if not writing and lesson is None:
+                slot = request.GET.get("slot", "")
+                if len(slot) == 5:
+                    try:
+                        begin = datetime.strptime(selected.isoformat() + "T" + slot, "%Y-%m-%dT%H:%M")
+                        minutes = min(1440, max(1, int(request.GET.get("minutes", "60"))))
+                        form.initial.update(start_at=begin.isoformat(timespec="minutes"),
+                                            end_at=(begin + timedelta(minutes=minutes)).isoformat(timespec="minutes"))
+                    except (ValueError, OverflowError):
+                        pass
                 recipient = request.GET.get("recipient", "")
                 if recipient and recipient in form.recipient_details:
                     form.initial["recipient"] = recipient
@@ -264,26 +299,27 @@ def calendar_page(request, role):
     except backend.BackendError as error:
         return request_error(error)
 
+    mark_overlaps(events)
     by_date = {day: [] for day in dates}
     for event in sorted(events, key=lambda entry: entry["start"]):
-        day = event["start"].date()
-        if day in by_date:
-            if month_mode and teacher and event.get("id"):
-                event["url"] = month_url(role, day, edit=event["id"]) + "#lesson-form"
-            by_date[day].append(event)
+        if filter_kind and filter_kind != ("lesson" if "end" in event else "deadline"):
+            continue
+        first_day = event["start"].date()
+        last_day = ((event["end"] - timedelta(microseconds=1)).date() if "end" in event else first_day)
+        for day in dates:
+            if first_day <= day <= last_day:
+                value = dict(event)
+                if first_day != day:
+                    value["time"] = event["start"].strftime("%d.%m %H:%M")
+                if month_mode and teacher and event.get("id"):
+                    value["url"] = month_url(role, day, edit=event["id"]) + "#lesson-form"
+                by_date[day].append(value)
     days = [{"name": SHORT_DAYS[day.weekday()], "day": day,
-             "url": make_url(role, day) if month_mode else calendar_url(role, monday, day=day.isoformat()),
+             "lesson_count": sum("end" in event for event in by_date.get(day, [])),
+             "deadline_count": sum("end" not in event for event in by_date.get(day, [])),
+             "url": make_url(role, day, **kind_params) if month_mode else calendar_url(role, monday, day=day.isoformat(), **kind_params),
              "selected": day == selected, "today": day == today, "outside": day not in by_date,
              "events": by_date.get(day, [])} for day in (month_cells if month_mode else dates)]
-    week_grid = []
-    if not month_mode:
-        hours = {event["start"].hour for items in by_date.values() for event in items}
-        if hours:
-            first, last = min(hours), max(hours)
-            hour_rows = sorted(hours | (set(range(first, last + 1)) if last - first < 7 else set()))
-            week_grid = [{"hour": f"{hour:02}:00", "cells": [
-                [event for event in by_date[day] if event["start"].hour == hour] for day in dates]} for hour in hour_rows]
-
     return render_private(request, "calendar.html", {
         "profile": profile, "base_template": f"{role}_base.html", "page_title": "Календарь",
         "active_page": "calendar", "workspace_home": f"/{role}/",
@@ -291,22 +327,25 @@ def calendar_page(request, role):
         "workspace_label": "Кабинет преподавателя" if teacher else "Кабинет ученика",
         "days": days, "start": monday, "end": dates[-1], "previous": previous, "following": following,
         "month_mode": month_mode, "month_heading": f"{MONTHS[page_day.month - 1]} {page_day.year}",
-        "month_url": month_url(role, selected), "week_url": calendar_url(role, selected),
-        "previous_url": make_url(role, previous), "following_url": make_url(role, following),
-        "today_url": make_url(role, today), "short_days": SHORT_DAYS, "week_grid": week_grid,
+        "month_url": month_url(role, selected, **kind_params), "week_url": calendar_url(role, selected, **kind_params),
+        "previous_url": make_url(role, previous, **kind_params), "following_url": make_url(role, following, **kind_params),
+        "today_url": make_url(role, today, **kind_params), "short_days": SHORT_DAYS, "filter_kind": filter_kind,
+        "type_links": [(kind, label, make_url(role, selected, **({"kind": kind} if kind else {})))
+                       for kind, label in (("", "Все"), ("lesson", "Занятия"), ("deadline", "Сроки ДЗ"))],
         "agenda_day": selected, "agenda_weekday": WEEKDAYS[selected.weekday()], "agenda": by_date.get(selected, []),
         "limited": limited, "assignment_limit": ASSIGNMENT_LIMIT,
-        "new_url": make_url(role, page_day, new=1) + "#lesson-form" if teacher else "",
+        "new_url": make_url(role, selected, new=1) + "#lesson-form" if teacher else "",
         "google_url": reverse("google-calendar") + "?" + urlencode({"day": selected.isoformat()}) if teacher else "",
         "google_sync_pending": teacher and request.GET.get("google_sync") == "pending",
         "cancel_url": make_url(role, page_day),
         "lesson_form": form, "edit_id": edit_id,
         "lesson_preview": {
-            "recipients": form.recipient_details,
+            "recipients": form.recipient_details, "original": lesson_form_initial(lesson) if lesson else {},
+            "slot_minutes": (form.initial.get("end_at") if not edit_id and request.GET.get("slot") else None),
             "first": dates[0].isoformat(), "last": dates[-1].isoformat(),
             "today": today.isoformat(), "available": not schedule_error,
             "busy": [{"start": event["start"].strftime("%Y-%m-%dT%H:%M"),
-                      "end": event["end"].strftime("%Y-%m-%dT%H:%M"), "recipient": event["recipient_key"]}
+                      "title": event["title"], "end": event["end"].strftime("%Y-%m-%dT%H:%M"), "recipient": event["recipient_key"]}
                      for event in events if "end" in event and str(event["id"]) != edit_id],
         } if form else None,
         "current_lesson_url": make_url(role, page_day, edit=edit_id) + "#lesson-form" if edit_id else "",

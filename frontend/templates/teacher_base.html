@@ -1,5 +1,5 @@
 {% extends "workspace_base.html" %}
-{% block breadcrumb_current %}{% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %}Варианты{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block breadcrumb_current %}{% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %}Работы / {% if active_page == 'reviews' %}Проверка{% elif active_page == 'assignments' %}Домашние работы{% elif active_page == 'builder' %}Конструктор{% else %}Варианты{% endif %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block navigation %}
             <nav class="navigation" aria-label="Кабинет преподавателя">
                 <a class="nav-link{% if active_page == 'overview' %} active{% endif %}" href="/teacher/"{% if active_page == 'overview' %} aria-current="page"{% endif %}>
@@ -16,7 +16,7 @@
                 </a>
                 <a class="nav-link{% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %} active{% endif %}" href="{% url 'teacher-worksheets' %}"{% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %} aria-current="location"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="6" cy="12" r="1.5"/></svg>
-                    Варианты
+                    Работы
                 </a>
                 <a class="nav-link{% if active_page == 'calendar' %} active{% endif %}" href="/teacher/calendar/"{% if active_page == 'calendar' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12M5 10h2M9 10h2"/></svg>
@@ -34,7 +34,7 @@
 {% endblock %}
 {% block section_navigation %}
     {% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %}
-        <nav class="work-tabs" aria-label="Разделы вариантов">
+        <nav class="work-tabs" aria-label="Разделы работ">
             <a href="{% url 'teacher-worksheets' %}"{% if active_page == 'worksheets' or active_page == 'builder' %} aria-current="page"{% endif %}>Варианты</a>
             <a href="{% url 'teacher-assignments' %}"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>Домашние работы</a>
             <a href="{% url 'teacher-assignments' %}?tab=review"{% if active_page == 'reviews' %} aria-current="page"{% endif %}>Проверка</a>

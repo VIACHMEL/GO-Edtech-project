@@ -1,5 +1,32 @@
 // Display-only calculator. Saving always posts the editable date and ruble amount.
 (() => {
+    const money = new Intl.NumberFormat("ru-RU", {style: "currency", currency: "RUB", minimumFractionDigits: 0});
+    function coverage(terms, input) {
+        const entered = Math.round(input.valueAsNumber * 100);
+        if (!input.validity.valid || !(terms.rate > 0) || !Number.isSafeInteger(entered) || entered <= 0) return "";
+        // Match the ledger's rounding of each full lesson before converting the remainder.
+        const full = terms.unit ? Math.floor(entered / terms.unit) : 0;
+        const minutes = terms.unit
+            ? full * terms.minutes + Math.min(terms.minutes - 1, Math.floor((entered % terms.unit) * 60 / terms.rate))
+            : Math.floor(entered * 60 / terms.rate);
+        const time = Math.floor(minutes / 60) + " ч " + minutes % 60 + " мин";
+        return "Введённая сумма по текущей ставке " + money.format(terms.rate / 100) + "/ч: около " + time +
+            (terms.unit ? "; полных занятий по " + terms.minutes + " мин: " + full : "") + ". Это оценка, а не списание.";
+    }
+
+    const edit = document.querySelector("[data-edit-payment-preview]");
+    if (edit) {
+        const terms = JSON.parse(document.getElementById("crm-edit-payment-terms").textContent);
+        const amount = edit.closest("form").elements.amount;
+        const show = () => {
+            const hint = coverage(terms, amount);
+            edit.hidden = !hint;
+            edit.textContent = hint;
+        };
+        amount.addEventListener("input", show);
+        show();
+        return;
+    }
     const panel = document.querySelector("[data-payment-calculator]");
     if (!panel) return;
     const form = panel.closest("form");
@@ -8,12 +35,11 @@
     const preview = panel.querySelector("[data-payment-preview]");
     const apply = panel.querySelector("[data-apply-payment]");
     const defaults = JSON.parse(document.getElementById("crm-payment-defaults").textContent);
-    const money = new Intl.NumberFormat("ru-RU", {style: "currency", currency: "RUB", minimumFractionDigits: 0});
     // A validation response (including a revision or API error) is the teacher's draft.
     let ownDay = panel.dataset.bound === "yes", ownAmount = ownDay;
     const limitMinor = Math.round(Number(amount.max) * 100);
     day.addEventListener("input", () => { ownDay = true; });
-    amount.addEventListener("input", () => { ownAmount = true; });
+    amount.addEventListener("input", () => { ownAmount = true; refresh(false, false); });
 
     function refresh(setDate, setAmount) {
         const s = defaults[student.value];
@@ -37,6 +63,7 @@
         else if (!validCount) sumHint = "Введите число занятий от 1 до " + count.max + ".";
         else if (!valid) sumHint = "Сумма выходит за допустимые пределы.";
         else sumHint = n + " × " + s.minutes + " мин по " + money.format(s.rate / 100) + "/ч = " + money.format(total / 100) + ".";
+        if (ownAmount) sumHint = coverage(s, amount) || sumHint;
         preview.textContent = dateHint + " " + sumHint;
         apply.textContent = valid ? "Подставить дату и сумму" : "Подставить дату";
     }

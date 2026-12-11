@@ -20,5 +20,3 @@ dl.december-result{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}dl.de
 :is(.task-condition,#solve-task-prompt) img.task-formula-system{max-height:4em;vertical-align:middle}
 
 :is(.task-condition,#solve-task-prompt) img.task-formula-line{max-height:1.35em}
-
-.condition-figure-link{display:block;width:fit-content;max-width:100%;margin-inline:auto;cursor:zoom-in}.condition-figure-link:focus-visible{outline:2px solid var(--focus);outline-offset:3px}

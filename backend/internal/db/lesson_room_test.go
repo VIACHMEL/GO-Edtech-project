@@ -124,6 +124,21 @@ func TestIndividualLessonRoomSQL(t *testing.T) {
 			t.Fatal("lesson activity status missing after submission")
 		}
 	}
+	queue, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "lesson", StudentID: student.ID, Limit: 10})
+	must(err)
+	if queue.Total != 2 || len(queue.Rows) != 2 {
+		t.Fatalf("started lesson queue: %+v", queue)
+	}
+	for _, row := range queue.Rows {
+		if row.LessonID == nil || *row.LessonID != lesson.ID || row.AttemptID == 0 || row.StudentID != student.ID {
+			t.Fatalf("incorrect room target: %+v", row)
+		}
+	}
+	homeworkQueue, err := f.db.TeacherHomeworkPage(f.ctx, teacher.ID, HomeworkFilter{Tab: "review", Limit: 10})
+	must(err)
+	if homeworkQueue.Total != 0 {
+		t.Fatalf("lesson attempt leaked into homework review: %+v", homeworkQueue)
+	}
 	studentWork, err := f.db.ListStudentAssignments(f.ctx, student.ID, 0, 10)
 	must(err)
 	teacherWork, err := f.db.ListTeacherHomework(f.ctx, teacher.ID, student.ID, 0, 10, false)
@@ -208,9 +223,33 @@ func TestGroupLessonRoomSQL(t *testing.T) {
 	if err := f.db.StartLesson(f.ctx, foreignTeacher.ID, lesson.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another teacher can start room: %v", err)
 	}
+	draft := LessonActivityInput{StudentID: first.ID, WorksheetID: worksheet.ID}
+	must(f.db.PrepareLessonMaterial(f.ctx, teacher.ID, lesson.ID, 0, draft))
+	must(f.db.PrepareLessonMaterial(f.ctx, teacher.ID, lesson.ID, 0, draft))
+	teacherPlan, err := f.db.GetLessonRoom(f.ctx, teacher.ID, lesson.ID, "teacher")
+	must(err)
+	if len(teacherPlan.Prepared) != 1 || teacherPlan.Prepared[0].StudentID != first.ID {
+		t.Fatalf("private plan: %+v", teacherPlan)
+	}
+	beforeStart, err := f.db.GetLessonRoom(f.ctx, first.ID, lesson.ID, "student")
+	must(err)
+	if len(beforeStart.Prepared) != 0 || len(beforeStart.Activities) != 0 {
+		t.Fatal("plan must not be issued before start")
+	}
+	var assigned int
+	must(f.pool.QueryRow(f.ctx, "SELECT count(*) FROM assignments WHERE lesson_id=$1", lesson.ID).Scan(&assigned))
+	if assigned != 0 {
+		t.Fatal("staging issued assignments")
+	}
+	must(f.db.PrepareLessonMaterial(f.ctx, teacher.ID, lesson.ID, teacherPlan.Prepared[0].ID, LessonActivityInput{}))
+	must(f.db.PrepareLessonMaterial(f.ctx, teacher.ID, lesson.ID, 0, draft))
+	must(f.db.StartLesson(f.ctx, teacher.ID, lesson.ID))
 	must(f.db.StartLesson(f.ctx, teacher.ID, lesson.ID))
 	groupView, err := f.db.GetLessonRoom(f.ctx, teacher.ID, lesson.ID, "teacher")
 	must(err)
+	if len(groupView.Prepared) != 0 || len(groupView.Activities) != 1 || groupView.Activities[0].StudentID != first.ID {
+		t.Fatalf("plan not issued once to the intended student: %+v", groupView)
+	}
 	if len(groupView.Participants) != 2 {
 		t.Fatalf("roster should contain only the two lesson participants: %+v", groupView.Participants)
 	}

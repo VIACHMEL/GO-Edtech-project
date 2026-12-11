@@ -18,7 +18,7 @@ func TestTaskCatalogFiltersBeforePaginationAndFindsExactID(t *testing.T) {
 		task, err := f.db.AddTask(f.ctx, &Task{
 			SourceURL:  fmt.Sprintf("https://example.test/catalog/%d/%d", f.stamp, i),
 			SourceSite: "test", Subject: "math", Year: 2969, ExamType: "ege",
-			TaskNumber: number, TaskType: "short_answer", ContentText: "Catalog task", Answer: "42",
+			TaskNumber: number, TaskType: "short_answer", ContentText: fmt.Sprintf("Catalog task %d for reader", i), Answer: "42",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -44,6 +44,36 @@ func TestTaskCatalogFiltersBeforePaginationAndFindsExactID(t *testing.T) {
 	if err != nil || len(excluded.Tasks) != 0 || excluded.NextBeforeID != nil {
 		t.Fatalf("excluded = %+v, err = %v", excluded, err)
 	}
+	filter.Search = "0 for READER"
+	found, err := f.db.ListTaskCatalog(f.ctx, filter, 0, 0)
+	if err != nil || found.Total != 1 || len(found.Tasks) != 1 || found.Tasks[0].ID != ids[0] {
+		t.Fatalf("whole catalog search: %+v %v", found, err)
+	}
+	filter.Search = "1"
+	byNumber, err := f.db.ListTaskCatalog(f.ctx, filter, 0, 0)
+	if err != nil || byNumber.Total != 3 || len(byNumber.Tasks) != 2 || byNumber.NextBeforeID == nil {
+		t.Fatalf("number search: %+v %v", byNumber, err)
+	}
+	rows, err := f.db.CatalogAvailability(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, r := range rows {
+		if r.Subject == "math" && r.Exam == "ege" && r.Number == 1 {
+			count += r.Count
+		}
+	}
+	if count < 3 {
+		t.Fatalf("real catalog count %d", count)
+	}
+	filter.Search = "Localized topic"
+	filter.TopicKeys = []string{"math:ege:1"}
+	themed, err := f.db.ListTaskCatalog(f.ctx, filter, 0, 0)
+	if err != nil || themed.Total != 3 {
+		t.Fatalf("topic matches: %+v %v", themed, err)
+	}
+	filter.Search = ""
 	legacy, err := f.db.ListTasks(f.ctx, filter)
 	if err != nil || len(legacy) != 2 {
 		t.Fatalf("legacy selection has %d tasks, err = %v", len(legacy), err)

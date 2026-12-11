@@ -25,7 +25,8 @@ def png_image():
 
 
 class BoardFixture:
-    def __init__(self):
+    def __init__(self, can_edit=True):
+        self.can_edit = can_edit
         self.files = {}
         self.connections = {}
         self.elements = {}
@@ -85,7 +86,7 @@ class BoardFixture:
     def socket(self, page, conn):
         self.connections[page] = conn
         conn.send(json.dumps({"type": "snapshot", "draft_owner": 3, "seq": self.seq,
-                              "can_edit": True, "elements": list(self.elements.values())}))
+                              "can_edit": self.can_edit, "elements": list(self.elements.values())}))
 
         def receive(raw):
             op = json.loads(raw)
@@ -215,6 +216,27 @@ def check_board(browser):
     assert not errors, errors
 
 
+def check_readonly_board(browser):
+    page = browser.new_page(viewport={"width": 1200, "height": 800})
+    fixture = BoardFixture(can_edit=False)
+    fixture.attach(page)
+    page.goto(ORIGIN + "/solve/")
+    page.get_by_role("button", name="Второе задание").click()
+    expect(page.locator(STATUS)).to_have_text("Только просмотр · На доске пока нет записей")
+    expect(page.get_by_role("button", name="Загрузить изображение")).to_have_count(0)
+    expect(page.get_by_role("button", name="Добавить на доску")).to_have_count(0)
+    expect(page.get_by_role("radio", name="Прямоугольник")).to_have_count(0)
+    expect(page.locator("#solve-board input[type=file]")).to_have_count(0)
+    viewport = page.get_by_role("region", name=re.compile("Просмотр доски"))
+    viewport.focus()
+    viewport.press("ArrowRight")
+    expect(viewport).to_be_focused()
+    page.get_by_role("button", name="Увеличить масштаб", exact=True).click()
+    expect(page.locator(".board-zoom output")).to_have_text("125%")
+    assert fixture.seq == 0
+    page.close()
+
+
 def check_load_recovery(browser):
     page = browser.new_page()
     BoardFixture().attach(page)
@@ -237,6 +259,7 @@ def check_load_recovery(browser):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.environ.get("PLAYWRIGHT_CHANNEL"))
+        check_readonly_board(browser)
         check_load_recovery(browser)
         check_board(browser)
         browser.close()

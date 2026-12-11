@@ -61,7 +61,7 @@ def choose_zone(request):
     value = request.POST.get("zone", "").strip()
     if value and not zone(value):
         return HttpResponseBadRequest("Выберите часовой пояс из списка.")
-    response = redirect("/settings/?section=profile")
+    response = redirect("/settings/?section=profile&saved=timezone")
     if value:
         response.set_cookie(
             "edtech_tz",

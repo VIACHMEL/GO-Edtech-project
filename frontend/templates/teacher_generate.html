@@ -1,6 +1,6 @@
 {% extends "teacher_base.html" %}
 {% load static %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'catalog-workspace.css' %}?v=1">{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'catalog-workspace.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="catalog-workspace catalog-generator">
 <div class="page-heading">
@@ -23,14 +23,14 @@
         </div>
         <fieldset class="pick-mode-fields" data-pick-mode="common"{% if mode == 'levels' %} hidden disabled{% endif %}>
         <label class="pick-common">Общая сложность <select name="difficulty" class="text-input"><option value="">Любая</option>{% for code, label in difficulties.items %}<option value="{{ code }}"{% if common == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-        <div class="pick-grid-label"><span>Номер</span><span>Количество</span><span>Сложность</span></div>
+        <div class="pick-grid-label"><span>Номер</span><span>Количество</span></div>
         <div id="pick-rules">
             {% for number, count, level in rows %}
             <fieldset class="pick-row">
                 <legend class="visually-hidden">Условие подбора</legend>
-                <label><span class="visually-hidden">Номер задачи</span><input name="number" type="number" min="1" max="1000" class="text-input" value="{{ number }}" required><small data-pick-topic></small></label>
+                <label><span class="visually-hidden">Номер задачи</span><select name="number" class="text-input" data-number="{{ number }}" required><option value="{{ number }}">{{ number|default:"Выберите номер" }}</option></select><small data-pick-topic></small></label>
                 <label><span class="visually-hidden">Количество</span><input name="count" type="number" min="1" max="100" class="text-input" value="{{ count }}" required></label>
-                <label><span class="visually-hidden">Сложность</span><select name="level" class="text-input"><option value="">Общая сложность</option><option value="any"{% if level == "any" %} selected{% endif %}>Любая</option>{% for code, label in difficulties.items %}<option value="{{ code }}"{% if level == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                <input type="hidden" name="level" value="">
                 <button class="secondary-button" type="button" data-remove-rule aria-label="Убрать условие" hidden>×</button>
             </fieldset>
             {% endfor %}
@@ -38,12 +38,13 @@
         <button class="secondary-button" data-add-rule="pick-rules" type="button" hidden>＋ Добавить номер</button>
         </fieldset>
         <fieldset class="pick-mode-fields" data-pick-mode="levels"{% if mode != 'levels' %} hidden disabled{% endif %}>
-            <div class="pick-grid-label pick-level-grid"><span>Номер</span><span>Базовый</span><span>Средний</span><span>Сложный</span></div>
+            <div class="pick-grid-label pick-level-grid"><span>Номер</span><span>Любая</span><span>Базовый</span><span>Средний</span><span>Сложный</span></div>
             <div id="pick-level-rules">
-                {% for number, base, advanced, high in level_rows %}
+                {% for number, base, advanced, high, any_count in level_rows %}
                 <fieldset class="pick-row pick-level-grid">
                     <legend class="visually-hidden">Количество заданий по сложности</legend>
-                    <label><span class="visually-hidden">Номер</span><input name="level_number" type="number" min="1" max="1000" class="text-input" value="{{ number }}" required><small data-pick-topic></small></label>
+                    <label><span class="visually-hidden">Номер</span><select name="level_number" class="text-input" data-number="{{ number }}" required><option value="{{ number }}">{{ number|default:"Выберите номер" }}</option></select><small data-pick-topic></small></label>
+                    <label><span class="visually-hidden">Любая сложность</span><input name="any_count" type="number" min="0" max="100" class="text-input" value="{{ any_count }}" required></label>
                     <label><span class="visually-hidden">Базовый</span><input name="base" type="number" min="0" max="100" class="text-input" value="{{ base }}" required></label>
                     <label><span class="visually-hidden">Средний</span><input name="advanced" type="number" min="0" max="100" class="text-input" value="{{ advanced }}" required></label>
                     <label><span class="visually-hidden">Сложный</span><input name="high" type="number" min="0" max="100" class="text-input" value="{{ high }}" required></label>
@@ -58,9 +59,9 @@
         <h2>Состав варианта</h2>
         <p class="pick-total"><small>Заданий к подбору</small> <span data-pick-total>0</span></p>
         <p class="bank-meta" data-pick-subject></p>
-        <dl><div><dt>Базовый</dt><dd data-pick-count="base">0</dd></div><div><dt>Средний</dt><dd data-pick-count="advanced">0</dd></div><div><dt>Сложный</dt><dd data-pick-count="high">0</dd></div><div data-pick-other hidden><dt>Без оценки сложности</dt><dd data-pick-count="other">0</dd></div></dl>
+        <dl><div><dt>Базовый</dt><dd data-pick-count="base">0</dd></div><div><dt>Средний</dt><dd data-pick-count="advanced">0</dd></div><div><dt>Сложный</dt><dd data-pick-count="high">0</dd></div><div data-pick-other hidden><dt>Любая / без оценки</dt><dd data-pick-count="other">0</dd></div></dl>
         <button class="button" type="submit">Подобрать задания</button>
-        <p class="field-hint">Состав можно изменить после подбора.</p>
+        <p id="pick-hint" class="field-hint" role="status">Загружаем доступные номера…</p><button class="secondary-button" type="button" id="pick-retry" hidden>Повторить загрузку</button>
     </aside>
 </form>
 {% if groups %}
@@ -80,7 +81,7 @@
                 <p class="pick-replacement-status" role="status"></p>
                 <div data-task-preview>{% include "task_condition.html" %}</div>
             </article>
-            {% empty %}<p>По этому условию задач нет.</p>{% endfor %}
+            {% empty %}<p>Для этого номера не нашлось задач выбранной сложности. Выберите другую сложность или другой номер.</p>{% endfor %}
         </details>
         {% endfor %}
         {% if found %}<button class="button" type="submit">{% if missing %}Сохранить найденные задачи{% else %}Сохранить черновик{% endif %}</button>{% endif %}
@@ -90,4 +91,4 @@
 </div>
 {{ exam_topics|json_script:"pick-topic-data" }}
 {% endblock %}
-{% block scripts %}<script src="{% static 'task-pick.js' %}?v=2" defer></script><script src="{% static 'generated-replacement.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script defer src="{% static 'catalog-images.js' %}?v=1"></script><script src="{% static 'task-pick.js' %}?v=3" defer></script><script src="{% static 'generated-replacement.js' %}" defer></script>{% endblock %}

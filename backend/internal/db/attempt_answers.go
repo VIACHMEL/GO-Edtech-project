@@ -253,7 +253,7 @@ func (db *DB) PublishAttemptResult(ctx context.Context, teacher, attemptID int64
 		if pending {
 			return ErrIncompleteGrading
 		}
-		_, err = tx.Exec(ctx, "UPDATE attempts SET status='reviewed',result_published_at=now() WHERE id=$1", attemptID)
+		_, err = tx.Exec(ctx, "UPDATE attempts SET status='reviewed',result_published_at=now(),result_published_by=$2 WHERE id=$1", attemptID, teacher)
 		return err
 	})
 }
@@ -317,8 +317,10 @@ func (db *DB) GetTeacherLiveState(ctx context.Context, teacher, attemptID int64)
 		rows, err := tx.Query(ctx, `SELECT i.id,i.task_version_id,i.position,COALESCE(i.content_snapshot,''),i.max_score::text,
    COALESCE(a.answer_text,''),a.answer_data,a.answer_revision,
    a.grade_status,a.graded_revision,a.is_correct,a.score::text,COALESCE(a.teacher_comment,''),
-   `+effectiveGradingType+`,COALESCE(i.answer_snapshot,'')
-   FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID)
+   `+effectiveGradingType+`,COALESCE(i.answer_snapshot,''), t.task_number, t.exam_type
+   FROM attempt_answers a JOIN worksheet_items i ON i.id=a.worksheet_item_id
+   JOIN task_versions v ON v.id=i.task_version_id JOIN tasks t ON t.id=v.task_id
+   WHERE a.attempt_id=$1 ORDER BY i.position`, attemptID)
 		if err != nil {
 			return err
 		}
@@ -326,7 +328,7 @@ func (db *DB) GetTeacherLiveState(ctx context.Context, teacher, attemptID int64)
 		for rows.Next() {
 			a := new(TeacherAnswer)
 			var typ string
-			if err := rows.Scan(&a.WorksheetItemID, &a.TaskVersionID, &a.Position, &a.Content, &a.MaxScore, &a.Text, &a.Data, &a.AnswerRevision, &a.GradeStatus, &a.GradedRevision, &a.IsCorrect, &a.Score, &a.Comment, &typ, &a.ExpectedAnswer); err != nil {
+			if err := rows.Scan(&a.WorksheetItemID, &a.TaskVersionID, &a.Position, &a.Content, &a.MaxScore, &a.Text, &a.Data, &a.AnswerRevision, &a.GradeStatus, &a.GradedRevision, &a.IsCorrect, &a.Score, &a.Comment, &typ, &a.ExpectedAnswer, &a.ExamNumber, &a.ExamType); err != nil {
 				return err
 			}
 			expected := strings.TrimSpace(a.ExpectedAnswer)

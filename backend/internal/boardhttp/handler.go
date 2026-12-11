@@ -48,6 +48,7 @@ type boardRef struct {
 }
 
 type solveTask struct {
+	ExamNumber int `json:"exam_number,omitempty"`
 	TaskPresentation
 	ID       int64     `json:"id"`
 	Title    string    `json:"title"`
@@ -132,7 +133,7 @@ func (h *Handler) solve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, task := range attempt.Tasks {
-		item := solveTask{ID: task.ItemID, Title: fmt.Sprintf("Позиция %d", task.Position),
+		item := solveTask{ExamNumber: task.ExamNumber, ID: task.ItemID, Title: fmt.Sprintf("Позиция %d", task.Position),
 			Prompt: task.Prompt, Answer: task.Answer, Revision: task.Revision,
 			TaskPresentation: PresentCondition(conditions[task.VersionID],
 				fmt.Sprintf("/api/v1/attempts/%d/items/%d/materials/", id, task.ItemID))}

@@ -39,6 +39,19 @@ func lessonRoom(w http.ResponseWriter, r *http.Request, store *db.DB, sessions *
 			return
 		}
 		sendJSON(w, 200, map[string]bool{"ok": true})
+	case "POST /api/v1/teacher/lessons/{id}/room/preparation":
+		var input struct {
+			db.LessonActivityInput
+			Remove int64 `json:"remove"`
+		}
+		if !readJSON(w, r, &input) {
+			return
+		}
+		if err := store.PrepareLessonMaterial(r.Context(), user.ID, id, input.Remove, input.LessonActivityInput); err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, map[string]bool{"ok": true})
 	case "POST /api/v1/teacher/lessons/{id}/room/activities":
 		var input db.LessonActivityInput
 		if !readJSON(w, r, &input) {

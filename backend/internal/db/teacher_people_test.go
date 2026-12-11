@@ -23,8 +23,13 @@ func TestTeacherCardSettingsAndGroupAtomicity(t *testing.T) {
 	}
 	note, color := "Second", "lilac"
 	card, err := f.db.UpdateStudentCard(f.ctx, teacher.ID, student.ID, StudentCardPatch{Note: &note, AvatarColor: &color})
-	if err != nil || card.Telegram != "@demo" || card.Note != note || card.AvatarColor != color {
+	if err != nil || card.Telegram != "@demo" || card.Note != note || card.AvatarColor != color || card.NoteUpdatedAt == nil {
 		t.Fatalf("settings PATCH: %+v, %v", card, err)
+	}
+	stamp := *card.NoteUpdatedAt
+	card, err = f.db.UpdateStudentCard(f.ctx, teacher.ID, student.ID, StudentCardPatch{AvatarColor: &color})
+	if err != nil || card.NoteUpdatedAt == nil || !card.NoteUpdatedAt.Equal(stamp) {
+		t.Fatalf("contact edit changed the note date: %+v, %v", card, err)
 	}
 	if err := f.db.LinkTeacherStudent(f.ctx, other.ID, student.ID); err != nil {
 		t.Fatal(err)

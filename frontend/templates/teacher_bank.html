@@ -1,13 +1,14 @@
 {% extends "teacher_base.html" %}
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'task-bank.css' %}?v=2">{% endblock %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'catalog-workspace.css' %}?v=1">{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'catalog-workspace.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="catalog-workspace catalog-browser">
 <div class="page-heading">
     <h1>Банк заданий</h1>
     <div class="review-actions">
         <a class="secondary-button" href="{% url 'teacher-generate' %}">Автоподбор</a>
+        <button class="secondary-button" id="bank-basket" type="button" hidden aria-controls="bank-selection">Выбрано: 0</button>
         <button class="button" type="submit" form="bank-draft" id="bank-build" disabled>Собрать вариант</button>
     </div>
 </div>
@@ -15,13 +16,13 @@
     <form class="bank-exam-filters" id="bank-filters" method="get" action="{% url 'teacher-bank' %}">
         <div class="bank-primary-filters">
             <label>Экзамен
-                <select class="text-input" name="exam_type" required>
+                <select class="text-input" name="exam_type">
                     <option value="">Выберите экзамен</option>
                     {% for code, label in exams.items %}<option value="{{ code }}"{% if filters.exam_type == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
             </label>
             <label>Предмет
-                <select class="text-input" name="subject" required>
+                <select class="text-input" name="subject">
                     <option value="">Выберите предмет</option>
                     {% for code, name in subjects.items %}<option value="{{ code }}"{% if filters.subject == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
                 </select>
@@ -40,13 +41,14 @@
                     {% for code, label in difficulties.items %}<option value="{{ code }}"{% if filters.difficulty == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
             </label>
-            <label data-bank-subtype{% if not oge_math %} hidden{% endif %}>Подтип ОГЭ
+            <div data-subtype-box><label data-bank-subtype{% if not oge_math %} hidden{% endif %}>Подтип ОГЭ
                 <select class="text-input" name="subtype"{% if not oge_math %} disabled{% endif %}>
                     <option value="">{% if oge_math and not subtypes and not filters.id %}Нет заданий с указанным подтипом{% else %}Все подтипы{% endif %}</option>
                     {% for subtype in subtypes %}<option{% if filters.subtype == subtype %} selected{% endif %}>{{ subtype }}</option>{% endfor %}
                 </select>
-            </label>
+            </label><label data-subtype-search{% if not oge_math %} hidden{% endif %}><span class="visually-hidden">Поиск подтипа</span><input id="subtype-query" type="search" class="text-input" placeholder="Найти подтип"></label></div>
         </div>
+        <label class="catalog-query">Текст, тема или номер задания<input class="text-input" type="search" name="q" maxlength="160" value="{{ filters.q }}" placeholder="Например, вероятность или 12"></label>
         <details class="bank-extra-filters"{% if filters.task_type or filters.sort != "number" or filters.limit != "20" %} open{% endif %}>
             <summary>Дополнительные фильтры</summary>
             <div class="bank-extra-fields">
@@ -68,17 +70,16 @@
                 </label>
             </div>
         </details>
-        <button class="button" type="submit">Показать задания</button>
+        <button class="button" type="submit">Показать задания</button><span class="field-hint" id="bank-filter-hint" role="status"></span>
     </form>
-    <details class="bank-direct-search"{% if filters.id %} open{% endif %}>
-        <summary>Найти по ID</summary>
+    <div class="bank-direct-search">
         <form method="get" action="{% url 'teacher-bank' %}">
             <label>ID задания
                 <input class="text-input" name="id" value="{{ filters.id }}" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required>
             </label>
             <button class="secondary-button" type="submit">Открыть задание</button>
         </form>
-    </details>
+    </div>
 </section>
 <form id="bank-draft" class="bank-results" method="post" action="{% url 'teacher-bank' %}" data-teacher-id="{{ profile.id }}">
     {% csrf_token %}
@@ -90,10 +91,7 @@
     <p id="bank-choice-status" class="field-hint bank-choice-status" role="status"></p>
     {% if tasks %}
         <div class="bank-toolbar">
-            <p role="status" id="bank-summary">Заданий на странице: {{ tasks|length }}</p>
-            <label><span class="visually-hidden">Поиск по условиям на текущей странице</span>
-                <input id="bank-query" class="text-input" type="search" placeholder="Поиск по условиям на странице">
-            </label>
+            <p role="status" id="bank-summary">{% if total != None %}Найдено: {{ total }} · {% endif %}На странице: {{ tasks|length }}</p><button id="bank-reading" type="button" class="secondary-button" aria-pressed="false" hidden>Развернуть все условия</button>
         </div>
     {% endif %}
     {% for task in tasks %}
@@ -104,14 +102,15 @@
                         {{ task.exam_label }} · № {{ task.task_number }} · ID {{ task.id }}
                         {% if task.subject != "math" or task.exam_type != "oge" %}{% include "task_difficulty.html" %}{% endif %}
                     </p>
-                    <h2 data-task-title>{{ task.topic_label|default:task.type_label }}</h2>
-                    {% if task.subtype %}<p class="bank-meta">{{ task.subtype }}</p>{% endif %}
+                    <h2 data-task-title data-topic="{{ task.topic_label }}">{{ task.subtype|default:task.topic_label|default:task.type_label }}</h2>
+                    <p class="catalog-excerpt">{{ task.catalog_excerpt|truncatechars:145 }}</p>
                 </div>
                 <label class="bank-select">
                     <input type="checkbox" name="task" value="{{ task.current_version_id }}:{{ task.subject }}">
                     <span class="bank-select-add">＋ В вариант</span><span class="bank-select-added">✓ Добавлено</span>
                 </label>
             </header>
+            <details class="catalog-condition"{% if filters.id %} open{% endif %}><summary>Условие и материалы</summary>
             {% include "task_condition.html" %}
             {% if task.linked_numbers and task.related_block.tasks %}
             <details class="catalog-related">
@@ -129,21 +128,24 @@
                 {% endif %}
             </details>
             {% endif %}
+            </details>
         </article>
     {% empty %}
         {% if searched %}
-            <div class="catalog-empty"><strong>Заданий по этим параметрам нет</strong><a class="text-link" href="{% url 'teacher-bank' %}">Сбросить фильтры</a></div>
+            <div class="catalog-empty"><strong data-catalog-empty>{% if filters.id %}Задание с таким ID не найдено{% elif filters.subtype or filters.difficulty or filters.task_number or filters.q or filters.task_type %}По выбранным условиям совпадений нет{% else %}В этом разделе пока нет заданий{% endif %}</strong><a class="text-link" href="{% url 'teacher-bank' %}">К разделам банка</a></div>
         {% else %}
             <section class="catalog-quickstart" aria-labelledby="catalog-start-title">
             <h2 id="catalog-start-title">Открыть раздел банка</h2>
             <p class="field-hint">Выберите экзамен и предмет, чтобы посмотреть задания.</p>
             <div class="catalog-shortcuts">
-              <a href="?exam_type=oge&amp;subject=math"><span>{% include "reference_icon.html" with icon="grid" %}</span><div><small>ОГЭ</small><strong>Математика</strong></div><b aria-hidden="true">→</b></a>
-              <a href="?exam_type=ege&amp;subject=informatics"><span>{% include "reference_icon.html" with icon="layers" %}</span><div><small>ЕГЭ</small><strong>Информатика</strong></div><b aria-hidden="true">→</b></a>
+              <a href="?exam_type=oge&amp;subject=math"><span>{% include "reference_icon.html" with icon="grid" %}</span><div><small data-count-pair="math:oge">ОГЭ</small><strong>Математика</strong></div><b aria-hidden="true">→</b></a>
+              <a href="?exam_type=ege&amp;subject=informatics"><span>{% include "reference_icon.html" with icon="layers" %}</span><div><small data-count-pair="informatics:ege">ЕГЭ</small><strong>Информатика</strong></div><b aria-hidden="true">→</b></a>
+              <a href="?exam_type=ege&amp;subject=math"><span>{% include "reference_icon.html" with icon="grid" %}</span><div><small data-count-pair="math:ege">ЕГЭ</small><strong>Математика</strong></div><b aria-hidden="true">→</b></a>
+              <a href="?exam_type=oge&amp;subject=informatics"><span>{% include "reference_icon.html" with icon="layers" %}</span><div><small data-count-pair="informatics:oge">ОГЭ</small><strong>Информатика</strong></div><b aria-hidden="true">→</b></a>
             </div></section>
         {% endif %}
     {% endfor %}
-    <p id="bank-no-matches" class="empty-state" hidden>В загруженной выборке совпадений нет.</p>
+
 </form>
 {% if first_url or next_url %}
 <nav class="review-actions" aria-label="Страницы банка заданий">
@@ -154,6 +156,6 @@
 {{ exam_topics|json_script:"bank-topic-data" }}
 {{ subtype_options|json_script:"bank-subtype-data" }}
 </div>
-{% include "condition_preview.html" %}
+
 {% endblock %}
-{% block scripts %}<script src="{% static 'task-bank.js' %}?v=9" defer></script><script src="{% static 'condition-preview.js' %}?v=2" defer></script>{% endblock %}
+{% block scripts %}<script defer src="{% static 'catalog-images.js' %}?v=1"></script><script src="{% static 'task-bank.js' %}?v=10" defer></script>{% endblock %}

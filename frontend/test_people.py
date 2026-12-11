@@ -25,9 +25,9 @@ class TeacherPeopleTests(SimpleTestCase):
 
     @patch("backend_client.get_json")
     def test_inspector_links_to_student_card(self, api):
-        api.side_effect = [self.profile, {"students": [self.student], "total": 1}, {"groups": [self.group]}]
+        api.side_effect = [self.profile, {"students": [self.student], "total": 1}, {"groups": [self.group]}, [], {"rows": [], "total": 0}]
         response = self.client.get("/teacher/students/?student=4")
-        self.assertContains(response, "Открыть карточку ученика")
+        self.assertContains(response, "Полный профиль")
         self.assertContains(response, 'href="/teacher/students/4/"')
 
     @patch("backend_client.get_json")
@@ -50,3 +50,48 @@ class TeacherPeopleTests(SimpleTestCase):
         self.assertNotContains(response, "Прогресс")
         self.assertContains(response, "?from=2026-12-01&amp;tab=statistics&amp;stat_view=works&amp;cursor=older")
         api.assert_called_with("/api/v1/results/summary?from=2026-12-01&student_id=4", "session")
+
+    @patch("backend_client.get_json")
+    def test_edit_link_renders_real_input_and_post_saves_only_contact_fields(self, api):
+        students = {"students": [self.student]}
+        api.side_effect = [self.profile, students, {"phone": "+1234"}]
+        edit = self.client.get("/teacher/students/4/?tab=overview&edit=1")
+        self.assertContains(edit, 'name="phone" autofocus')
+        self.assertContains(edit, 'value="+1234"')
+        self.assertContains(edit, 'href="?tab=overview">Отмена')
+        api.side_effect = [self.profile, students, {}]
+        result = self.client.post("/teacher/students/4/?tab=overview&edit=1",
+                                  {"action": "contacts", "phone": "+99", "note": "не менять"})
+        self.assertRedirects(result, "/teacher/students/4/?tab=overview&saved=1", fetch_redirect_response=False)
+        api.assert_called_with("/api/v1/teacher/students/4/settings", "session", "PUT",
+                               {"phone": "+99", "telegram": "", "program": "", "avatar_color": ""})
+
+    @patch("backend_client.get_json")
+    def test_page_range_matches_visible_rows_and_removes_empty_contact_column(self, api):
+        students = [{**self.student, "id": n, "username": "", "telegram": ""} for n in range(1, 29)]
+        api.side_effect = [self.profile, {"students": students, "total": 28}, {"groups": []}]
+        page = self.client.get("/teacher/students/?size=25&page=2")
+        self.assertContains(page, "Ученики 26–28 из 28")
+        self.assertNotContains(page, "Логин / Telegram")
+        self.assertEqual(len(page.context["students"]), 3)
+
+    @patch("backend_client.get_json")
+    def test_completed_work_distinguishes_zero_result_and_real_submission_from_deadline(self, api):
+        row = {"id": 5, "attempt_id": 8, "due_at": "2026-01-30T00:00:00Z", "status": "active",
+               "attempt_status": "reviewed", "submitted_at": "2026-01-02T10:00:00Z", "worksheet_title": "Дроби",
+               "result_published_at": "2026-01-03T10:00:00Z", "score":"0", "max_score":"10"}
+        api.side_effect = [self.profile, {"students": [self.student]}, {"rows": [row], "total": 1}]
+        page = self.client.get("/teacher/students/4/?tab=homework&work_status=completed")
+        self.assertContains(page, "Фактическая сдача"); self.assertContains(page, "02.01.2026")
+        self.assertContains(page, "0 / 10"); self.assertNotContains(page, "30.01.2026")
+
+    @patch("backend_client.get_json")
+    def test_materials_pagination_and_visibility_labels(self, api):
+        api.side_effect = [self.profile, {"students": [self.student]}, [], {"next_cursor":12, "lessons":[
+            {"id":1, "start_at":"2026-12-01T10:00:00Z", "title":"Дроби",
+             "materials":[{"id":7,"name":"пример.pdf","shared":True}]}]}]
+        page = self.client.get("/teacher/students/4/?tab=boards")
+        api.assert_called_with("/api/v1/teacher/journal/4?materials=1", "session")
+        self.assertContains(page, "/api/v1/journal/materials/7")
+        self.assertContains(page, "Доступен ученику")
+        self.assertContains(page, "tab=boards&amp;cursor=12")

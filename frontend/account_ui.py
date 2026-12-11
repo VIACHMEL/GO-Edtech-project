@@ -73,11 +73,12 @@ def account_settings(request):
         return private(render(request, "account_unavailable.html", {"error": error.message}, status=error.status))
     context = {"profile": profile, "sections": SECTIONS, "section": section, "page_title": "Настройки",
                "base_template": f"{profile['role']}_base.html", "active_page": "settings",
-               "workspace_home": f"/{profile['role']}/", "saved": request.GET.get("saved") == "1"}
+               "workspace_home": f"/{profile['role']}/", "saved": request.GET.get("saved", "")}
     status = 200
     if request.method == "POST":
-        path = "/settings/?section=" + section + "&saved=1"
         action = request.POST.get("action", "")
+        path = "/settings/?section=" + section + "&saved=" + action
+        context["action"] = action
         try:
             if action == "profile" and section == "profile":
                 backend.get_json("/api/v1/me", token, "PUT", {"name": request.POST.get("name", "")})
@@ -107,7 +108,12 @@ def account_settings(request):
         except ValueError:
             return private(HttpResponseBadRequest("Проверьте данные формы."))
         except backend.BackendError as error:
-            context["error"], status = error.message, error.status
+            context["form_error"], status = error.message, error.status
+            if action == "password" and status in (400, 403):
+                context["password_field"] = "current" if status == 403 else "new"
+            if action in ("profile", "username"):
+                context["entered_name"] = request.POST.get("name", "")
+                context["entered_username"] = request.POST.get("username", "")
     if section != "appearance":
         try:
             context["account"] = backend.get_json(ACCOUNT, token)
@@ -118,5 +124,5 @@ def account_settings(request):
         try:
             context["telegram_config"] = backend.get_json("/api/v1/me/telegram/config", token)
         except backend.BackendError:
-            context["telegram_config"] = None
+            context["telegram_config_unavailable"] = True
     return private(render_private(request, "account_settings.html", context, status=status), referrer_policy="same-origin")

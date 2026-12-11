@@ -52,6 +52,9 @@ def attempt_context(request, attempt_id, role, *, selected_item=None):
         answer["display_score"] = score_text(value)
         answer["display_maximum"] = score_text(answer.get("max_score"))
         if is_teacher:
+            exam = {"oge":"ОГЭ", "ege":"ЕГЭ"}.get(answer.get("exam_type"))
+            if exam and answer.get("exam_number"):
+                answer["catalog_label"] = f"{exam} № {answer['exam_number']}"
             maximum = Decimal(str(answer.get("max_score") or 0))
             # Existing variants may use fractional scores; never offer a score above this item’s maximum.
             choices={Decimal(i) for i in range(min(int(maximum),100)+1)} | {maximum}
@@ -116,7 +119,7 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
         except backend.BackendError as failure:
             return request_error(failure)
     status = context["attempt"]["status"]
-    queue = review_queue_filters(request, {"draft": "lesson", "reviewed": "reviewed"}.get(status, "review"))
+    queue = review_queue_filters(request, "lesson" if context["assignment"].get("lesson_id") else "reviewed" if status == "reviewed" else "review")
     summary = score_summary(context["answers"], teacher=True)
     if status == "submitted" and not (error or selected_item or request.GET.get("item")):
         answers = context["answers"]
@@ -125,6 +128,8 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
     current = context["active_answer"]
     if current:
         index = context["answers"].index(current)
+        sequence = context["answers"][index + 1:] + context["answers"][:index]
+        context["next_error"] = next((answer for answer in sequence if answer.get("is_correct") is False), None)
         context["previous_answer"] = context["answers"][index - 1] if index else None
         context["next_answer"] = context["answers"][index + 1] if index + 1 < len(context["answers"]) else None
     if form_values and current:
@@ -138,6 +143,7 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
         and bool(context["attempt"].get("result_published_at"))
         and bool(incorrect_answers),
         "incorrect_answers": incorrect_answers,
+        "comment_count": sum(bool(str(answer.get("comment") or "").strip()) for answer in context["answers"]),
         "can_publish": status == "submitted" and bool(context["answers"]) and summary["graded"] == len(context["answers"]),
         "review_query": urlencode(queue),
         "review_queue_url": reverse("teacher-assignments") + "?" + urlencode(queue),
@@ -206,7 +212,7 @@ def review_answer(request, attempt, item):
     except backend.BackendError as error:
         return render_teacher_review(request, attempt, error, selected_item=item, form_values=form_values)
     query = urlencode({"item": item, **review_queue_filters(request)})
-    return redirect(reverse("teacher-review", args=[attempt]) + f"?{query}#answer-{item}")
+    return redirect(reverse("teacher-review", args=[attempt]) + f"?{query}")
 
 
 @require_POST

@@ -1,5 +1,5 @@
 <label class="appearance-picker" hidden>
-    <span class="visually-hidden">Оформление</span>
+    <span>Тема</span>
     <select data-theme-picker>
         <option value="cobalt">Кобальт</option>
         <option value="amber">Янтарь</option>
@@ -7,3 +7,4 @@
         <option value="graphite">Графит</option>
     </select>
 </label>
+{% if profile.role %}<a class="theme-settings-link" href="/settings/?section=appearance">Настройки оформления</a>{% endif %}

@@ -56,7 +56,7 @@ def builder_assignment_context(request, token):
     if not worksheet_id.isascii() or not worksheet_id.isdecimal() or len(worksheet_id) > 19:
         return {}
     worksheet = backend.get_json(f"/api/v1/teacher/worksheets/{worksheet_id}", token)
-    students = backend.get_teacher_students(token=token)["students"]
+    students = backend.get_teacher_students(status="active", token=token)["students"]
     groups = backend.get_teacher_groups(status="active", token=token)["groups"]
     return {"worksheet": worksheet, "students": students, "groups": groups, "distribution": str(uuid4())}
 
@@ -140,7 +140,9 @@ def assign_worksheet(request):
 
 def homework_navigation(params):
     query = {}
-    if params.get("sort") in {"deadline","deadline_desc"}: query["sort"]=params["sort"]
+    if params.get("sort") in {"deadline","deadline_desc","oldest","newest"}: query["sort"]=params["sort"]
+    if params.get("q", "").strip():
+        query["q"] = params["q"].strip()[:160]
     tab = params.get("tab")
     if tab in {"active", "deliveries", "completed", "drafts", "review", "reviewed", "pending", "lesson"}:
         query["tab"] = tab
@@ -258,7 +260,7 @@ def assignment_list(request, role, review_mode=False):
     variant_tasks = []
     base = request.path if review_mode else f"/{role}/assignments/"
     selected_id = request.GET.get("assignment", "")
-    queue_mode = review_mode and not selected_id
+    queue_mode = review_mode
     next_before, homework_total = None, None
     try:
         navigation = homework_navigation(request.GET)
@@ -270,6 +272,8 @@ def assignment_list(request, role, review_mode=False):
         if tab not in permitted_tabs:
             navigation.pop("tab", None)
             tab = "deliveries" if teacher_homework else "review" if review_mode else "active"
+        if navigation.get("sort") in {"oldest", "newest"} and tab not in {"review", "reviewed"}:
+            navigation.pop("sort")
         filter_student = navigation.get("student", "")
         before = navigation.pop("before_id", "")
         if teacher_homework or queue_mode or (role == "student" and not before and not selected_id):
@@ -280,13 +284,15 @@ def assignment_list(request, role, review_mode=False):
             if filter_student:
                 list_params["student_id"] = filter_student
         if navigation.get("sort") and tab!="drafts": list_params["sort"]=navigation["sort"]
+        if teacher_homework and navigation.get("q"):
+            list_params["q"] = navigation["q"]
         if before:
             list_params["before_id"] = before
         profile = backend.get_json("/api/v1/me", token)
         if profile["role"] != role:
             raise backend.BackendError(403, "Этот раздел недоступен для вашей роли.")
         if teacher_homework and tab == "drafts":
-            variants = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "status": "draft", "before_id": before or 0}), token)
+            variants = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"limit": 21, "status": "draft", "before_id": before or 0, **({"q": navigation["q"]} if navigation.get("q") else {})}), token)
             draft_rows = variants["worksheets"]
             assignments, homework_total = [], None
             if len(draft_rows) > 20:
@@ -305,7 +311,7 @@ def assignment_list(request, role, review_mode=False):
         if role == "teacher" and tab != "drafts":
             students = {s["id"]: s for s in backend.get_teacher_students(token=token)["students"]}
         selected = next((a for a in assignments if str(a["id"]) == selected_id), None)
-        if selected is None and re.fullmatch(r"[1-9][0-9]{0,18}", selected_id):
+        if not queue_mode and selected is None and re.fullmatch(r"[1-9][0-9]{0,18}", selected_id):
             selected = backend.get_json(f"/api/v1/assignments/{selected_id}", token)
         if selected:
             recipients = [selected]
@@ -343,6 +349,11 @@ def assignment_list(request, role, review_mode=False):
         if submitted:
             assignment["submitted_local"] = parse_datetime(submitted).astimezone(get_current_timezone())
             assignment["local_submitted"] = assignment["submitted_local"].strftime("%d.%m.%Y, %H:%M")
+            age = max(0, int((now - assignment["submitted_local"]).total_seconds() // 3600))
+            assignment["wait_label"] = "менее часа" if not age else f"{age} ч" if age < 24 else f"{age // 24} дн."
+        if assignment.get("result_published_at"):
+            date = parse_datetime(assignment["result_published_at"]).astimezone(get_current_timezone())
+            assignment["local_published"] = date.strftime("%d.%m.%Y, %H:%M")
         assignment["deadline_passed"] = bool(deadline and deadline < now)
         assignment["open_url"] = base + "?" + urlencode({"assignment": assignment["id"], **page_navigation})
         if teacher_homework:
@@ -368,16 +379,26 @@ def assignment_list(request, role, review_mode=False):
             ("completed", "завершённые", "check", "green"), ("drafts", "черновики", "clock", "amber"),
         ):
             target = {"tab": key}
+            if navigation.get("q"):
+                target["q"] = navigation["q"]
             if filter_student and key != "drafts":
                 target["student"] = filter_student
             try:
                 if key == "drafts":
-                    worksheet_page = variants if tab == "drafts" else backend.get_json("/api/v1/teacher/worksheets?limit=1&status=draft", token)
-                    count = worksheet_page["counts"]["draft"]
+                    if tab == "drafts":
+                        worksheet_page = variants
+                    else:
+                        draft_filters = {"limit": 1, "status": "draft"}
+                        if navigation.get("q"):
+                            draft_filters["q"] = navigation["q"]
+                        worksheet_page = backend.get_json("/api/v1/teacher/worksheets?" + urlencode(draft_filters), token)
+                    count = worksheet_page.get("total") if navigation.get("q") else worksheet_page["counts"]["draft"]
                 elif key == tab:
                     count = homework_total
                 else:
                     filters = {"tab": key, "limit": 1}
+                    if navigation.get("q"):
+                        filters["q"] = navigation["q"]
                     if filter_student:
                         filters["student_id"] = filter_student
                     count = teacher_homework_page(token, filters)["total"]
@@ -391,10 +412,12 @@ def assignment_list(request, role, review_mode=False):
         attempts = [attempt for attempt in attempts if attempt["status"] != "draft"]
     latest_attempt = None
     timeline = []
-    if teacher_homework and selected:
+    if selected:
         latest_attempt = max(attempts, key=lambda attempt: attempt["attempt_no"], default=None)
-        timeline = homework_timeline(selected, attempts)
+        timeline = homework_timeline(selected, attempts) if teacher_homework else []
         for attempt in attempts:
+            if attempt.get("result_published_by") and role == "teacher" and attempt["result_published_by"] == profile.get("id"):
+                attempt["published_by_name"] = profile.get("name") or "Вы"
             stamp = attempt.get("result_published_at") or attempt.get("submitted_at") or attempt.get("started_at")
             if stamp:
                 date = parse_datetime(stamp).astimezone(get_current_timezone())
@@ -414,12 +437,13 @@ def assignment_list(request, role, review_mode=False):
         "profile": profile, "live": True, "base_template": f"{role}_base.html",
         "workspace_home": f"/{role}/", "workspace_role": "Преподаватель" if role == "teacher" else "Ученик",
         "page_title": title, "active_page": "reviews" if review_mode else "assignments",
-        "review_batches": queue_batches(assignments) if review_mode else [],
+        "review_batches": queue_batches(assignments, ordered=navigation.get("sort") in {"oldest","newest"}) if review_mode else [],
         "assignments": assignments, "selected": selected, "attempts": attempts,
         "progress": progress, "teacher_homework": teacher_homework, "homework_tab": tab,"homework_sort":navigation.get("sort",""),
         "deliveries": deliveries.values(), "homework_total": homework_total,
-        "filter_student_id": filter_student,
+        "homework_search": navigation.get("q", ""), "filter_student_id": filter_student,
         "filter_student": students.get(int(filter_student)) if filter_student else None,
+        "clear_homework_search": "?" + urlencode({k: v for k, v in navigation.items() if k != "q"}),
         "homework_query": urlencode(page_navigation), "before_id": before,
         "first_page": base + ("?" + urlencode(navigation) if navigation else "") if before else "",
         "next_page": base + "?" + urlencode({**navigation, "before_id": next_before}) if next_before else "",
@@ -473,6 +497,14 @@ def teacher_assignment_progress(request, assignment):
     return response
 
 
+def issue_variant(item):
+    date = parse_datetime(item.get("published_at") or item.get("updated_at") or "")
+    when = date.astimezone(get_current_timezone()).strftime("%d.%m.%Y") if date else ""
+    subject = {"math": "Математика", "informatics": "Информатика"}.get(item.get("subject"), item.get("subject"))
+    return {"id": item["id"], "title": item["title"], "task_count": item.get("task_count"),
+            "caption": " · ".join(filter(None, (item["title"], subject, when)))}
+
+
 @require_GET
 def teacher_assignments(request):
     if request.GET.get("new") == "1":
@@ -481,6 +513,12 @@ def teacher_assignments(request):
             profile = backend.get_json("/api/v1/me", token)
             if profile["role"] != "teacher":
                 raise backend.BackendError(403, "Требуется роль преподавателя.")
+            if request.GET.get("picker") == "variants":
+                q = request.GET.get("q","").strip()[:160]
+                page = backend.get_json("/api/v1/teacher/worksheets?" + urlencode({"status":"published", "limit":100, "q":q}), token)
+                response = JsonResponse({"worksheets": [issue_variant(item) for item in page["worksheets"]], "total": page.get("total", len(page["worksheets"]))})
+                response["Cache-Control"] = "no-store"
+                return response
             context = builder_assignment_context(request, token)
             variants = backend.get_json("/api/v1/teacher/worksheets?status=published&limit=100", token)["worksheets"]
             if "worksheet" in context and context["worksheet"]["status"] != "published":
@@ -489,9 +527,10 @@ def teacher_assignments(request):
                 worksheet = context["worksheet"]
                 variants = [{**worksheet, "task_count": len(worksheet.get("items", []))}, *variants]
             if "students" not in context:
-                context.update(students=backend.get_teacher_students(token=token)["students"],
+                context.update(students=backend.get_teacher_students(status="active", token=token)["students"],
                                groups=backend.get_teacher_groups(status="active", token=token)["groups"],
                                distribution=str(uuid4()))
+            variants = [issue_variant(item) for item in variants]
             requested_recipient = request.GET.get("recipient", "")
             for kind, recipients in (("student", context["students"]), ("group", context["groups"])):
                 if any(f"{kind}:{recipient['id']}" == requested_recipient for recipient in recipients):

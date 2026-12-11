@@ -107,3 +107,15 @@
     .roster-group-picker[open] nav {margin-bottom:6px}
     .roster-current-group {display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-inline-start:auto;font-size:.78rem;font-weight:450;color:var(--text-secondary)}
 }
+
+.roster-field {display:inline-flex;align-items:center;gap:.45rem;color:var(--text-secondary);font-size:.875rem}
+.roster-table .people-login small,.people-inspector-list small,.roster-next small {display:block;color:var(--text-secondary);line-height:1.55}
+.roster-next {margin-block:1rem;padding:.85rem 1rem;border-inline-start:3px solid var(--border);background:var(--bg-hover);border-radius:8px}
+.roster-next :is(h3,p){margin:.18rem 0}.roster-next h3,.person-library h3,.profile-work-history h3{font-size:1rem}
+.person-library{margin-block:1.25rem}.person-library article{padding-block:.75rem;border-top:1px solid var(--border)}
+.person-library h3,.profile-work-history h3{margin:0 0 .25rem}.person-library small,.person-library time,.profile-work-history small{color:var(--text-secondary);font-size:.85rem}
+.person-library ul,.profile-work-history{list-style:none;padding:0;margin:.5rem 0}.person-library li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:baseline}.person-library li a{overflow-wrap:anywhere;text-decoration:underline}
+.profile-work-history li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,.8fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--border);padding:14px 0}
+.profile-work-history small{display:block}.profile-work-history h3 a{overflow-wrap:anywhere}
+@media(max-width:700px){.profile-work-history li{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-work-history li>div:first-child{grid-column:1/-1}}
+.roster-section-title {font-size:.93rem;margin:1rem 0 .4rem}.people-inspector-list li+li{border-top:1px solid var(--border);padding-top:.4rem}

@@ -116,7 +116,7 @@ func serveJournal(w http.ResponseWriter, r *http.Request, store *db.DB, sessions
 				return
 			}
 		}
-		view, err := store.GetJournal(ctx, user.ID, student, role, cursor)
+		view, err := store.GetJournal(ctx, user.ID, student, role, cursor, r.URL.Query().Get("materials") == "1")
 		if err != nil {
 			sendError(w, err)
 			return

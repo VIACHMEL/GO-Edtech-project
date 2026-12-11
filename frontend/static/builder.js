@@ -7,7 +7,39 @@ const builderStatus = document.getElementById("builder-status");
 const bankFilters = document.getElementById("builder-bank-filters");
 const bankResults = document.getElementById("builder-bank-results");
 const bankStatus = document.getElementById("builder-bank-status");
-const bankSearch = document.getElementById("bank-search");
+const undoReplacements=new Map();
+const bankMore=document.getElementById("builder-bank-more");
+const replacementMore=document.getElementById("builder-replacement-more");
+let bankCursor=null, replaceCursor=null;
+let countsPromise, subtypesPromise;
+async function facets(type){
+    const res=await fetch("/teacher/bank/?facets="+type,{headers:{Accept:"application/json"}});
+    if(!res.ok)throw new Error();return res.json();
+}
+async function pickerOptions(form,subject,exam,number){
+    const isMath=subject==="math"&&exam==="oge";
+    form.querySelector("[data-picker-subtype]").hidden=!isMath;form.elements.subtype.disabled=!isMath;
+    form.querySelector("[data-picker-level]").hidden=isMath;form.elements.difficulty.disabled=isMath;
+    const key=subject+":"+exam;form.dataset.facets=key;
+    try{
+        countsPromise??=facets("availability").catch(e=>{countsPromise=null;throw e;});
+        const data=await countsPromise;
+        if(form.dataset.facets!==key)return;
+        const pairs=(data.numbers||[]).filter(r=>(!subject||subject===r.subject)&&(!exam||exam===r.exam_type));
+        const nums=[...new Set(pairs.map(r=>r.number))].sort((a,b)=>a-b);
+        form.elements.task_number.replaceChildren(new Option("Все номера",""),...nums.map(n=>new Option("№ "+n+" ("+pairs.filter(r=>r.number===n).reduce((a,r)=>a+r.count,0)+")",n)));
+        if(number&&!nums.includes(Number(number)))form.elements.task_number.add(new Option("№ "+number,number));
+        form.elements.task_number.value=number||"";
+        if(isMath){
+            subtypesPromise??=facets("oge-subtypes").catch(e=>{subtypesPromise=null;throw e;});
+            const data=await subtypesPromise;
+            if(form.dataset.facets!==key)return;
+            form.querySelector("datalist").replaceChildren(...(data.subtype_options||[]).filter(r=>!number||r.numbers.includes(Number(number))).map(r=>new Option(r.name)));
+        }
+    }catch{ /* Keep the current number searchable even when facets cannot load. */
+        if(number&&!form.elements.task_number.value){form.elements.task_number.add(new Option("№ "+number,number));form.elements.task_number.value=number;}
+    }
+}
 const bankScopeLabel = document.getElementById("builder-bank-scope");
 const bankOpen = document.querySelector('[data-open-dialog="builder-bank-panel"]');
 const publishForm = document.getElementById("builder-publish");
@@ -42,7 +74,12 @@ function snapshot() {
 }
 let savedSnapshot = snapshot();
 function dirty() { return snapshot() !== savedSnapshot; }
-function changed() { builderStatus.textContent = dirty() ? "Есть несохранённые изменения" : "Изменений нет"; }
+function syncDirty() {
+    document.getElementById("builder-dirty").hidden=!dirty();
+    resetButton.disabled=busy||!dirty();
+    document.getElementById("builder-heading").textContent=titleInput.value.trim()||"Новый вариант";
+}
+function changed() { syncDirty(); builderStatus.textContent = dirty() ? "Есть несохранённые изменения" : "Изменений нет"; }
 function titleOf(task) {
     return "№ " + task.task_number + (task.topic_label ? " · " + task.topic_label : "");
 }
@@ -86,7 +123,7 @@ function renderTaskCondition(task, condition, materials) {
         if (material.inline && !task.condition_html) {
             const image = document.createElement("img");
             image.src = material.url;
-            image.alt = material.name;
+            image.alt = "Иллюстрация к заданию";
             image.loading = "lazy";
             condition.append(image);
         }
@@ -156,16 +193,6 @@ function syncBankActions() {
     }
 }
 
-function filterBankRows() {
-    const query = bankSearch.value.trim().toLocaleLowerCase("ru");
-    let visible = 0;
-    for (const row of bankResults.children) {
-        row.hidden = !row.dataset.search.includes(query);
-        if (!row.hidden) visible++;
-    }
-    bankStatus.textContent = visible ? "Заданий в выборке: " + visible : "Задания не найдены.";
-}
-
 function renderBankRows() {
     const rows = [...bankTasks.values()].map(task => {
         const button = document.createElement("button");
@@ -178,7 +205,7 @@ function renderBankRows() {
     });
     bankResults.replaceChildren(...rows);
     syncBankActions();
-    filterBankRows();
+    bankStatus.textContent = rows.length ? "Показано заданий: " + rows.length : "По выбранным условиям совпадений нет.";
 }
 
 function renderSelectedTasks() {
@@ -201,7 +228,7 @@ function renderSelectedTasks() {
         const prompt = document.createElement("p");
         const difficulty = task.difficulty && task.difficulty !== "unknown" &&
             !(task.subject === "math" && task.exam_type === "oge") ? task.difficulty_label : "";
-        prompt.textContent = [task.subject_label || task.subject, task.exam_label,
+        prompt.textContent = [task.subject_label || task.subject, task.exam_label, task.subtype,
             "ID " + task.id, difficulty, "Макс. балл: " + (Number.isFinite(Number(task.max_score)) && task.max_score != null ? Number(task.max_score).toLocaleString("ru-RU") : "—")].filter(Boolean).join(" · ");
         prompt.className = "bank-meta";
         const controls = document.createElement("div");
@@ -212,12 +239,13 @@ function renderSelectedTasks() {
         extraLabel.textContent = "Ещё";
         const extraButtons = document.createElement("div");
         extraButtons.className = "review-actions";
-        extraButtons.append(taskButton("Выше", "up", index, index === 0 || busy),
+        if(undoReplacements.has(String(task.id))) extraButtons.append(taskButton("Отменить эту замену","undo",index,busy));
+        extraButtons.append(taskButton("Заменить вручную", "replace", index, busy),taskButton("Выше", "up", index, index === 0 || busy),
             taskButton("Ниже", "down", index, index === selected.length - 1 || busy),
             taskButton("Удалить", "remove", index, busy));
         extras.append(extraLabel, extraButtons);
         controls.append(taskButton("Заменить подобным заданием", "auto", index, busy),
-            taskButton("Заменить вручную", "replace", index, busy), extras);
+            extras);
         const mark = document.createElement("input");
         mark.type = "checkbox";
         mark.value = String(task.id);
@@ -231,7 +259,9 @@ function renderSelectedTasks() {
         const conditionTitle = document.createElement("summary");
         conditionTitle.textContent = "Условие и материалы";
         details.append(conditionTitle, taskConditionBlock(task));
-        content.append(position, title, prompt);
+        const excerpt=document.createElement("p");excerpt.className="catalog-excerpt";
+        excerpt.textContent=task.catalog_excerpt||String(task.content_text||"").replace(/\s+/g," ").slice(0,145);
+        content.append(position, title, prompt,excerpt);
         row.append(mark, content, controls, details);
         selectedList.append(row);
     });
@@ -242,12 +272,13 @@ function renderSelectedTasks() {
     const levelLabel = ["базовая", "средняя", "высокая"][average];
     document.getElementById("builder-summary").textContent = "Заданий: " + selected.length
         + (levelLabel ? " · Сложность: " + levelLabel : "");
+    document.getElementById("builder-live-summary").textContent=document.getElementById("builder-summary").textContent;
+    syncDirty();
     syncAutoButton();
     autoForm.querySelector("button").disabled = busy;
     replacementForm.querySelector("button[type='submit']").disabled = busy;
     syncBankActions();
-    saveButton.disabled = busy;
-    resetButton.disabled = busy;
+    saveButton.disabled = busy || !selected.length;
     importButton.disabled = busy;
     titleInput.disabled = busy;
     maxAttempts.disabled = busy;
@@ -255,13 +286,14 @@ function renderSelectedTasks() {
 }
 function replacePosition(index, task) {
     const previous = selected[index];
+    undoReplacements.set(String(task.id),structuredClone(previous));
     replacementMarks.delete(String(previous.id));
     selected[index] = {...task, task_version_id: task.current_version_id, max_score: previous.max_score ?? "1.00", settings: {}};
 }
 
 function canReplace(index, task) {
     const original = selected[index];
-    return task && original?.subject === task.subject && original.exam_type === task.exam_type
+    return task && original?.subject === task.subject && original.exam_type === task.exam_type && original.task_number === task.task_number
         && !selected.some(item => item.id === task.id);
 }
 function validateSelection() {
@@ -301,7 +333,7 @@ async function saveDraft(publish) {
         worksheetId = saved.id;
         revision = saved.revision;
         titleInput.value = saved.title;
-        savedSnapshot = snapshot();
+        savedSnapshot = snapshot(); undoReplacements.clear();
         if (importedLegacy) {
             try { localStorage.removeItem(draftKey); } catch { /* The database save succeeded. */ }
             importedLegacy = false;
@@ -317,10 +349,11 @@ async function saveDraft(publish) {
         url.searchParams.delete("worksheet");
         window.history.replaceState(null, "", url);
         document.getElementById("builder-copy-note").hidden = true;
+        const sourceBadge=document.getElementById("builder-source-badge");if(sourceBadge)sourceBadge.hidden=true;
         const originalLink = document.getElementById("builder-assign-original");
         if (originalLink) originalLink.hidden = true;
         saveButton.textContent = "Сохранить черновик";
-        publishForm.querySelector("button").textContent = "Сохранить и опубликовать";
+        publishForm.querySelector("button").textContent = "Сохранить готовый вариант";
         builderStatus.textContent = "Черновик сохранён";
     } catch (error) {
         builderStatus.textContent = error.message;
@@ -355,20 +388,30 @@ selectedList.addEventListener("click", event => {
         autoPanel.showModal();
         return;
     }
+    if(button.dataset.action==="undo"){
+        const current=selected[index],old=undoReplacements.get(String(current.id));
+        if(!old||selected.some((t,i)=>i!==index&&t.id===old.id)){builderStatus.textContent="Исходное задание уже в варианте.";return;}
+        undoReplacements.delete(String(current.id));replacementMarks.delete(String(current.id));selected[index]=old;renderSelectedTasks();changed();return;
+    }
     if (button.dataset.action === "replace") {
-        replacementIndex = index;
-        lookedUpTask = null;
-        replacementForm.reset();
-        replacementCandidates.replaceChildren();
-        renderSelectedTasks();
-        replacementPanel.showModal();
-        replacementForm.elements.id.focus();
+        replacementIndex = index; lookedUpTask = null;
+        replacementForm.reset();replacementCandidates.replaceChildren();
+        const original=selected[index];const n=original.task_number;
+        replacementForm.elements.task_number.replaceChildren(new Option("№ "+n,n));
+        replacementForm.elements.subtype.value=original.subtype||"";
+        replacementForm.elements.difficulty.value=original.difficulty||"";
+        pickerOptions(replacementForm,original.subject,original.exam_type,n);
+        replacementForm.elements.task_number.disabled=true;
+        document.getElementById("builder-original-excerpt").textContent="Исходная позиция "+(index+1)+" · "+titleOf(original)+" · "+String(original.catalog_excerpt||original.content_text||"").slice(0,120);
+        document.getElementById("builder-original-condition").replaceChildren(taskConditionBlock(original));
+        renderSelectedTasks();replacementPanel.showModal();replacementForm.requestSubmit();
         return;
     }
     replacementIndex = null;
     lookedUpTask = null;
     if (button.dataset.action === "remove") {
         replacementMarks.delete(String(selected[index].id));
+        undoReplacements.delete(String(selected[index].id));
         selected.splice(index, 1);
     }
     else {
@@ -404,51 +447,33 @@ function showReplacement(task) {
     renderSelectedTasks();
     replacementMessage.textContent = "Выбрано задание ID " + task.id + ".";
 }
-replacementForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (busy || replacementIndex === null) return;
-    const index = replacementIndex;
-    lookedUpTask = null;
-    replacementCandidates.replaceChildren();
-    replacementPreview.hidden = true;
-    busy = true;
-    renderSelectedTasks();
-    let message = "";
-    try {
-        const search = replacementForm.elements.id.value.trim().toLocaleLowerCase("ru");
-        if (/^[0-9]{1,19}$/.test(search)) {
-            const original = selected[index];
-            const params = new URLSearchParams({id: search, subject: original.subject});
-            if (original.exam_type) params.set("exam_type", original.exam_type);
-            const response = await fetch("/teacher/bank/?" + params, {headers: {Accept: "application/json"}});
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error);
-            const task = result.tasks[0];
-            if (!canReplace(index, task)) throw new Error("Нужна задача того же экзамена и предмета, которой ещё нет в варианте.");
-            showReplacement(task);
-            message = replacementMessage.textContent;
-        } else {
-            const matches = [...bankTasks.values()].filter(task => canReplace(index, task)
-                && (titleOf(task) + " " + task.content_text).toLocaleLowerCase("ru").includes(search));
-            for (const task of matches) {
-                const button = document.createElement("button");
-                button.className = "secondary-button";
-                button.type = "button";
-                button.textContent = "Выбрать";
-                button.addEventListener("click", () => showReplacement(task));
-                replacementCandidates.append(bankTaskRow(task, button));
-            }
-            message = matches.length ? "Задания из загруженной выборки" : "Среди загруженных заданий совпадений нет. Попробуйте поиск по ID.";
+async function searchReplacements(more=false){
+    if (busy||replacementIndex===null) return;
+    const index=replacementIndex,original=selected[index];
+    const params=new URLSearchParams(new FormData(replacementForm));
+    params.set("subject",original.subject);params.set("exam_type",original.exam_type);params.set("task_number",original.task_number);
+    if(more&&replaceCursor)params.set("before_id",replaceCursor);
+    if(!more){replacementCandidates.replaceChildren();lookedUpTask=null;replacementPreview.hidden=true;}
+    busy=true;renderSelectedTasks();replacementMore.disabled=true;
+    replacementMessage.textContent="Ищем в банке…";
+    let message="";
+    try{
+        const res=await fetch("/teacher/bank/?"+params,{headers:{Accept:"application/json"}});
+        const data=await res.json();if(!res.ok)throw Error(data.error||"Не удалось найти задания.");
+        if(replacementIndex!==index)return;
+        replaceCursor=data.next_before_id;replacementMore.hidden=!replaceCursor;
+        for(const task of data.tasks.filter(t=>canReplace(index,t))){
+            const btn=document.createElement("button");btn.type="button";btn.className="secondary-button";btn.textContent="Посмотреть замену";
+            btn.addEventListener("click",()=>showReplacement(task));
+            replacementCandidates.append(bankTaskRow(task,btn));
         }
-    } catch (error) {
-        message = error.message || "Не удалось найти задачу.";
-    } finally {
-        busy = false;
-        replacementForm.querySelector("button[type='submit']").disabled = false;
-        renderSelectedTasks();
-        replacementMessage.textContent = message;
-    }
-});
+        message="Позиция "+(index+1)+" · № "+original.task_number+" · "+(original.exam_label||original.exam_type)+". "+
+            (replacementCandidates.children.length?"Выберите задание для просмотра.":"На этой странице подходящей замены нет. Попробуйте другие условия.");
+    }catch(error){message=error.message||"Не удалось найти задания.";}
+    finally{busy=false;renderSelectedTasks();if(replacementIndex===index)replacementMessage.textContent=message;replacementMore.disabled=false;}
+}
+replacementForm.addEventListener("submit",e=>{e.preventDefault();searchReplacements();});
+replacementMore.addEventListener("click",()=>searchReplacements(true));
 document.getElementById("builder-apply-replacement").addEventListener("click", () => {
     if (busy || !canReplace(replacementIndex, lookedUpTask)) return;
     replacePosition(replacementIndex, lookedUpTask);
@@ -525,7 +550,7 @@ resetButton.addEventListener("click", () => {
     const saved = JSON.parse(savedSnapshot);
     titleInput.value = saved.title;
     maxAttempts.value = saved.attempts;
-    selected = saved.selected;
+    selected = saved.selected; undoReplacements.clear();
     replacementMarks.clear();
     replacementIndex = null;
     importedLegacy = false;
@@ -555,40 +580,47 @@ importButton.addEventListener("click", () => {
 window.addEventListener("beforeunload", event => {
     if (dirty() || busy) { event.preventDefault(); event.returnValue = ""; }
 });
-bankSearch.addEventListener("input", filterBankRows);
 bankOpen.addEventListener("click", () => {
     const {subject, exam, label} = bankScope();
     bankScopeLabel.hidden = !exam;
     bankScopeLabel.textContent = exam ? "Экзамен варианта · " + (label || exam) : "";
     bankFilters.elements.subject.disabled = Boolean(subject);
+    bankFilters.elements.exam_type.disabled = Boolean(exam);
     if (subject) bankFilters.elements.subject.value = subject;
-    if (subject) bankFilters.requestSubmit();
+    if (exam) bankFilters.elements.exam_type.value = exam;
+    if(!bankFilters.elements.subject.value)bankFilters.elements.subject.value="informatics";
+    updateBankFacets();bankFilters.requestSubmit();
 });
-bankFilters.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submit = bankFilters.querySelector("button");
-    if (submit.disabled) return;
-    submit.disabled = true;
-    bankStatus.textContent = "Загружаем задания…";
-    const query = new URLSearchParams(new FormData(bankFilters));
-    const {subject, exam} = bankScope();
-    if (subject) query.set("subject", subject);
-    if (exam) query.set("exam_type", exam);
-    query.set("part", "bank");
-    try {
-        const response = await fetch(bankFilters.action + "?" + query, {headers: {Accept: "application/json"}});
-        if (!response.ok || response.redirected) throw new Error();
-        const {tasks} = await response.json();
-        bankTasks.clear();
-        for (const task of tasks) bankTasks.set(String(task.id), task);
-        bankSearch.value = "";
-        renderBankRows();
-    } catch {
-        bankStatus.textContent = "Не удалось обновить выборку. Попробуйте ещё раз.";
-    } finally {
-        submit.disabled = false;
+function updateBankFacets(){
+    return pickerOptions(bankFilters,bankFilters.elements.subject.value,bankFilters.elements.exam_type.value,bankFilters.elements.task_number.value);
+}
+bankFilters.addEventListener("change",e=>{
+    if(["subject","exam_type","task_number"].includes(e.target.name)){
+        if(e.target.name!=="task_number")bankFilters.elements.task_number.value="";
+        bankFilters.elements.subtype.value="";updateBankFacets();
     }
 });
+let bankRequest=0;
+async function searchBank(more=false){
+    const request=++bankRequest;
+    const query=new URLSearchParams(new FormData(bankFilters));
+    const {subject,exam}=bankScope();if(subject)query.set("subject",subject);if(exam)query.set("exam_type",exam);
+    if(!query.get("subject")&&!query.get("q")&&!query.get("id")){bankStatus.textContent="Выберите предмет или введите текст для поиска.";return;}
+    if(more&&bankCursor)query.set("before_id",bankCursor);
+    bankStatus.textContent="Ищем в банке…";bankMore.disabled=true;
+    try{
+        const res=await fetch("/teacher/bank/?"+query,{headers:{Accept:"application/json"}});
+        const data=await res.json();if(!res.ok)throw Error(data.error||"Ошибка поиска.");
+        if(request!==bankRequest)return;
+        if(!more)bankTasks.clear();
+        for(const task of data.tasks)bankTasks.set(String(task.id),task);
+        bankCursor=data.next_before_id;bankMore.hidden=!bankCursor;
+        renderBankRows();if(data.total!=null)bankStatus.textContent="Найдено: "+data.total+" · Показано: "+bankTasks.size;
+    }catch(e){if(request===bankRequest){bankTasks.clear();renderBankRows();bankMore.hidden=true;bankStatus.textContent=e.message||"Не удалось обновить выдачу.";}}
+    finally{if(request===bankRequest)bankMore.disabled=false;}
+}
+bankMore.addEventListener("click",()=>searchBank(true));
+bankFilters.addEventListener("submit",e=>{e.preventDefault();searchBank()});
 builderStatus.textContent = worksheetId ? "Черновик сохранён" : "";
 renderBankRows();
 renderSelectedTasks();

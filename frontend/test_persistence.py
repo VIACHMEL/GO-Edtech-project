@@ -32,7 +32,8 @@ class PersistenceViewsTests(SimpleTestCase):
         self.assertEqual(builder["revision"], 0)
         self.assertEqual(builder["source_id"], 12)
         self.assertEqual(builder["selected_tasks"][0]["task_version_id"], 19)
-        self.assertContains(response, "Сохранить копию")
+        self.assertContains(response, "Сохранить готовую копию")
+        self.assertContains(response, "Сохранить черновую копию")
         self.assertEqual(api.call_args.args[0], "/api/v1/teacher/worksheets/12/draft?view=editor")
 
     def test_builder_restores_pinned_tasks_without_bank_results(self):

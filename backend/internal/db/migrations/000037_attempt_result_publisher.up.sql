@@ -1,0 +1,1 @@
+ALTER TABLE attempts ADD COLUMN result_published_by BIGINT REFERENCES users(id) ON DELETE RESTRICT;

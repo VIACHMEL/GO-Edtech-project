@@ -9,6 +9,7 @@
                                 <label>Оплата<select class="text-input" name="payment">
                                     {% for value, label in payment_statuses.items %}<option value="{{ value }}"{% if row.payment == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
                                 </select></label>
+                                <p class="journal-choice-help">Отметка об оплате относится только к этому занятию. Поступление денег запишите отдельно в CRM.</p>
                                 <label>Выданное ДЗ<select class="text-input" name="homework">
                                     <option value="">Не связывать</option>
                                     {% if row.keep_homework %}<option value="{{ row.homework_id }}" selected>{{ row.homework_title }}</option>{% endif %}
@@ -16,12 +17,12 @@
                                 </select></label>
                                 <button class="button" type="submit">Сохранить урок</button>
                             </form>
-                            <details class="journal-files-drawer"><summary>Материалы урока{% if row.materials %} · {{ row.materials|length }}{% endif %}</summary>
+                            <details class="journal-files-drawer"{% if upload_error and error_lesson == row.id|stringformat:"s" %} open{% endif %}><summary>Материалы урока{% if row.materials %} · {{ row.materials|length }}{% endif %}</summary>
                             <form method="post" enctype="multipart/form-data" class="journal-form journal-upload">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="upload">
                                 <input type="hidden" name="lesson" value="{{ row.id }}">
-                                <label>Файл занятия <input type="file" name="file" accept=".pptx,.pdf,.png,.jpg,.jpeg" required><small>PDF, презентация PowerPoint или изображение JPG / PNG.</small></label>
+                                <label class="journal-file-picker">Файл занятия <span class="journal-file-select">Выбрать файл</span><input type="file" name="file" accept=".pptx,.pdf,.png,.jpg,.jpeg" required><span data-file-name>Файл не выбран</span><small>PDF, презентация PowerPoint или изображение JPG / PNG, до 10 МиБ. Загружается отдельно от изменений урока.</small></label>
                                 <label class="journal-checkbox"><input type="checkbox" name="shared"> Открыть ученику</label>
                                 <button class="secondary-button" type="submit">Прикрепить</button>
                             </form>

@@ -175,3 +175,18 @@ class HistoryTests(SimpleTestCase):
         self.assertContains(response, "Для 3 старых попыток")
         self.assertContains(response, "не включены в показатели своевременности")
         self.assertIsNone(response.context["on_time_rate"])
+
+    @patch("statistics_ui.backend.get_json")
+    def test_lower_overdue_rate_is_an_improvement_and_volume_uses_explicit_week_range(self, api):
+        from statistics_ui import card_statistics
+        from django.http import QueryDict
+        summary = {"count": 4, "score": "5.00", "maximum": "10.00", "percent": 50}
+        data = {"summary": summary, "history": [], "recent": [], "next_cursor": "", "timed": 4, "on_time": 3,
+                "by_student": [], "by_task_number": [], "activity": []}
+        api.side_effect = [data, {**data, "on_time": 2}, {"activity": []}]
+        context = card_statistics(QueryDict("from=2026-12-01&to=2026-12-11&activity=week&month=2026-12&week=1"), "session", 4)
+        late = next(item for item in context["cards"] if item["icon"] == "clock")
+        self.assertEqual((late["tone"], late["meaning"], late["delta"]), ("good", "Просрочка снизилась", "-25 п.п."))
+        self.assertEqual(context["activity"]["volume_period"], "01.12–07.12.2026")
+        self.assertIn("month=2026-11&activity=week&week=5", context["activity"]["week_nav"]["back"])
+        self.assertNotIn("Прогресс", [item["label"] for item in context["statistics_tabs"]])

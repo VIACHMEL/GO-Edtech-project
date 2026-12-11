@@ -18,9 +18,9 @@
         <a class="homework-person-link" data-homework-name="{{ work.student.name|default:'Ученик' }}" href="{{ work.open_url }}">{% include "homework_student.html" %}</a>
         {% endif %}
     </td>
-    <td data-label="Срок сдачи">{% if delivery.deadline_mixed %}Разные сроки{% else %}{{ work.local_deadline|default:"Без срока" }}{% endif %}</td>
+    <td data-label="Срок сдачи">{% if delivery.deadline_mixed %}Разные сроки{% else %}{{ work.local_deadline|default:"Без срока" }}{% endif %}{% if homework_tab == 'deliveries' and delivery.overdue_count %}<small class="hw-late">Не успели: {{ delivery.overdue_count }}</small>{% elif homework_tab != 'deliveries' and work.display_state == 'overdue' %}<small class="hw-late">Срок прошёл</small>{% endif %}</td>
     <td data-label="Статус">
-        {% if delivery.recipient_count > 1 %}<span class="homework-status" data-state="{% if delivery.submitted_count %}submitted{% endif %}">{% include "homework_icon.html" with icon="check" %}Сдали {{ delivery.submitted_count }} из {{ delivery.recipient_count }}</span>
+        {% if homework_tab == 'deliveries' %}<span class="homework-status" data-state="{% if delivery.submitted_count %}submitted{% endif %}">{% include "homework_icon.html" with icon="check" %}Сдали {{ delivery.submitted_count }} из {{ delivery.recipient_count }}</span>
         {% else %}{% include "homework_status.html" %}{% if homework_tab != 'deliveries' %}{% include "homework_progress.html" %}{% endif %}{% endif %}
     </td>
     <td><div class="homework-row-actions">

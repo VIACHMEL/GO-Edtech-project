@@ -19,10 +19,20 @@ def index(request):
     return render(request, "index.html")
 
 
+def home_after_auth(role, invite=False):
+    if role == "teacher":
+        return "/teacher/"
+    return "/student/?invite=1#student-invite" if invite else "/student/"
+
+
 @require_http_methods(["GET", "POST"])
 def register(request):
     fields = {name: request.POST.get(name, "") for name in ("name", "email", "role")}
+    invite = request.GET.get("invite") == "1"
     if request.method == "POST":
+        if fields["role"] not in ("teacher", "student"):
+            return render(request, "register.html", {"fields": fields, "invite": invite,
+                          "error": "Выберите роль: преподаватель или ученик."}, status=400)
         password = request.POST.get("password", "")
         try:
             profile = backend.get_json("/api/v1/register", method="POST", data={
@@ -30,7 +40,7 @@ def register(request):
             })
         except backend.BackendError as error:
             message = "Этот email уже зарегистрирован" if error.status == 409 else error.message
-            return render(request, "register.html", {"fields": fields, "error": message}, status=error.status)
+            return render(request, "register.html", {"fields": fields, "invite": invite, "error": message}, status=error.status)
         try:
             data = backend.get_json("/api/v1/login", method="POST", data={
                 "email": fields["email"], "password": password,
@@ -38,14 +48,16 @@ def register(request):
         except backend.BackendError as error:
             return render(request, "login.html", {
                 "error": "Аккаунт создан, но автоматический вход не удался. Войдите вручную.",
+                "invite": invite, "email": fields["email"], "password_recovery_enabled": settings.PASSWORD_RECOVERY_ENABLED,
             }, status=error.status)
         rotate_token(request)
-        response = redirect("/teacher/" if profile["role"] == "teacher" else "/student/")
+        response = redirect(home_after_auth(profile["role"], invite))
         response.set_cookie("go_session", data["token"], max_age=86400,
                             httponly=True, secure=settings.SESSION_COOKIE_SECURE,
                             samesite="Lax", path="/")
         return response
-    return render(request, "register.html", {"fields": {"role": "student"}})
+    role = request.GET.get("role", "")
+    return render(request, "register.html", {"fields": {"role": role if role in ("teacher", "student") else ""}, "invite": invite})
 
 
 @require_GET
@@ -152,6 +164,14 @@ def backend_error(request, error):
 @require_http_methods(["GET", "POST"])
 def login(request):
     error, status = "", 200
+    invite = request.GET.get("invite") == "1"
+    if invite and request.method == "GET" and request.COOKIES.get("go_session"):
+        try:
+            profile = backend.get_json("/api/v1/me", request.COOKIES["go_session"])
+            if profile.get("role") == "student":
+                return redirect(home_after_auth("student", invite=True))
+        except backend.BackendError:
+            pass  # An expired session should still reach the sign-in form.
     email = request.POST.get("email", "")
     remember = request.POST.get("remember") == "on"
     if request.method == "POST":
@@ -162,7 +182,7 @@ def login(request):
             })
             profile = backend.get_json("/api/v1/me", data["token"])
             rotate_token(request)
-            response = redirect("/teacher/" if profile["role"] == "teacher" else "/student/")
+            response = redirect(home_after_auth(profile["role"], invite))
             response.set_cookie("go_session", data["token"], max_age=86400 if remember else None,
                                 httponly=True, secure=settings.SESSION_COOKIE_SECURE,
                                 samesite="Lax", path="/")
@@ -170,7 +190,7 @@ def login(request):
         except backend.BackendError as exc:
             error, status = exc.message, exc.status
     return render(request, "login.html", {
-        "error": error, "email": email, "remember": remember,
+        "error": error, "email": email, "remember": remember, "invite": invite,
         "password_recovery_enabled": settings.PASSWORD_RECOVERY_ENABLED,
     }, status=status)
 
@@ -205,7 +225,7 @@ def account(request):
         "profile": profile, "live": True, "page_title": "Обзор", "active_page": "overview",
         "workspace_role": "Преподаватель" if teacher else "Ученик",
         "workspace_label": "Кабинет", "workspace_home": "/teacher/" if teacher else "/student/",
-        "roster": roster, **overview_context(profile["role"], token),
+        "roster": roster, "invite": request.GET.get("invite") == "1", **overview_context(profile["role"], token),
     })
     response["Cache-Control"] = "no-store"
     return response

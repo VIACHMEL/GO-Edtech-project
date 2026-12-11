@@ -1,5 +1,5 @@
 {% extends "teacher_base.html" %}
-{% load static %}
+{% load static tz %}
 {% block extra_head %}{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'statistics.css' %}">{% endif %}{% endblock %}
 {% block reference_head %}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'student-statistics-reference.css' %}?v=4">{% endif %}{% endblock %}
 {% block content %}
@@ -26,12 +26,12 @@
             </section>
             <section class="person-sheet person-directory" aria-labelledby="student-directory-heading">
                 <header><h2 id="student-directory-heading">Контакты и обучение</h2>
-                    {% if request.GET.edit != '1' and request.POST.action != 'contacts' %}<a class="text-link" href="?tab=overview&amp;edit=1">Редактировать</a>{% endif %}
+                    {% if not editing_contacts %}<a class="text-link" href="?tab=overview&amp;edit=1">Редактировать</a>{% endif %}
                 </header>
-                {% if request.GET.edit == '1' or request.POST.action == 'contacts' %}
+                {% if editing_contacts %}
                     <form method="post" class="people-fields" action="?tab=overview&amp;edit=1">
                         {% csrf_token %}<input type="hidden" name="action" value="contacts">
-                        <label>Телефон<input type="tel" name="phone" maxlength="60" value="{{ settings.phone }}"></label>
+                        <label>Телефон<input type="tel" name="phone" autofocus maxlength="60" value="{{ settings.phone }}"></label>
                         <label>Telegram<input name="telegram" maxlength="64" value="{{ settings.telegram }}"></label>
                         <label>Предмет и экзамен<input name="program" maxlength="120" value="{{ settings.program }}"></label>
                         <label>Цвет аватара<select name="avatar_color"><option value="">Автоматически</option>{% for color, label in colors %}<option value="{{ color }}"{% if settings.avatar_color == color %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
@@ -61,8 +61,15 @@
         </section>
     {% elif tab == 'boards' %}
         <section class="people-tab-panel">
-            <div class="people-section-heading"><div><h2>Доски с занятий</h2><p>Сохранённые доски ученика</p></div></div>
+            <div class="people-section-heading"><div><h2>Доски с занятий</h2><p>Доски, сохранённые при решении заданий в комнате занятия.</p></div></div>
             {% include "people_boards.html" with boards=boards %}
+            <section class="person-sheet person-library" aria-labelledby="student-files-heading">
+                <header><h2 id="student-files-heading">Файлы из журнала</h2><a class="text-link" href="?tab=journal">К занятиям</a></header>
+                {% for lesson in file_lessons %}<article><h3>{{ lesson.title }}</h3><time datetime="{{ lesson.start|date:'c' }}">{{ lesson.start|localtime|date:"d.m.Y" }}</time>
+                    <ul>{% for file in lesson.materials %}<li><a href="/api/v1/journal/materials/{{ file.id }}">{{ file.name }}</a><small>{% if file.shared %}Доступен ученику{% else %}Только вам{% endif %}</small></li>{% endfor %}</ul></article>
+                {% empty %}<p>К занятиям пока не прикрепляли файлы. Прикрепить файл можно в журнале, в меню занятия.</p>{% endfor %}
+                {% if older_files_url or files_paged %}<nav class="people-pagination" aria-label="Архив материалов">{% if files_paged %}<a class="secondary-button" href="?tab=boards">К новым занятиям</a>{% endif %}{% if older_files_url %}<a class="secondary-button" href="{{ older_files_url }}">Более ранние материалы</a>{% endif %}</nav>{% endif %}
+            </section>
         </section>
     {% else %}
         <section class="ref-notebook" aria-labelledby="student-notebook">
@@ -71,7 +78,7 @@
                 {% csrf_token %}<input type="hidden" name="action" value="note">
                 <label class="visually-hidden" for="student-note">Текст заметки</label>
                 <textarea id="student-note" name="note" rows="7" maxlength="3000" spellcheck="true" placeholder="Например, к чему вернуться на следующем занятии">{{ settings.note }}</textarea>
-                <footer><span>Видно только вам</span><button class="button" type="submit">Сохранить заметку</button></footer>
+                <footer><span>Видно только вам. <small data-note-state aria-live="polite">{% if updated_note %}Сохранено {{ updated_note|localtime|date:"d.m.Y, H:i" }}{% elif settings.note %}Сохранённая заметка{% else %}Записей пока нет{% endif %}</small></span><button class="button" type="submit">Сохранить заметку</button></footer>
             </form>
         </section>
     {% endif %}

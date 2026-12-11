@@ -102,6 +102,9 @@ func crmInt(raw string, defaultValue int64) (int64, error) {
 
 func (h crmHandler) summary(w http.ResponseWriter, r *http.Request, teacher int64) error {
 	data, err := h.store.Summary(r.Context(), teacher, crmPeriod(r))
+	if err == nil && r.URL.Query().Get("include") == "expense_categories" {
+		data.CategorySuggestions, err = h.store.ExpenseCategoryNames(r.Context(), teacher)
+	}
 	if err == nil {
 		sendJSON(w, 200, data)
 	}

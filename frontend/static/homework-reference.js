@@ -18,7 +18,7 @@ for (const toolbar of document.querySelectorAll("[data-homework-tools]")) {
     }));
 
     function filterRows() {
-        const query = normalize(search.value);
+        const query = normalize(search?.value || "");
         const state = states.find(button => button.getAttribute("aria-pressed") === "true")?.dataset.homeworkState;
         let visible = 0;
         for (const { row, searchText } of rows) {
@@ -31,7 +31,7 @@ for (const toolbar of document.querySelectorAll("[data-homework-tools]")) {
         empty.hidden = visible > 0 || !rows.length;
     }
 
-    search.addEventListener("input", filterRows);
+    search?.addEventListener("input", filterRows);
     deadline?.addEventListener("change", filterRows);
     sorter?.addEventListener("change", () => {
         const ordered = [...rows];
@@ -53,7 +53,7 @@ for (const toolbar of document.querySelectorAll("[data-homework-tools]")) {
 }
 
 for (const form of document.querySelectorAll(".homework-server-filters")) {
-    form.addEventListener("change", () => form.requestSubmit());
+    form.addEventListener("change", event => { if (event.target.matches("select")) form.requestSubmit(); });
 }
 
 const homeworkMenus = [...document.querySelectorAll(".homework-row-menu")];

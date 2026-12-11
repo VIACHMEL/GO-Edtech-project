@@ -6,7 +6,7 @@
     {% else %}
         {{ task.content_text|linebreaksbr }}
         {% for material in task.materials %}
-            {% if material.inline %}<img src="{{ material.url }}" alt="{{ material.name }}" loading="lazy">{% endif %}
+            {% if material.inline %}<img src="{{ material.url }}" alt="Иллюстрация к заданию" loading="lazy">{% endif %}
         {% endfor %}
     {% endif %}
 </div>

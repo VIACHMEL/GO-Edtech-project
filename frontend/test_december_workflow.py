@@ -124,7 +124,7 @@ class DecemberWorkflow(SimpleTestCase):
             )
         self.assertEqual(
             self.client.post("/settings/time-zone/", {"zone": "Asia/Tokyo"}).url,
-            "/settings/?section=profile",
+            "/settings/?section=profile&saved=timezone",
         )
         self.assertEqual(
             self.client.post(

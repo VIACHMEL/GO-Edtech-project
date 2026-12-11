@@ -2,13 +2,18 @@
 {% load static %}
 {% block title %}Вход{% endblock %}
 {% block auth_navigation %}
-    <a href="/login/" aria-current="page">Вход</a><a href="/register/">Регистрация</a>
+    <a href="/login/" aria-current="page">Вход</a><a href="/register/{% if invite %}?role=student&amp;invite=1{% endif %}">Регистрация</a>
 {% endblock %}
 {% block auth_content %}
     <h1 id="auth-title">Войти в кабинет</h1>
-    <p class="auth-subtitle">Для преподавателей и учеников</p>
+    {% if invite %}
+    <div class="entry-note"><strong>Приглашение от преподавателя</strong>
+        <p>Получили логин и пароль? Введите их ниже. Если вам прислали код приглашения, войдите в свой аккаунт ученика: поле для кода откроется в кабинете.</p>
+        <a class="text-link" href="/register/?role=student&amp;invite=1">У меня пока нет аккаунта ученика</a>
+    </div>
+    {% else %}<p class="auth-subtitle">Для преподавателей и учеников · <a class="text-link" href="?invite=1">Есть приглашение?</a></p>{% endif %}
     {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
-    <form method="post" class="auth-form">
+    <form method="post" class="auth-form" action="/login/{% if invite %}?invite=1{% endif %}">
         {% csrf_token %}
         <label for="login-email">Логин или электронная почта</label>
         <input class="text-input" id="login-email" name="email" type="text" value="{{ email }}" autocomplete="username" required>

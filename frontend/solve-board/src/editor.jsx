@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -17,7 +17,7 @@ const editorOptions = {
     canvasActions: { export: false, loadScene: false, saveToActiveFile: false },
     tools: { image: false },
 };
-const INITIAL_STATUS = { text: "Подключаем доску…", canEdit: false, ready: false };
+const INITIAL_STATUS = { text: "Открываем доску…", canEdit: false, ready: false };
 
 function getBoardTheme() {
     const theme = document.documentElement.dataset.theme;
@@ -165,6 +165,7 @@ function downloadBoard(blob, filename) {
 function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, presentationControls }) {
     const [editor, setEditor] = useState(null);
     const [status, setStatus] = useState(INITIAL_STATUS);
+    const [hasMarks, setHasMarks] = useState(false);
     const [assetMessage, setAssetMessage] = useState("");
     const [imagesUnavailable, setImagesUnavailable] = useState(false);
     const [addingImage, setAddingImage] = useState("");
@@ -176,6 +177,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
     const panel = useRef(null);
     const canvas = useRef(null);
     const fullscreenButton = useRef(null);
+    const drag = useRef(null);
     const actions = useRef(null);
     const input = useRef(null);
     const session = useRef(null);
@@ -197,7 +199,48 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         return () => observer.disconnect();
     }, []);
     useEffect(() => () => captureRequest.current?.abort(), []);
-    useEffect(() => editor ? configureFreeDraw(editor, canvas.current) : undefined, [editor]);
+    useEffect(() => editor && status.canEdit ? configureFreeDraw(editor, canvas.current) : undefined, [editor, status.canEdit]);
+
+    useLayoutEffect(() => {
+        const widget = canvas.current?.querySelector(".excalidraw");
+        if (!widget) return;
+        widget.inert = !status.canEdit;
+        if (status.canEdit) widget.removeAttribute("aria-hidden"); else widget.setAttribute("aria-hidden","true");
+        // Mounting/removing the editing toolbar moves the canvas without changing its size.
+        // Refresh the library's cached viewport offsets so selection handles hit where drawn.
+        editor?.refresh();
+        const frame = requestAnimationFrame(() => editor?.refresh());
+        return () => cancelAnimationFrame(frame);
+    }, [editor,status.canEdit]);
+
+    // Excalidraw 0.18 leaves a few toolbar names untranslated in its Russian locale.
+    useEffect(() => {
+        const surface = canvas.current;
+        if (!surface) return;
+        const names = {"More tools": "Другие инструменты", "Laser pointer":"Лазерная указка", "Frame tool":"Рамка",
+            "Web Embed":"Встроенная ссылка", "Mermaid to Excalidraw":"Диаграмма Mermaid"};
+        function localize() {
+            const menu = surface.querySelector('[data-testid="main-menu-trigger"]');
+            if (menu && !menu.getAttribute("aria-label")) menu.setAttribute("aria-label", "Меню доски");
+            const hint = surface.querySelector(".HintViewer span")?.firstChild;
+            if (hint?.nodeType === Node.TEXT_NODE && /^Double click the image or press Enter to crop the image\.?$/i.test(hint.nodeValue))
+                hint.nodeValue = "Дважды нажмите на изображение или нажмите Enter, чтобы его обрезать.";
+            surface.querySelectorAll("[aria-label],[title]").forEach(node => {
+                for (const attr of ["aria-label","title"]) {
+                    const value = node.getAttribute(attr); if (Object.hasOwn(names, value)) node.setAttribute(attr, names[value]);
+                }
+            });
+        }
+        localize();
+        const observer = new MutationObserver(localize);
+        observer.observe(surface, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:["title","aria-label"]});
+        return () => observer.disconnect();
+    }, [editor]);
+    function pan(dx, dy) {
+        if (!editor) return;
+        const state = editor.getAppState(), scale = state.zoom.value || 1;
+        editor.updateScene({appState:{scrollX:state.scrollX+dx/scale,scrollY:state.scrollY+dy/scale},captureUpdate:CaptureUpdateAction.NEVER});
+    }
 
     function fitSlide() {
         if (!slide || fittedSlide.current || !canvas.current?.clientWidth || !canvas.current?.clientHeight) return;
@@ -218,7 +261,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         const surface = canvas.current;
         if (!editor || !surface) return;
         function zoomWithWheel(event) {
-            const drawing = event.target.closest("canvas");
+            const drawing = event.target.closest("canvas,.board-read-surface");
             if (!drawing || event.ctrlKey || event.metaKey || !event.deltaY) return;
             event.preventDefault();
             event.stopPropagation();
@@ -273,6 +316,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         const board = createBoardSession(url, {
             onScene(elements, { draftOwner }) {
                 setAssetOwner(draftOwner);
+                setHasMarks(elements.some(el => !el.isDeleted));
                 editor.updateScene({ elements: smoothGeometricStrokes(elements), captureUpdate: CaptureUpdateAction.NEVER });
                 if (assets.current) void refreshImages(elements, assets.current);
                 if (slide && !fittedSlide.current) requestAnimationFrame(fitSlide);
@@ -486,18 +530,18 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
 
     const pinTarget = document.getElementById("solve-pin-action");
     const pinned = pinnedTasks.has(taskID);
-    const pinAction = pinTarget && !slide && <>
+    const pinAction = pinTarget && !slide && (status.canEdit || (status.ready && pinned)) && <>
         <button type="button" className="secondary-button" onClick={pinTask}
             disabled={!editor || (!status.canEdit && !pinned) || Boolean(addingImage)}>
             {pinned ? "Показать на доске" : "Добавить на доску"}
         </button>
         {pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
     </>;
-    return <div className="board-editor" data-expanded={expanded} ref={panel}>
+    return <div className="board-editor" data-expanded={expanded} data-can-edit={status.canEdit} ref={panel}>
         {pinAction && !isExpanded && createPortal(pinAction, pinTarget)}
         {presentationControls}
-        <p className="save-status" id="solve-board-status" role="status">{status.text}</p>
-        <div className="board-toolbar" role="group" aria-label="Управление доской">
+        <p className="save-status" id="solve-board-status" role="status">{status.text === "Только просмотр" ? "Только просмотр · " + (hasMarks ? "Записи на доске" : "На доске пока нет записей") : status.text}</p>
+        {status.canEdit && <div className="board-toolbar" role="group" aria-label="Управление доской">
             <button type="button" className="secondary-button" disabled={!status.canEdit || addingImage}
                 onClick={() => input.current.click()} title="Можно также вставить изображение из буфера обмена">Загрузить изображение</button>
             <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={event => {
@@ -505,7 +549,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
                 event.target.value = "";
             }} />
             {pinAction}
-        </div>
+        </div>}
         <div className="board-footer" role="group" aria-label="Вид и экспорт доски">
             <div className="board-zoom" role="group" aria-label="Масштаб доски">
                 <button type="button" className="secondary-button" aria-label="Уменьшить масштаб" disabled={!editor || zoom <= 10}
@@ -516,7 +560,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
                 <button type="button" className="secondary-button" disabled={!status.ready}
                     onClick={() => editor.scrollToContent(undefined, { fitToContent: true })}>Уместить</button>
             </div>
-            <StrokeControls editor={editor} canEdit={status.canEdit} />
+            {status.canEdit && <StrokeControls editor={editor} canEdit />}
             <div className="board-toolbar-actions">
                 <details className="board-actions" ref={actions} onKeyDown={event => {
                     if (event.key !== "Escape" || !event.currentTarget.open) return;
@@ -566,12 +610,15 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         </p>}
         <div className="solve-board-canvas" ref={canvas}
             onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
-            onDropCapture={event => insertTransferredImage(event, event.dataTransfer.files[0])}>
+            onDropCapture={event => {
+                if (!status.canEdit) { event.preventDefault(); event.stopPropagation(); return; }
+                insertTransferredImage(event, event.dataTransfer.files[0]);
+            }}>
             <Excalidraw excalidrawAPI={setEditor} UIOptions={editorOptions} langCode="ru-RU" gridModeEnabled
                 theme={theme} viewModeEnabled={!status.canEdit} validateEmbeddable={false}
-                onPaste={data => !boardImageIDs(data.elements || []).some(id => !Object.hasOwn(editor?.getFiles() || {}, id))}
+                onPaste={data => status.canEdit && !boardImageIDs(data.elements || []).some(id => !Object.hasOwn(editor?.getFiles() || {}, id))}
                 onChange={(elements, appState) => {
-                    session.current?.edit(elements);
+                    if (connection.current.canEdit) session.current?.edit(elements);
                     const nextPinnedTasks = new Map();
                     for (const element of elements) {
                         const task = element.customData?.taskCondition;
@@ -584,6 +631,23 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
 
                     setZoom(Math.round(appState.zoom.value * 100));
                 }} />
+            {!status.canEdit && <div className="board-read-surface" tabIndex={0} role="region"
+                aria-label="Просмотр доски. Для перемещения используйте клавиши со стрелками или перетащите холст."
+                onPointerDown={event => {
+                    if (event.button !== 0) return;
+                    event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId);
+                    drag.current = {x:event.clientX, y:event.clientY};
+                }}
+                onPointerMove={event => {
+                    if (!drag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    pan(event.clientX-drag.current.x, event.clientY-drag.current.y);
+                    drag.current = {x:event.clientX, y:event.clientY};
+                }}
+                onLostPointerCapture={() => {drag.current=null;}}
+                onKeyDown={event => {
+                    const deltas={ArrowLeft:[48,0],ArrowRight:[-48,0],ArrowUp:[0,48],ArrowDown:[0,-48]};
+                    if (Object.hasOwn(deltas,event.key)) {event.preventDefault(); pan(...deltas[event.key]);}
+                }} />}
         </div>
     </div>;
 }

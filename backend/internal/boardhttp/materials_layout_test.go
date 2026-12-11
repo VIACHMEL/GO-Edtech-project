@@ -22,3 +22,12 @@ func TestFormulaAndChartPreserveLineMeaning(t *testing.T) {
 		}
 	}
 }
+
+func TestConditionRetainsDimensionsAndSourceDescription(t *testing.T) {
+	got := PresentCondition(db.TaskCondition{HTML: `<p>Найдите <img class="formula" width="72" height="22" alt="x + 2">.</p>`, Artifacts: []db.ConditionArtifact{{ID: 1, Key: "image_1", MIME: "image/png", Kind: db.ArtifactTypeImage}}}, "/safe/")
+	for _, part := range []string{`width="72" height="22"`, `alt="x + 2"`, "Найдите"} {
+		if !strings.Contains(got.HTML, part) {
+			t.Fatalf("missing %s in %s", part, got.HTML)
+		}
+	}
+}

@@ -1,5 +1,11 @@
 """Display groupings for already-authorized homework rows. No extra reads or writes."""
-def queue_batches(rows):
+def queue_batches(rows, ordered=False):
+    if ordered:
+        # Keep server chronology, including when a worksheet appears again later.
+        from itertools import groupby
+        return [{"title": group[0].get("worksheet_title"), "subject": group[0].get("subject"), "rows": group}
+                for _, batch in groupby(rows, key=lambda row: row.get("worksheet_id"))
+                if (group := list(batch))]
     by_variant = {}
     for row in rows:
         key = ("worksheet", row["worksheet_id"]) if row.get("worksheet_id") else ("title", row.get("worksheet_title"), row.get("subject"))

@@ -589,3 +589,17 @@
     .homework-recipient-filters button { padding-inline: 9px; font-size: 14px; }
     .homework-inspector-menu .homework-menu-popup { inset-inline: auto 0; }
 }
+
+/* Recipient names select the inspector; no action buttons compete with names/status. */
+.homework-reference .homework-table-recipients{width:100%;table-layout:fixed}
+.homework-reference .homework-table-recipients :is(th,td){white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+.homework-reference .homework-table-recipients :is(th,td):first-child{width:31%}
+.homework-reference .homework-table-recipients :is(th,td):nth-child(2){width:24%}
+.homework-reference .homework-table-recipients .homework-person{min-width:0;white-space:normal}
+.homework-reference .homework-table-recipients .homework-recipient-progress{max-width:100%;display:flex;flex-wrap:wrap}
+.homework-reference .homework-table-recipients .homework-status{max-width:100%;white-space:normal}
+@media(max-width:1020px){.homework-reference .homework-detail-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.homework-reference .homework-table-recipients :is(th,td):nth-child(n){width:auto}}
+.homework-reference .hw-late{display:block;color:var(--text-secondary);font-size:.77rem;margin-top:.25em}
+@media(min-width:861px) and (max-width:1120px){.homework-reference .homework-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.homework-reference .homework-detail-metrics>div{min-height:48px}}
+.homework-reference .homework-table-recipients :is(th,td):last-child{text-align:start}

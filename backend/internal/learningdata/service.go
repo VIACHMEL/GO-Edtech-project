@@ -209,6 +209,7 @@ func ToAttemptDTO(a *db.Attempt) AttemptDTO {
 		StartedAt:         a.StartedAt,
 		SubmittedAt:       a.SubmittedAt,
 		ResultPublishedAt: a.ResultPublishedAt,
+		ResultPublishedBy: a.ResultPublishedBy,
 		IsLate:            a.IsLate,
 	}
 }
@@ -216,6 +217,7 @@ func ToAttemptDTO(a *db.Attempt) AttemptDTO {
 // преобразует ответ для учителя из БД в DTO
 func ToTeacherAnswerDTO(a *db.TeacherAnswer) TeacherAnswerDTO {
 	return TeacherAnswerDTO{
+		ExamNumber: a.ExamNumber, ExamType: a.ExamType,
 		WorksheetItemID: a.WorksheetItemID,
 		TaskVersionID:   a.TaskVersionID,
 		Content:         a.Content,

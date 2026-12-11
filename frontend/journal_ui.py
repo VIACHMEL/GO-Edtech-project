@@ -133,7 +133,8 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
     cursor = request.GET.get("cursor", "")
     materials_view = embedded and request.GET.get("view") == "materials"
     navigation = {**({"view": "materials"} if materials_view else {}), **({"cursor": cursor} if cursor else {})}
-    query = "?" + urlencode({"cursor": cursor}) if cursor else ""
+    query_params = {**({"cursor": cursor} if cursor else {}), **({"materials": 1} if materials_view else {})}
+    query = "?" + urlencode(query_params) if query_params else ""
     error, status = "", 200
     try:
         profile = backend.get_json("/api/v1/me", token)
@@ -146,6 +147,8 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
                 raise backend.BackendError(405, "В этом разделе изменения недоступны.")
             try:
                 fragment = save_journal(request, token, path)
+                if embedded:
+                    navigation["saved"] = request.POST.get("action")
                 return redirect(page_url + (("&" if embedded else "?") + urlencode(navigation) if navigation else "") + fragment)
             except backend.BackendError as failure:
                 if failure.status not in (400, 409, 413, 415):
@@ -161,7 +164,10 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
     selected = data.get("student")
     if selected:
         selected["rate"] = rate_rubles(selected.get("rate_kopecks"))
-        selected["weekly_hours"] = study_hours(selected.get("weekly_minutes"))
+        selected["weekly_hours"] = study_hours(selected.get("weekly_minutes")).replace(".", ",")
+        selected["rate"] = selected["rate"].replace(".", ",")
+        if error and request.POST.get("action") == "student":
+            selected.update({key: request.POST.get(key, "") for key in ("weekly_plan", "weekly_hours", "rate")})
     options = data.get("homework_options", [])
     offered = {item["id"] for item in options}
     lessons = data.get("lessons") or []
@@ -172,6 +178,7 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
         row["homework_label"] = HOMEWORK_STATUSES.get(row.get("homework_status"), "Не задано")
         row["payment_label"] = PAYMENT_STATUSES.get(row.get("payment"), "Без отметки")
         row["keep_homework"] = row.get("homework_id") and row["homework_id"] not in offered
+        row["minutes"] = max(0, int((row["end"] - row["start"]).total_seconds() // 60))
     next_cursor = data.get("next_cursor")
     catalog = [row for row in lessons if row["status"] in {"completed", "trial"}]
     metrics = [
@@ -179,7 +186,7 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
         ("Всего часов", study_hours(sum(int((row["end"] - row["start"]).total_seconds() // 60) for row in catalog)), "time"),
     ]
     if teacher:
-        metrics.append(("Оплачено", sum(row.get("payment") == "paid" for row in lessons), "paid"))
+        metrics.append(("Оплачено занятий", sum(row.get("payment") == "paid" for row in lessons), "paid"))
     metrics.append(("Запланировано", sum(row["status"] == "planned" for row in lessons), "scheduled"))
     calendar = {}
     for row in lessons:
@@ -197,6 +204,9 @@ def journal(request, role, student=None, embedded=False, student_tabs=()):
         "page_title": selected["name"] if embedded and selected else "Журнал занятий",
         "active_page": "students" if embedded else "journal", "lesson_statuses": LESSON_STATUSES, "payment_statuses": PAYMENT_STATUSES,
         "terms_open": request.GET.get("terms") == "1" or bool(error and request.POST.get("action") == "student"),
+        "notice": {"lesson": "Изменения занятия сохранены.", "student": "План и ставка сохранены.",
+                   "upload": "Файл прикреплён к занятию.", "share": "Доступ к файлу обновлён.", "patch": "Отметки обновлены."}.get(request.GET.get("saved")),
+        "error_lesson": request.POST.get("lesson") if error else None, "upload_error": error and request.POST.get("action") == "upload",
         "error": error, "page_url": page_url,
         "first_url": page_url + ("&view=materials" if materials_view else "") if cursor else "",
         "next_url": "?" + urlencode({**({"tab": "journal"} if embedded else {}), **navigation,

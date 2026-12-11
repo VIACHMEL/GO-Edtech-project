@@ -7,7 +7,7 @@
             <span class="lesson-slot"><time datetime="{{ lesson.start|date:'c' }}">{{ lesson.time }}</time><small>до {{ lesson.end_time }}</small></span>
             <div class="lesson-agenda-info">
                 <a class="lesson-title" href="{{ lesson.room_url }}">{{ lesson.title }}</a>
-                <span>{% if lesson.individual %}Индивидуальный урок{% else %}Групповой урок{% endif %}{% if lesson.person %} · {{ lesson.person }}{% endif %}</span>
+                <span>{{ lesson.state_label }} · {% if lesson.individual %}Индивидуальный урок{% else %}Групповой урок{% endif %}{% if lesson.person %} · {{ lesson.person }}{% endif %}</span>
             </div>
             <div class="lesson-agenda-actions lesson-row-actions">
                 {% if lesson.edit_url %}<a class="secondary-button lesson-edit-icon" title="Изменить занятие" href="{{ lesson.edit_url }}" aria-label="Изменить занятие {{ lesson.title }}">{% include "reference_icon.html" with icon="edit" %}</a>{% endif %}

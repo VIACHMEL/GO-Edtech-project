@@ -6,6 +6,5 @@
     <div class="review-actions"><form method="dialog"><button class="secondary-button">Отмена</button></form><form method="post" action="{% url 'teacher-manage-assignment' work.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">{% csrf_token %}<input type="hidden" name="operation_id" value="{{ work.reminder_operation_id }}"><button class="button" type="submit" name="action" value="remind">Отправить</button></form></div>
 </dialog>
 {% else %}
-{% if inspector %}<button class="secondary-button homework-action" type="button" disabled title="{% if work.display_state == 'overdue' %}Срок сдачи истёк{% else %}Telegram недоступен{% endif %}">{% include "homework_icon.html" with icon="bell" %}Напомнить</button>
-{% else %}<span class="homework-reminder-state"><button class="secondary-button" type="button" disabled>Напомнить</button><small>Telegram недоступен</small></span>{% endif %}
+<p class="field-hint">{% if work.display_state == 'overdue' %}Напоминание недоступно: срок сдачи прошёл.{% else %}Для напоминания нужен подключённый Telegram с включёнными уведомлениями.{% endif %}</p>
 {% endif %}

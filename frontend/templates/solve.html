@@ -6,13 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ variant.title }} · GO</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'solve.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'solve.css' %}?v=5">
     <link rel="stylesheet" href="{% static 'december-workflow.css' %}?v=1">
 </head>
 <body class="solve-page">
     <a class="skip-link" href="#solve-main">Перейти к заданию</a>
     <header class="solve-header">
-        <a class="solve-back" href="{% if variant.lesson_id %}{% if variant.is_teacher %}{% url 'teacher-lesson-room' variant.lesson_id %}{% else %}{% url 'student-lesson-room' variant.lesson_id %}{% endif %}{% elif variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-chevron" aria-hidden="true">‹</span> {% if variant.lesson_id %}К занятию{% else %}К работам{% endif %}</a>
+        <a class="solve-back" href="{% if variant.is_teacher and variant.status == 'submitted' or variant.is_teacher and variant.status == 'reviewed' %}{% url 'teacher-review' variant.id %}{% elif not variant.is_teacher and variant.status == 'reviewed' %}{% url 'student-result' variant.id %}{% elif variant.lesson_id %}{% if variant.is_teacher %}{% url 'teacher-lesson-room' variant.lesson_id %}{% else %}{% url 'student-lesson-room' variant.lesson_id %}{% endif %}{% elif variant.is_teacher %}/teacher/assignments/{% else %}/student/assignments/{% endif %}"><span class="solve-back-chevron" aria-hidden="true">‹</span> {% if variant.is_teacher and variant.status == 'submitted' or variant.is_teacher and variant.status == 'reviewed' %}К проверке{% elif not variant.is_teacher and variant.status == 'reviewed' %}К итогам{% elif variant.lesson_id %}К занятию{% else %}К работам{% endif %}</a>
         <div class="solve-heading">
             <h1>{{ variant.title }}</h1>
             {% if variant.duration %}<p>{{ variant.duration }}</p>{% endif %}
@@ -69,9 +69,9 @@
             <div class="solve-divider" id="solve-divider" role="separator" tabindex="0" aria-label="Ширина условия"
                 aria-controls="solve-reader" aria-orientation="vertical" aria-valuemin="26" aria-valuemax="60" aria-valuenow="34" hidden></div>
             <section class="solve-board" id="solve-board-panel" aria-labelledby="solve-board-heading" tabindex="-1" hidden>
-                <h2 id="solve-board-heading">Доска</h2>
+                <h2 id="solve-board-heading">{% if variant.status == "submitted" or variant.status == "reviewed" %}Доска сданной работы{% elif variant.lesson_id %}Доска занятия{% else %}Доска работы{% endif %}</h2>
                 <div id="solve-board" data-current-index="0">
-                    <p class="field-hint" role="status">Загружаем редактор доски…</p>
+                    <p class="field-hint" role="status">Открываем доску…</p>
                 </div>
             </section>
         </div>
@@ -117,7 +117,7 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=7" defer></script>
+    <script src="{% static 'solve.js' %}?v=8" defer></script>
     {% if board_version %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}?v={{ board_version }}"></script>
     {% endif %}

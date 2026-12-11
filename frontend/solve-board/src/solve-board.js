@@ -41,7 +41,7 @@ async function showBoard() {
     }
 
     if (!editor) {
-        showStatus("Загружаем редактор доски…");
+        showStatus("Открываем доску…");
         try {
             const { mountEditor } = await import("./editor.jsx");
             if (currentSelection !== selection) return;

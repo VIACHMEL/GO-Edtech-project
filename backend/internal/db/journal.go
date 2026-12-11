@@ -108,7 +108,7 @@ func journalRows[T any](ctx context.Context, tx pgx.Tx, query string, args ...an
 
 func (db *DB) UpdateJournalProfile(ctx context.Context, teacher, student int64, input JournalProfileInput) error {
 	plan := strings.TrimSpace(input.WeeklyPlan)
-	if !utf8.ValidString(plan) || strings.ContainsRune(plan, 0) || utf8.RuneCountInString(plan) > 120 || input.ExpectedRevision < 0 ||
+	if !utf8.ValidString(plan) || strings.ContainsRune(plan, 0) || utf8.RuneCountInString(plan) > 2000 || input.ExpectedRevision < 0 ||
 		(input.WeeklyMinutes != nil && (*input.WeeklyMinutes < 0 || *input.WeeklyMinutes > 10080)) ||
 		(input.RateKopecks != nil && (*input.RateKopecks < 0 || *input.RateKopecks > 10000000000)) {
 		return ErrValidation
@@ -163,7 +163,7 @@ const journalLessonProjection = `SELECT l.id,l.title,l.start_at,l.end_at,l.stude
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',m.id,'name',m.name,'shared',m.shared) ORDER BY m.id)
  FROM journal_materials m WHERE m.lesson_id=l.id AND m.student_id=s.id AND ($3='teacher' OR m.shared)),'[]'::jsonb)`
 
-func (db *DB) GetJournal(ctx context.Context, actor, student int64, role string, cursor int64) (JournalView, error) {
+func (db *DB) GetJournal(ctx context.Context, actor, student int64, role string, cursor int64, materialsOnly bool) (JournalView, error) {
 	var result JournalView
 	if role != "teacher" && (role != "student" || actor != student) {
 		return result, ErrNotFound
@@ -192,9 +192,11 @@ func (db *DB) GetJournal(ctx context.Context, actor, student int64, role string,
  LEFT JOIN worksheets w ON w.id=a.worksheet_id
  LEFT JOIN LATERAL (SELECT status,is_late,had_deadline FROM attempts WHERE assignment_id=a.id ORDER BY attempt_no DESC LIMIT 1) last ON true
  WHERE s.id=$2 AND ($3='student' OR t.id=$1)
+ AND (NOT $6::boolean OR EXISTS (SELECT 1 FROM journal_materials m
+     WHERE m.lesson_id=l.id AND m.student_id=s.id AND ($3='teacher' OR m.shared)))
  AND ($4::bigint=0 OR (l.start_at,l.id) < (SELECT l.start_at,l.id`+journalLessonScope+`
  WHERE l.id=$4 AND s.id=$2 AND ($3='student' OR t.id=$1)))
- ORDER BY l.start_at DESC,l.id DESC LIMIT $5`, actor, student, role, cursor, pageSize+1)
+ ORDER BY l.start_at DESC,l.id DESC LIMIT $5`, actor, student, role, cursor, pageSize+1, materialsOnly)
 		if err != nil {
 			return err
 		}

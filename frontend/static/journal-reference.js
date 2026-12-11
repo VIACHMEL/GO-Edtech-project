@@ -13,6 +13,8 @@ for (const popover of document.querySelectorAll(".journal-menu[popover]")) {
             search.value = "";
             search.dispatchEvent(new Event("input"));
             search.focus();
+        } else {
+            (popover.querySelector("[aria-current]") || popover.querySelector("button"))?.focus();
         }
     });
     search?.addEventListener("input", () => {
@@ -23,6 +25,22 @@ for (const popover of document.querySelectorAll(".journal-menu[popover]")) {
     });
 }
 
+const terms = document.querySelector("#journal-terms");
+if (terms) {
+    terms.addEventListener("toggle", () => {
+        if (terms.matches(":popover-open")) terms.querySelector("[data-terms-focus]").focus();
+        else document.querySelector('button[popovertarget="journal-terms"]:not([popovertargetaction])')?.focus();
+    });
+    terms.querySelector("[data-terms-cancel]").addEventListener("click", () => {
+        terms.querySelector("form").reset();
+        terms.hidePopover();
+    });
+}
+for (const input of document.querySelectorAll(".journal-file-picker input")) {
+    input.addEventListener("change", () => {
+        input.parentElement.querySelector("[data-file-name]").textContent = input.files[0]?.name || "Файл не выбран";
+    });
+}
 for (const popover of document.querySelectorAll("[data-journal-open]")) popover.showPopover();
 
 const journalTable = document.querySelector("[data-journal-table]");
@@ -63,8 +81,18 @@ if (journalTable) {
         for (const lesson of calendar.querySelectorAll("[data-lesson-target]")) {
             lesson.hidden = document.getElementById(lesson.dataset.lessonTarget).hidden;
         }
+        const rows = [...table.querySelectorAll("[data-filter-row]:not([hidden])")];
+        const done = rows.filter(row => ["completed", "trial"].includes(row.dataset.status));
+        const values = {
+            done: done.length,
+            time: (done.reduce((sum, row) => sum + Number(row.dataset.minutes), 0) / 60).toLocaleString("ru", {maximumFractionDigits: 2}) + " ч",
+            paid: rows.filter(row => row.dataset.payment === "paid").length,
+            scheduled: rows.filter(row => row.dataset.status === "planned").length
+        };
+        for (const metric of document.querySelectorAll("[data-journal-metric]")) metric.textContent = values[metric.dataset.journalMetric];
         syncSelection();
     };
+    refresh();
     const filters = document.querySelector('[data-row-filter="journal"]');
     filters.addEventListener("input", refresh);
     filters.addEventListener("change", refresh);

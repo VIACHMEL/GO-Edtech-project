@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Запуск с компьютера разработчика, не из каталога приложения на VPS.
 usage() {
-    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33 --schema-sha256 HASH]'
+    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34 --schema-sha256 HASH]'
     echo 'По умолчанию: текущий локальный HEAD. --plan проверяет коммит без сети; --yes подтверждает выкладку.'
 }
 fail() { echo "STOP: $*" >&2; exit 1; }
@@ -13,7 +13,7 @@ while (($#)); do
         --sha) (($# >= 2)) || fail 'Нужен полный SHA'; requested="$2"; shift ;;
         --yes) yes=true ;;
         --plan) plan=true ;;
-        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24, 25, 32 или 33'; migrate_from="$2"; shift ;;
+        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24, 25, 32, 33 или 34'; migrate_from="$2"; shift ;;
         --schema-sha256) (($# >= 2)) || fail 'Укажите SHA-256 схемы'; schema_digest="$2"; shift ;;
         --help|-h) usage; exit 0 ;;
         *) usage; fail "Неизвестный аргумент: $1" ;;
@@ -33,11 +33,11 @@ sha="${requested:-$(git rev-parse HEAD)}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Нужен полный SHA'
 [[ "$(git cat-file -t "$sha" 2>/dev/null)" == commit ]] || fail 'Коммит с указанным SHA отсутствует в локальном репозитории'
 if [[ "$migrate_from" != 0 ]]; then
-    [[ "$migrate_from" =~ ^(19|24|25|32|33)$ ]] || fail 'Поддерживается подтверждённая схема 19, 24, 25, 32 или 33'
+    [[ "$migrate_from" =~ ^(19|24|25|32|33|34)$ ]] || fail 'Поддерживается подтверждённая схема 19, 24, 25, 32, 33 или 34'
     [[ "$schema_digest" =~ ^[0-9a-f]{64}$ ]] || fail 'Нужен проверенный --schema-sha256'
     last_migration="$(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E '^[0-9]{6}_.*[.]up[.]sql$' | tail -n 1)"
-    [[ "$last_migration" == 000034_telegram_login_opt_in.up.sql ]] || fail 'План рассчитан на целевую миграцию 34'
-    for ((version = migrate_from + 1; version <= 34; version++)); do
+    [[ "$last_migration" == 000037_attempt_result_publisher.up.sql ]] || fail 'План рассчитан на целевую миграцию 37'
+    for ((version = migrate_from + 1; version <= 37; version++)); do
         prefix="$(printf '%06d_' "$version")"
         mapfile -t files < <(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E "^$prefix.*[.]up[.]sql$")
         ((${#files[@]} == 1)) || fail "В коммите нужна ровно одна up-миграция $prefix"
@@ -73,7 +73,7 @@ cd /tmp
 sha="$1"; archive="$2"; digest="$3"
 migrate_from="$4"; schema_digest="$5"
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
-[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25|32|33)$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
+[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25|32|33|34)$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
 [[ "$archive" =~ ^/root/edtech-[0-9a-f]{40}-[0-9]+-[0-9]+-[0-9]+\.tar\.gz$ ]]
 app=/opt/go-edtech-stage
 release="$app/releases/$sha"
@@ -170,9 +170,12 @@ if [[ "$migrate_from" != 0 ]]; then
       to_regclass('public.task_import_runs') IS NOT NULL,
       EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='deleted_at'),
       (SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public' AND table_name='crm_students' AND column_name IN ('lesson_minutes','package_lessons')),
-      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='telegram_login_enabled');")"
+      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='telegram_login_enabled'),
+      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='teacher_students' AND column_name='note_updated_at'),
+      to_regclass('public.lesson_preparation') IS NOT NULL,
+      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='attempts' AND column_name='result_published_by');")"
     case "$migrate_from:$markers" in
-        '19:t|f|f|f|f|f|f|f|f|f|f'|'24:t|t|t|t|t|t|f|f|f|f|f'|'25:t|t|t|t|t|t|t|f|f|f|f'|'32:t|t|t|t|t|t|t|t|t|f|f'|'33:t|t|t|t|t|t|t|t|t|t|f') ;;
+        '19:t|f|f|f|f|f|f|f|f|f|f|f|f|f'|'24:t|t|t|t|t|t|f|f|f|f|f|f|f|f'|'25:t|t|t|t|t|t|t|f|f|f|f|f|f|f'|'32:t|t|t|t|t|t|t|t|t|f|f|f|f|f'|'33:t|t|t|t|t|t|t|t|t|t|f|f|f|f'|'34:t|t|t|t|t|t|t|t|t|t|t|f|f|f') ;;
         *) fail 'Таблицы и колонки не соответствуют указанной исходной миграции' ;;
     esac
 fi
@@ -245,7 +248,7 @@ test -s "$backup/files.list"
 if [[ "$migrate_from" != 0 ]]; then
     phase=migration
     migrations=()
-    for ((version = migrate_from + 1; version <= 34; version++)); do
+    for ((version = migrate_from + 1; version <= 37; version++)); do
         prefix="$(printf '%06d_' "$version")"
         files=("$release/backend/internal/db/migrations/$prefix"*.up.sql)
         ((${#files[@]} == 1)) && [[ -f "${files[0]}" ]] || fail "Нет однозначной миграции $prefix"
@@ -253,7 +256,9 @@ if [[ "$migrate_from" != 0 ]]; then
         migrations+=(-f "${files[0]}")
     done
     grants='GRANT SELECT, INSERT, UPDATE, DELETE ON task_import_runs, journal_covers TO edtech_stage_app;
-            GRANT USAGE ON SEQUENCE task_import_runs_id_seq TO edtech_stage_app;'
+            GRANT USAGE ON SEQUENCE task_import_runs_id_seq TO edtech_stage_app;
+            GRANT SELECT, INSERT, DELETE ON lesson_preparation TO edtech_stage_app;
+            GRANT USAGE ON SEQUENCE lesson_preparation_id_seq TO edtech_stage_app;'
     if ((migrate_from < 25)); then
         grants+='GRANT SELECT, INSERT, UPDATE, DELETE ON crm_settings, crm_students, crm_entries TO edtech_stage_app;'
     fi

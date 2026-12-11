@@ -514,3 +514,53 @@
     .ref-crm-shell .crm .crm-event-list td[data-event-label="Действия"] { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
     .crm-event-list td[data-event-label="Действия"]::before { margin-right:auto; }
 }
+
+/* A report has one period; card and operation editors keep their own context. */
+.crm-period .crm-dropdown:first-child { width:auto; min-width:0 }
+.crm-period-picker { display:grid; gap:12px; width:min(312px,calc(100vw - 32px)); padding:14px; z-index:12 }
+.crm-period-picker form { display:grid; gap:8px; padding-bottom:12px; border-bottom:1px solid var(--crm-soft-line) }
+.crm-period-picker form > div,.crm-period-picker form p { display:flex; align-items:center; justify-content:space-between; gap:9px; margin:0 }
+.crm-period-picker input { padding:7px; min-width:0; color:var(--crm-text); background:var(--crm-surface); border:1px solid var(--crm-line); border-radius:6px; font:inherit }
+.crm-period-picker form > label,.crm-period-picker form > strong,.crm-list-title { font-weight:700 }
+.crm-period-picker .crm-back { white-space:normal }
+.crm-report-note,.crm-caption,.crm-week-target,.crm-export-note { margin:0; color:var(--crm-muted); font-size:.87em; line-height:1.4 }
+.crm-caption { margin-top:4px }
+.crm-export-note,.crm-history-header,.crm-expense-intro { padding:8px 0 }
+.crm-history-header h2,.crm-expense-intro h2 { margin:6px 0 }
+.crm-schedule-open,.crm-plan-list small { display:block; font-size:.82em; margin-top:2px; color:var(--crm-muted) }
+.crm-overview-side .crm-list-title { margin:12px 0 4px; font-size:.9em }
+.crm-forecast:is(.crm-due-list,.crm-plan-list) a { grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:8px }
+.crm-due-list b,.crm-week-payments .crm-forecast strong { color:var(--danger,#a52b25) }
+.crm-plan-list b { color:var(--crm-text) }
+.crm-hours li time { display:block; font-size:.82em; color:var(--crm-muted) }
+.crm-hours li strong { bottom:calc(3.1em + max(3px,var(--height)*.51)) }
+.crm-week-target { border-top:1px solid var(--crm-soft-line); margin-top:9px; padding-top:7px }
+.crm-bucket small { display:block; font-size:.8em; color:var(--crm-muted) }
+.crm-main-chart:has(.crm-bucket small) .crm-plot { margin-bottom:13px }
+.crm-future-bucket { background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--crm-muted) 9%,transparent) 6px 7px) }
+.crm-account-link { align-self:center; padding:8px 0 }
+.crm-account-link summary { cursor:pointer; font-weight:650 }
+.crm-account-link[open] .crm-field { margin-top:8px }
+.crm-inherited { display:grid; gap:5px; align-content:start; padding:8px 10px; background:var(--crm-wash); border-radius:8px }
+.crm-inherited span { color:var(--crm-muted); font-size:.9em }
+.crm-cost-preview { display:block; background:var(--crm-wash); border-radius:8px; padding:10px 12px; line-height:1.5 }
+.crm-add-menu .crm-popup a { display:block; background:transparent; color:var(--crm-text); text-align:left }
+.ref-crm-shell .crm-summary .crm-metrics > div:has(.crm-metric-scope) { grid-template-areas:"icon label" "icon value" ". scope" ". trend" }
+@media(max-width:600px) {
+    .crm-period summary { gap:4px; padding-inline:6px }
+    .crm-summary .crm-spark { display:none }
+    .crm-overview-side .crm-pill { white-space:normal }
+}
+
+.crm-report-tools { display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 14px; justify-content:space-between }
+/* Keep the compact balance row, but give its expanded calculation the full card width. */
+@container (max-width:760px) {
+    .ref-crm-shell .crm .crm-register .crm-table td.crm-total-cell:has(.crm-reckoning[open]) > div { display: contents; }
+    .crm-total-cell:has(.crm-reckoning[open]) .crm-balance-tag { justify-self: end; }
+    .crm-total-cell .crm-reckoning[open] {
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: none;
+        text-align: start;
+    }
+}

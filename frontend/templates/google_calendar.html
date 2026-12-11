@@ -28,7 +28,7 @@
     <h2 id="google-windows">Свободные окна</h2>
     <p class="field-hint">С 09:00 до 21:00 ({{ calendar_zone }}) по расписанию EdTech и занятости в Google.</p>
     {% if data.availability_error %}<p class="form-notice is-error" role="alert">{{ data.availability_message|default:'Google не подтвердил занятость. Обновите страницу или переподключите календарь.' }}</p>
-    {% elif data.windows %}<ul class="dashboard-list">{% for window in data.windows %}<li>{{ window.start|date:'H:i' }}–{{ window.end|date:'H:i' }}</li>{% endfor %}</ul>
+    {% elif data.windows %}<ul class="dashboard-list">{% for window in data.windows %}<li>{{ window.start|date:'H:i' }}–{{ window.end|date:'H:i' }} · {{ window.minutes }} мин <a class="text-link" href="{{ window.plan_url }}">Запланировать занятие</a></li>{% endfor %}</ul>
     {% else %}<p>Свободных окон на выбранную дату нет.</p>{% endif %}
 </section>
 <section class="learning-panel" aria-labelledby="google-lessons">
@@ -36,7 +36,7 @@
     <p class="field-hint">В Google передаются название и время занятия. После переноса EdTech обновляет то же событие.</p>
     {% if data.lessons %}<ul class="dashboard-list">
         {% for lesson in data.lessons %}<li>
-            <div><strong>{{ lesson.title }}</strong><small>{{ lesson.start_at|date:'H:i' }}{% if lesson.sync_status == 'synced' %} · Синхронизировано{% elif lesson.sync_status == 'pending' %} · Требуется синхронизация{% endif %}</small></div>
+            <div><strong>{{ lesson.title }}</strong><small>{{ lesson.start_at|date:'H:i' }}{% if lesson.sync_status == 'synced' %} · Синхронизировано{% elif lesson.sync_status == 'pending' %} · Требуется синхронизация{% else %} · Не экспортировано{% endif %}</small></div>
             <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}">
                 <button class="secondary-button" name="action" value="sync">{% if lesson.sync_status == 'new' %}Экспортировать{% else %}Обновить в Google{% endif %}</button>
             </form>

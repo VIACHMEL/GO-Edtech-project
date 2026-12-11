@@ -35,15 +35,18 @@ def schedule(role, token, now):
         if end <= now:
             continue
         day = start.date()
+        has_room = role == "student" or bool(lesson.get("individual") or lesson.get("group_id"))
         prefix = "Сегодня" if day == now.date() else day.strftime("%d.%m")
         upcoming.append({
             **lesson,
             "day": prefix,
             "time": start.strftime("%H:%M"),
             "minutes": (end - start) // timedelta(minutes=1),
-            "url": reverse(f"{role}-lesson-room", args=[lesson["id"]]) if role == "student" or lesson.get("individual")
+            "starts_at": start, "in_progress": start <= now, "has_room": has_room,
+            "url": reverse(f"{role}-lesson-room", args=[lesson["id"]]) if has_room
             else f"/{role}/calendar/?view=month&day={day.isoformat()}",
         })
+    upcoming.sort(key=lambda lesson: lesson["starts_at"])
     return upcoming, today_count
 
 

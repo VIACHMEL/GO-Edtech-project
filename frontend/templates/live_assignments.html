@@ -1,7 +1,7 @@
 {% extends base_template %}
 {% load static %}
-{% block extra_head %}{% if teacher_homework %}<link rel="stylesheet" href="{% static 'homework-reference.css' %}?v=2">{% endif %}{% endblock %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'work-inbox.css' %}?v=1">{% endblock %}
+{% block extra_head %}{% if teacher_homework %}<link rel="stylesheet" href="{% static 'homework-reference.css' %}?v=3">{% endif %}{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'work-inbox.css' %}?v=3">{% endblock %}
 {% block content %}
 {% if teacher_homework %}
     <div class="records-page records-homework homework-reference{% if selected %} homework-detail-page{% else %} homework-list-page{% endif %}">
@@ -19,8 +19,8 @@
     {% if next_page %}<a class="secondary-button" href="{{ next_page }}">Следующие работы</a>{% endif %}
 </nav>{% endif %}{% endif %}
 {% endblock %}
-{% block scripts %}<script defer src="{% static 'work-inbox.js' %}"></script>
+{% block scripts %}<script defer src="{% static 'work-inbox.js' %}?v=3"></script>
 <script src="{% static 'learning-dialogs.js' %}" defer></script>
 {% if is_teacher %}<script src="{% static 'reference-records.js' %}" defer></script>{% endif %}
-{% if teacher_homework %}<script src="{% static 'homework-reference.js' %}" defer></script>{% endif %}
+{% if teacher_homework %}<script src="{% static 'homework-reference.js' %}?v=3" defer></script>{% endif %}
 {% endblock %}

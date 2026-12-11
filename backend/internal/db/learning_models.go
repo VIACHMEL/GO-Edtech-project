@@ -49,6 +49,7 @@ type Attempt struct {
 	Status            string
 	StartedAt         time.Time
 	SubmittedAt       *time.Time
+	ResultPublishedBy *int64
 	ResultPublishedAt *time.Time
 }
 
@@ -85,6 +86,8 @@ type StudentAnswer struct {
 }
 
 type TeacherAnswer struct {
+	ExamNumber      int
+	ExamType        string
 	WorksheetItemID int64
 	TaskVersionID   int64
 	Content         string

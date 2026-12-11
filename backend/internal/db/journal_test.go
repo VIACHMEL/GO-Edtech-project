@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,6 +19,11 @@ func TestJournalScopeAndMaterialSharing(t *testing.T) {
 	}
 	must(f.db.LinkTeacherStudent(f.ctx, teacher.ID, student.ID))
 	must(f.db.LinkTeacherStudent(f.ctx, teacher.ID, other.ID))
+	plan := strings.Repeat("Занятие\n", 40)
+	must(f.db.UpdateJournalProfile(f.ctx, teacher.ID, student.ID, JournalProfileInput{WeeklyPlan: plan}))
+	if err := f.db.UpdateJournalProfile(f.ctx, teacher.ID, student.ID, JournalProfileInput{WeeklyPlan: strings.Repeat("я", 2001), ExpectedRevision: 1}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("study plan length: %v", err)
+	}
 	start := time.Now().UTC().Truncate(time.Minute)
 	lesson, err := f.db.CreateLesson(f.ctx, teacher.ID, LessonInput{Title: "Journal lesson", StudentID: &student.ID, StartAt: start, EndAt: start.Add(time.Hour)})
 	must(err)
@@ -46,7 +52,7 @@ func TestJournalScopeAndMaterialSharing(t *testing.T) {
 	if _, _, err := f.db.ReadJournalMaterial(f.ctx, other.ID, material.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("foreign file: %v", err)
 	}
-	view, err := f.db.GetJournal(f.ctx, student.ID, student.ID, "student", 0)
+	view, err := f.db.GetJournal(f.ctx, student.ID, student.ID, "student", 0, true)
 	must(err)
 	if len(view.Lessons) != 1 || view.Lessons[0].Payment != "" || len(view.Lessons[0].Materials) != 1 {
 		t.Fatalf("student projection: %+v", view)
@@ -65,7 +71,7 @@ func TestJournalScopeAndMaterialSharing(t *testing.T) {
 	if err := f.db.PatchJournalLessons(f.ctx, teacher.ID, student.ID, invalidBatch); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("batch with missing lesson: %v", err)
 	}
-	owned, err := f.db.GetJournal(f.ctx, teacher.ID, student.ID, "teacher", 0)
+	owned, err := f.db.GetJournal(f.ctx, teacher.ID, student.ID, "teacher", 0, false)
 	must(err)
 	if row := owned.Lessons[0]; row.Payment != "partial" || row.Status != "completed" || row.Revision != 2 {
 		t.Fatalf("patch should preserve the other field and roll back invalid batches: %+v", row)

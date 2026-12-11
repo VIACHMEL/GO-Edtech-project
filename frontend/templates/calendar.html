@@ -6,21 +6,22 @@
     <div><h1>Календарь</h1><p class="page-subtitle">Занятия и сроки домашних работ</p></div>
     <div class="review-actions">
         {% if google_url %}<a class="secondary-button" href="{{ google_url }}">Google Календарь</a>{% endif %}
-        {% if new_url and not lesson_form %}<a class="button" href="{{ new_url }}">＋ Запланировать занятие</a>{% endif %}
+        {% if new_url and not lesson_form %}<a id="calendar-plan-trigger" class="button" href="{{ new_url }}">＋ Запланировать занятие</a>{% endif %}
     </div>
 </div>
 {% if google_sync_pending %}<p class="form-notice" role="status">Занятие сохранено. Повторите синхронизацию в разделе Google Календаря.</p>{% endif %}
 {% if lesson_form %}
-<dialog class="calendar-dialog" aria-labelledby="lesson-form-title" data-return-url="{{ cancel_url }}">
+<dialog class="calendar-dialog" aria-labelledby="lesson-form-title" data-return-url="{{ cancel_url }}#{% if edit_id %}calendar-period{% else %}calendar-plan-trigger{% endif %}">
     {% include "calendar_lesson_form.html" %}
 </dialog>
 {% endif %}
 {% if limited %}<p class="field-hint">В календаре показаны сроки для {{ assignment_limit }} последних назначений.</p>{% endif %}
 {% if schedule_error %}<p class="form-notice is-error" role="alert">{{ schedule_error }}</p>{% endif %}
+<nav class="cal-type-switch" aria-label="Тип событий">{% for key,label,href in type_links %}<a href="{{ href }}"{% if key == filter_kind %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <div class="calendar-layout teaching-calendar{% if not month_mode %} calendar-week-view{% endif %}">
     <section class="bank-card calendar-panel" aria-labelledby="calendar-period">
         <div class="calendar-toolbar">
-            <h2 id="calendar-period">{% if month_mode %}{{ month_heading }}{% else %}{{ start|date:"d.m" }} — {{ end|date:"d.m.Y" }}{% endif %}</h2>
+            <h2 id="calendar-period" tabindex="-1">{% if month_mode %}{{ month_heading }}{% else %}{{ start|date:"d.m" }} — {{ end|date:"d.m.Y" }}{% endif %}</h2>
             <nav class="calendar-tools" aria-label="Период календаря">
                 <a class="secondary-button" href="{{ today_url }}">Сегодня</a>
                 <a class="secondary-button calendar-chevron" href="{{ previous_url }}" aria-label="Предыдущий период">‹</a>
@@ -33,22 +34,20 @@
         <div class="calendar-month" aria-label="Дни месяца">
             {% for label in short_days %}<span class="calendar-day-label">{{ label }}</span>{% endfor %}
             {% for day in days %}
-            <a href="{{ day.url }}" class="month-day{% if day.selected %} selected{% endif %}{% if day.outside %} muted{% endif %}" aria-label="{{ day.day|date:'d.m.Y' }}{% if day.events %}, событий: {{ day.events|length }}{% endif %}"{% if day.selected %} aria-current="date"{% endif %}>
-                <span>{{ day.day|date:"j" }}</span>{% if day.events %}<i aria-hidden="true"></i>{% endif %}
+            <a href="{{ day.url }}" class="month-day{% if day.selected %} selected{% endif %}{% if day.outside %} muted{% endif %}" aria-label="{{ day.day|date:'d.m.Y' }}{% if day.events %}, занятий: {{ day.lesson_count }}, сроков ДЗ: {{ day.deadline_count }}{% endif %}"{% if day.selected %} aria-current="date"{% endif %}>
+                <span>{{ day.day|date:"j" }}</span><small class="calendar-markers" aria-hidden="true">{% if day.lesson_count %}<b class="is-lesson" title="Занятия">{{ day.lesson_count }}</b>{% endif %}{% if day.deadline_count %}<b class="is-deadline" title="Сроки ДЗ">{{ day.deadline_count }}</b>{% endif %}</small>
             </a>
             {% endfor %}
-        </div>
+        </div><p class="cal-legend"><span>● Занятия</span><span>◆ Сроки ДЗ</span><small>Цифра показывает количество</small></p>
         {% else %}
         <div class="calendar-week-days" aria-label="Дни недели">
             {% for day in days %}<a href="{{ day.url }}"{% if day.selected %} aria-current="date"{% endif %}><span>{{ day.name }}</span><strong>{{ day.day|date:"d" }}</strong></a>{% endfor %}
         </div>
-        <div class="calendar-week-scroll">
-            <table class="calendar-week-table">
-                <thead><tr><th scope="col">Время</th>{% for day in days %}<th scope="col"><a href="{{ day.url }}"{% if day.selected %} aria-current="date"{% endif %}>{{ day.name }} {{ day.day|date:"d" }}</a></th>{% endfor %}</tr></thead>
-                <tbody>{% for row in week_grid %}<tr><th scope="row"><time>{{ row.hour }}</time></th>{% for cell in row.cells %}<td>
-                    {% for event in cell %}{% include "calendar_event.html" with event=event compact=True %}{% endfor %}
-                </td>{% endfor %}</tr>{% empty %}<tr><td colspan="8">На этой неделе нет событий.</td></tr>{% endfor %}</tbody>
-            </table>
+        <div class="cal-week-ledger" aria-label="Повестка недели">
+            {% for day in days %}<section class="week-ledger-row"><h3><a href="{{ day.url }}">{{ day.name }} <time>{{ day.day|date:"d.m" }}</time></a></h3>
+                <div>{% for event in day.events|slice:":3" %}{% include "calendar_event.html" with event=event compact=True %}{% endfor %}
+                {% if day.events|length > 3 %}<a href="{{ day.url }}#agenda-title">Все события дня ({{ day.events|length }}) →</a>{% endif %}
+                {% if not day.events %}<small>Нет событий</small>{% endif %}</div></section>{% endfor %}
         </div>
         {% endif %}
     </section>

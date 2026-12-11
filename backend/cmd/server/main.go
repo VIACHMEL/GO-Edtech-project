@@ -249,6 +249,7 @@ func main() {
 		"GET /api/v1/student/lessons/{id}/room",
 		"POST /api/v1/teacher/lessons/{id}/room/start",
 		"POST /api/v1/teacher/lessons/{id}/room/activities",
+		"POST /api/v1/teacher/lessons/{id}/room/preparation",
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			lessonRoom(w, r, store, sessionStore)

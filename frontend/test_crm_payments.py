@@ -1,5 +1,7 @@
 """Check the real CRM routes with synthetic, teacher-scoped API responses."""
 from copy import deepcopy
+from datetime import date, datetime, timezone
+from urllib.parse import parse_qs
 from unittest.mock import patch
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -198,3 +200,100 @@ class CRMPaymentTests(SimpleTestCase):
                 self.assertNotContains(response, 'class="crm-panel crm-main-chart"')
                 self.assertNotContains(response, 'id="crm-ledger"')
         self.assertFalse(self.writes)
+
+    def test_completed_and_unfinished_periods_are_not_compared_as_equals(self):
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 11, 12, tzinfo=timezone.utc).astimezone(tz)
+        with patch("crm_ui.datetime", Clock):
+            current = self.client.get("/teacher/crm/?tab=payments&month=2026-12")
+            self.assertContains(current, "период ещё не завершён")
+            self.assertFalse(any(c["trend"] for c in current.context["metrics"]))
+            self.assertNotContains(current, "к прошлому периоду")
+            past = self.client.get("/teacher/crm/?tab=payments&month=2026-11")
+            self.assertEqual(past.context["comparison_label"], "к 01.10.2026 – 31.10.2026")
+            custom = self.client.get("/teacher/crm/?tab=journal&kind=payment&student=7&start=2026-02-02&end=2026-02-08")
+            self.assertContains(custom, "Сбросить на текущий месяц")
+            self.assertEqual(custom.context["month_input"], "2026-02")
+            self.assertEqual(custom.context["period_scope"]["student"], "7")
+
+    def test_dashboard_splits_debt_and_next_week_plan_for_same_person(self):
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 11, 12, tzinfo=timezone.utc).astimezone(tz)
+        def api(url, token, *args):
+            if urlsplit(url).path.endswith("/crm/entries"):
+                self.assertEqual(parse_qs(urlsplit(url).query)["from"], ["2026-12-14"])
+                return {"entries": [{"student_id": 8, "student_name": "Разово", "lesson_status": "planned",
+                                    "occurred_on": "2026-12-16", "amount_minor": 12345}]}
+            if urlsplit(url).path.endswith("/crm/summary"):
+                return {**self.respond(url, token), "weekly_goal_minutes": 420}
+            return self.respond(url, token)
+        self.activity[1].update(balance=-99900)
+        with patch("crm_ui.datetime", Clock), patch("backend_client.get_json", side_effect=api):
+            res = self.client.get("/teacher/crm/?tab=summary&month=2026-08")
+        self.assertContains(res, "Все уроки календаря, кроме отменённых")
+        self.assertContains(res, "Только проведённые записи CRM")
+        self.assertEqual(res.context["reminders"][0]["id"], 8)
+        self.assertEqual(res.context["planned_charges"][0]["day"], date(2026,12,16))
+        self.assertIn("start=2026-12-14",res.context["planned_charges"][0]["url"])
+        self.assertContains(res, "цель 7 ч в неделю")
+
+    def test_history_has_payment_context_and_no_other_creation_actions(self):
+        r = self.client.get("/teacher/crm/?tab=journal&kind=payment&student=8&month=2026-02")
+        self.assertEqual(r.context["active_crm_tab"], "payments")
+        self.assertContains(r, "История оплат: Разово")
+        self.assertContains(r, "К таблице оплат")
+        self.assertEqual([k for k, _ in r.context["add_links"]], ["payment"])
+        self.assertNotContains(r, "Журнал всех учеников")
+        self.assertIn("origin=payments", r.context["journal_links"][0][1])
+        self.assertContains(self.client.get("/teacher/crm/?tab=payments&entry=22"), "Аннулировать запись")
+
+    def test_student_inherited_terms_and_linked_account_are_not_duplicate_inputs(self):
+        self.students[0].update(platform_student_id=80,profile_rate=True,profile_hours=True)
+        with patch("backend_client.get_teacher_students",return_value={"students":[{"id":80,"name":"Алексей"}]}):
+            url="/teacher/crm/?tab=students&card=7&month=2026-02"
+            r=self.client.get(url)
+            self.assertContains(r,"Аккаунт: Алексей")
+            self.assertNotContains(r,'name="rate"')
+            self.assertNotContains(r,'name="weekly_minutes"')
+            self.assertContains(r,"Открыть условия учебной карточки")
+            saved=self.client.post(url,{"platform_student_id":80,"name":"","status":"active","billing":"package",
+                                        "lesson_minutes":60,"package_lessons":8,"revision":1})
+            self.assertEqual(saved.status_code,302)
+            self.assertEqual(self.writes[-1][2]["name"],"Алексей")
+            self.assertEqual(self.writes[-1][2]["rate_minor"],140000)
+
+    def test_custom_expense_category_suggested_and_empty_filter_scoped(self):
+        def api(url, token, *args):
+            if urlsplit(url).path.endswith("/crm/summary"):
+                return {**self.respond(url, token), "expense_minor":12345,
+                        "expense_categories":[{"name":"Аренда","count":1,"amount":12345}],
+                        "category_suggestions":["Лицензии", "Аренда"]}
+            return self.respond(url,token)
+        with patch("backend_client.get_json", side_effect=api):
+            url="/teacher/crm/?tab=expenses&category=Аренда&month=2026-02"
+            r=self.client.get(url)
+            self.assertContains(r,"В категории «Аренда»")
+            self.assertContains(r,"Скачать CSV")
+            self.assertContains(r,"28 календ. дн.")
+            f=self.client.get(url+"&new=expense")
+            self.assertContains(f,'<option value="Аренда">')
+            self.assertContains(f,'<option value="Лицензии">')
+            fields=list(f.context["entry_form"].fields)
+            self.assertLess(fields.index("amount"),fields.index("student_id"))
+
+    def test_settings_hour_input_roundtrips_minute_accuracy_and_is_global(self):
+        def api(url,token,*a):
+            if urlsplit(url).path.endswith("/crm/summary"):
+                return {**self.respond(url,token), "weekly_goal_minutes": 421}
+            return self.respond(url,token,*a)
+        with patch("backend_client.get_json",side_effect=api):
+            r=self.client.get("/teacher/crm/?tab=settings")
+            self.assertEqual(str(r.context["settings_form"]["weekly_goal_hours"].value()), "7.02")
+            self.assertNotContains(r,'class="crm-period"')
+            saved=self.client.post("/teacher/crm/?tab=settings", {"goal":"9000","expense_budget":"1500","weekly_goal_hours":"7.02"})
+            self.assertEqual(saved.status_code,302)
+            self.assertEqual(self.writes[-1][2]["weekly_goal_minutes"],421)

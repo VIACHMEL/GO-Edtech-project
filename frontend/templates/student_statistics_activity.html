@@ -1,21 +1,23 @@
-{% load tz %}
+{% load tz static %}
+<script defer src="{% static 'statistics-heat.js' %}"></script>
 <div class="stats-bottom">
     <section class="stats-panel stats-activity" id="stats-activity">
-        <header><div><h2>Активность по дням</h2><p>Выполненные задания</p></div></header>
+        <header><div><h2>Активность по дням</h2><p>Задания по датам. Месяц здесь и на графике выбирается отдельно от периода отчёта.</p></div></header>
         <div class="stats-heat-layout">
             <div>
                 <nav class="stats-month" aria-label="Месяц активности">
-                    <a href="{{ activity.month_nav.back }}" aria-label="Предыдущий месяц">‹</a><strong>{{ activity.month }}</strong><a href="{{ activity.month_nav.next }}" aria-label="Следующий месяц">›</a>
+                    <a href="{{ activity.month_nav.back }}" aria-label="Предыдущий месяц">‹</a><strong>{{ activity.month }} {{ activity.year }}</strong><a href="{{ activity.month_nav.next }}" aria-label="Следующий месяц">›</a>
                 </nav>
                 <div class="stats-heat" aria-label="Количество выполненных заданий по датам">
                     <b>Пн</b><b>Вт</b><b>Ср</b><b>Чт</b><b>Пт</b><b>Сб</b><b>Вс</b>
-                    {% for cell in activity.days %}{% if cell.day %}<span data-level="{{ cell.level }}" title="{{ cell.day }} · выполнено {{ cell.count }}">{{ cell.day }}<span class="visually-hidden">: выполнено {{ cell.count }}</span></span>{% else %}<i aria-hidden="true"></i>{% endif %}{% endfor %}
+                    {% for cell in activity.days %}{% if cell.day %}<button type="button" data-heat-day data-level="{{ cell.level }}" aria-label="{{ cell.date|date:'d.m.Y' }}: выполнено заданий — {{ cell.count }}">{{ cell.day }}</button>{% else %}<i aria-hidden="true"></i>{% endif %}{% endfor %}
                 </div>
             </div>
             <ul class="stats-heat-key" aria-label="Интенсивность активности">
                 <li data-level="0">0 заданий</li><li data-level="1">1–5</li><li data-level="2">6–10</li><li data-level="3">11–20</li><li data-level="4">Больше 20</li>
             </ul>
         </div>
+        <p class="stats-heat-readout" aria-live="polite">Выберите день, чтобы увидеть число заданий.</p>
     </section>
     <section class="stats-panel stats-volume" id="stats-volume">
         <header><h2>Выполненные задания</h2><nav class="stats-switch" aria-label="Группировка заданий">
@@ -25,7 +27,7 @@
         <nav class="stats-month" aria-label="Период объема заданий">
             <a href="{{ activity.week_nav.back }}" aria-label="Предыдущий период">‹</a>
             <details>
-                <summary>{{ activity.month }} {{ activity.year }} <span class="stats-chevron" aria-hidden="true"></span></summary>
+                <summary>{{ activity.volume_period }} <span class="stats-chevron" aria-hidden="true"></span></summary>
                 <form method="get" action="#stats-volume">
                     {% for name, value in activity.controls.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
                     {% if activity.weekly %}<input type="hidden" name="activity" value="week">{% endif %}

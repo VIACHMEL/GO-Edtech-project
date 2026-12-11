@@ -1,5 +1,5 @@
 """Поле формы отображает рубли, а API принимает целые копейки."""
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django import forms
 
@@ -48,7 +48,7 @@ class PeriodForm(forms.Form):
 
 
 class StudentForm(forms.Form):
-    name = forms.CharField(label="Имя ученика", max_length=120)
+    name = forms.CharField(label="Имя в CRM", max_length=120, required=False)
     platform_student_id = forms.TypedChoiceField(
         label="Аккаунт на платформе", coerce=int, empty_value=None, required=False,
     )
@@ -78,12 +78,22 @@ class StudentForm(forms.Form):
         choices = {student["id"]: student["name"] for student in platform_students}
         attached = self.initial.get("platform_student_id")
         if attached and attached not in choices:
-            choices[attached] = f"Сохранённая связь #{attached}"
+            choices[attached] = self.initial.get("name") or f"Сохранённая связь #{attached}"
         self.fields["platform_student_id"].choices = [("", "Внешний ученик"), *choices.items()]
         for field, source in (("rate", "profile_rate"), ("weekly_minutes", "profile_hours")):
             if self.initial.get(source):
                 self.fields[field].disabled = True
                 self.fields[field].help_text = "Меняется в учебной карточке ученика."
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("name"):
+            account = data.get("platform_student_id")
+            if account:
+                data["name"] = dict(self.fields["platform_student_id"].choices)[account]
+            else:
+                self.add_error("name", "Укажите имя внешнего ученика.")
+        return data
 
     def payload(self):
         data = self.cleaned_data.copy()
@@ -129,6 +139,10 @@ class EntryForm(forms.Form):
             del self.fields["purpose"]
         else:
             self.fields["note"].label = "Описание"
+            student_field.label = "Связать с учеником (необязательно)"
+            student_field.choices = [("", "Без привязки"), *list(student_field.choices)[1:]]
+            self.order_fields(("amount", "occurred_on", "category", "expense_type", "payment_method",
+                               "purpose", "student_id", "note"))
         if kind == "lesson":
             self.fields["amount"] = rubles_field("Фиксированная стоимость, ₽", required=False)
             self.fields["amount"].help_text = "Пустое поле даёт расчёт по ставке и длительности."
@@ -140,6 +154,8 @@ class EntryForm(forms.Form):
             if kind == "payment":
                 self.fields["occurred_on"].label = "Дата получения оплаты"
                 self.fields["amount"].label = "Получено, ₽"
+                self.fields["payment_method"].label = "Как поступили деньги"
+                self.fields["payment_method"].widget.attrs["placeholder"] = "Например, перевод или наличные"
                 del self.fields["category"]
         if editing:
             del self.fields["request_id"]
@@ -166,10 +182,11 @@ class EntryForm(forms.Form):
 
 class SettingsForm(forms.Form):
     goal = rubles_field("Цель по доходу в месяц, ₽")
-    weekly_goal_minutes = forms.IntegerField(label="Целевое число минут в неделю", min_value=0, max_value=10080)
+    weekly_goal_hours = forms.DecimalField(label="Часов в неделю", min_value=0, max_value=168,
+                                         decimal_places=2, widget=forms.NumberInput(attrs={"step": "0.01"}))
     expense_budget = rubles_field("Месячный бюджет расходов, ₽", required=False)
 
     def payload(self):
         return {"monthly_goal_minor": as_minor(self.cleaned_data["goal"]),
-                "weekly_goal_minutes": self.cleaned_data["weekly_goal_minutes"],
+                "weekly_goal_minutes": int((self.cleaned_data["weekly_goal_hours"] * 60).quantize(Decimal(1), rounding=ROUND_HALF_UP)),
                 "expense_budget_minor": as_minor(self.cleaned_data["expense_budget"]) or 0}

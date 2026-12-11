@@ -1,5 +1,6 @@
 """Кабинет CRM. Данные читаются и сохраняются через Go API."""
 from collections import Counter
+from decimal import Decimal
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -51,12 +52,14 @@ def id_or_none(raw):
 def money(value):
     if value is None:
         return "—"
-    return f"{as_rubles(value):,.2f}".replace(",", "\u00a0").replace(".", ",") + "\u00a0₽"
+    rubles = as_rubles(value)
+    precision = 0 if value % 100 == 0 else 2
+    return f"{rubles:,.{precision}f}".replace(",", "\u00a0").replace(".", ",") + "\u00a0₽"
 
 
 def table_money(value):
     """Keep ledger precision, but omit ,00 when the amount is whole rubles."""
-    return money(value).replace(",00\u00a0₽", "\u00a0₽")
+    return money(value)
 
 
 def balance_label(value):
@@ -102,7 +105,7 @@ def monthly_period(request, today):
 def show_summary(request, ctx, token, summary):
     form = SettingsForm(request.POST if request.method == "POST" else None, initial={
         "goal": as_rubles(summary["monthly_goal_minor"]),
-        "weekly_goal_minutes": summary["weekly_goal_minutes"],
+        "weekly_goal_hours": (Decimal(summary.get("weekly_goal_minutes", 0))/60).quantize(Decimal(".01")).normalize(),
         "expense_budget": as_rubles(summary.get("expense_budget_minor")),
     })
     if request.method == "POST":
@@ -148,11 +151,13 @@ def dashboard(ctx, summary, before, today, month_mode):
     spark_keys = {"income_minor": "income", "net_minor": "net", "held_lessons": "held", "planned_lessons": "planned",
                   "planned_minor": "planned_minor", "expense_minor": "expense", "weekly_expense": "expense"}
     for card, (_, key, *_rest) in zip(ctx["metrics"], cards[tab]):
-        card["note"] = "к прошлому периоду" if card["trend"] else ""
+        card["note"] = ctx.get("comparison_label", "") if card["trend"] else ""
         card["spark"] = sparkline([
             week["income"] - week["expense"] if key == "net_minor" else week.get(spark_keys[key], 0)
-            for week in summary.get("weeks", [])
+            for week in summary.get("weeks", []) if date.fromisoformat(week["from"]) <= today
         ]) if key in spark_keys else ""
+    if tab == "summary":
+        ctx["metrics"][-1]["period_scope"] = "Только проведённые записи CRM"
     if tab == "payments":
         for i, card in enumerate(ctx["metrics"]):
             card["period_scope"] = (
@@ -163,28 +168,36 @@ def dashboard(ctx, summary, before, today, month_mode):
             ctx["metrics"][index]["note"] = f'{percentage(summary.get(key, 0), summary["expense_minor"])}% от расходов'
         if summary["expense_minor"] and not (summary.get("recurring_expense_minor") or summary.get("one_time_expense_minor")):
             ctx["metrics"][1]["note"] = ctx["metrics"][2]["note"] = "Тип расходов не указан"
-        ctx["metrics"][3]["note"] = "на неделю"
+        ctx["metrics"][3]["note"] = f"Расходы ÷ {(end - start).days + 1} календ. дн. × 7"
     categories = categories_for(summary) if tab == "expenses" and summary["expense_minor"] else []
     ctx["chart"] = chart_for(tab, chart_buckets, month_mode, categories)
-    for group in ctx["chart"]["groups"]:
+    for bucket, group in zip(chart_buckets, ctx["chart"]["groups"]):
+        group["future"] = date.fromisoformat(bucket["from"]) > today
+        group["in_progress"] = date.fromisoformat(bucket["from"]) <= today < date.fromisoformat(bucket["to"])
         for bar in group["bars"]:
             bar["display"] = money(bar["value"]) if ctx["chart"]["money_axis"] else bar["value"]
+    ctx["weekly_target"] = hours(summary["weekly_goal_minutes"]) if summary.get("weekly_goal_minutes") else ""
     ctx["expense_categories"], ctx["expense_counts"] = categories, summary.get("expense_categories", [])
     ctx["expense_count"] = sum(category["count"] for category in ctx["expense_counts"])
     ctx["expense_settings_url"] = query_url(PAGE, tab="settings", **ctx["period"]) + "#id_expense_budget"
+    ctx["report_month_count"] = (end.year - start.year) * 12 + end.month - start.month + 1
     monthly_budget = summary.get("expense_budget_minor")
     if monthly_budget:
-        month_count = (end.year - start.year) * 12 + end.month - start.month + 1
+        month_count = ctx["report_month_count"]
         budget = monthly_budget * month_count
         used = summary["expense_minor"]
         ctx["budget"] = {"plan": money(budget), "used": money(used), "left": money(budget - used),
                          "percent": percentage(used, budget), "fill": min(100, percentage(used, budget)), "exceeded": used > budget}
     goal = summary["monthly_goal_minor"]
     if goal:
-        month_count = (end.year - start.year) * 12 + end.month - start.month + 1
+        month_count = ctx["report_month_count"]
         goal *= month_count
         received = percentage(summary["income_minor"], goal)
-        ctx["income_goal"] = {"value": money(goal), "percent": received, "fill": min(100, received)}
+        ctx["income_goal"] = {
+            "value": table_money(goal), "monthly": table_money(summary["monthly_goal_minor"]),
+            "month_count": month_count, "month_name": f"{MONTHS[start.month - 1]} {start.year}",
+            "percent": received, "fill": min(100, received),
+        }
     ctx.update(crm_active_count=summary["active_students"], crm_paused_count=summary.get("paused_students", 0),
                crm_new_count=summary.get("new_students", 0), crm_student_count=summary.get("total_students", summary["active_students"]),
                period_income=money(summary["income_minor"]), payments_count=summary.get("payment_count", 0),
@@ -197,20 +210,37 @@ def dashboard(ctx, summary, before, today, month_mode):
     week_start = today + timedelta(days=7 - today.weekday())
     week_end = week_start + timedelta(days=6)
     ctx["forecast_range"] = f"{day_label(week_start)} — {day_label(week_end)}"
-    ctx["payment_forecast"] = []
-    for item in sorted(ctx["activity"].values(), key=lambda row: (row["balance"], row["next_planned"] or "9999", row["id"])):
+    ctx["reminders"] = []
+    ctx["planned_charges"] = []
+    for item in sorted(ctx["activity"].values(), key=lambda row: (row["balance"], row["id"])):
         if item["balance"] < 0:
-            label, amount, tone = "Задолженность", -item["balance"], "rose"
-        elif item["next_planned"] and week_start <= date.fromisoformat(item["next_planned"]) <= week_end:
-            label, amount, tone = "План занятий", item["planned_minor"], "amber"
-        else:
-            continue
-        ctx["payment_forecast"].append({
-            **item, "label": label, "amount": money(amount), "tone": tone, "initial": initials(item["name"]),
-            "url": query_url(PAGE, tab="journal", student=item["id"], kind=None if tone == "rose" else "lesson", **ctx["period"]) + "#crm-ledger",
-        })
-    ctx["reminders"] = [item for item in ctx["payment_forecast"] if item["tone"] == "rose"]
-    ctx["payment_forecast"] = ctx["payment_forecast"][:3]
+            ctx["reminders"].append({
+                **item, "amount": table_money(-item["balance"]), "initial": initials(item["name"]),
+                "url": query_url(PAGE, tab="journal", student=item["id"], **ctx["period"]) + "#crm-ledger",
+            })
+
+
+def next_week_charges(ctx, token, today):
+    """Use the teacher's next calendar week, not the selected report or server timezone."""
+    start = today + timedelta(days=7 - today.weekday())
+    end = start + timedelta(days=6)
+    params = {"from": start, "to": end, "kind": "lesson", "limit": 100}
+    grouped = {}
+    while True:
+        page = backend.get_json(query_url(API + "entries", **params), token)
+        for e in page["entries"]:
+            if e.get("lesson_status") != "planned":
+                continue
+            sid = e["student_id"]
+            row = grouped.setdefault(sid, {"name": e["student_name"], "date": e["occurred_on"], "total": 0})
+            row["date"] = min(row["date"], e["occurred_on"])
+            row["total"] += e["amount_minor"]
+        if not page.get("next"):
+            break
+        params["before"] = page["next"]
+    for sid, row in sorted(grouped.items(), key=lambda v: (v[1]["date"], v[1]["name"], v[0]))[:3]:
+        ctx["planned_charges"].append({**row, "day": date.fromisoformat(row["date"]), "amount": table_money(row["total"]),
+            "url": query_url(PAGE, tab="journal", student=sid, kind="lesson", start=start, end=end) + "#crm-ledger"})
 
 
 def initials(name):
@@ -256,6 +286,8 @@ def schedule_context(ctx, request, token, now):
     ctx["crm_week"] = [{"day": day, "label": WEEKDAYS[day.weekday()], "day_label": day_label(day), "count": counts[day],
                         "hours": hours(minutes[day]), "height": round(minutes[day] * 100 / maximum),
                         "url": query_url("/teacher/calendar/", day=day.isoformat())} for day in days]
+    ctx["week_range"] = f"{full_date_label(days[0])} — {full_date_label(days[-1])} {days[-1].year}"
+    ctx["week_total"] = hours(sum(minutes[d] for d in days))
     ctx["crm_schedule"] = today_rows
     ctx["today_label"] = "Сегодня, " + full_date_label(today)
     ctx["calendar_add_url"] = query_url("/teacher/calendar/", day=today.isoformat(), new=1) + "#lesson-form"
@@ -280,7 +312,7 @@ def show_students(request, ctx, token, today):
             "а" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "ов"
         )
         student["card_url"] = query_url(PAGE, tab="students", card=student["id"], **ctx["period"]) + "#crm-card"
-        student["journal_url"] = query_url(PAGE, tab="journal", student=student["id"], **ctx["period"])
+        student["journal_url"] = query_url(PAGE, tab="journal", student=student["id"], origin="students", **ctx["period"])
         student["payment_url"] = query_url(PAGE, tab="payments", student=student["id"], new="payment", **ctx["period"]) + "#crm-entry"
         activity = ctx["activity"].get(student["id"], {})
         student.update(lesson_display(activity), has_activity=bool(activity), initial=initials(student["name"]))
@@ -296,12 +328,16 @@ def show_students(request, ctx, token, today):
                 "paid": money(initial["paid_minor"]), "charged": money(initial["charged_minor"]),
                 "held": hours(initial["held_minutes"]), "last_paid": initial["last_paid_on"],
             }
-            if initial.get("platform_student_id") and (initial.get("profile_rate") or initial.get("profile_hours")):
+            if initial.get("platform_student_id"):
                 ctx["profile_terms_url"] = f"/teacher/students/{initial['platform_student_id']}/?tab=journal&terms=1"
         initial["rate"] = as_rubles(initial["rate_minor"])
         platform = backend.get_teacher_students(status="active", token=token)["students"]
         form = StudentForm(platform, request.POST if request.method == "POST" else None, initial=initial)
-        ctx.update(student_form=form, editing=bool(selected))
+        account_id = initial.get("platform_student_id")
+        ctx.update(student_form=form, editing=bool(selected),
+                   account_name=dict(form.fields["platform_student_id"].choices).get(account_id, ""),
+                   inherited_rate=table_money(initial["rate_minor"]) if initial.get("profile_rate") else "",
+                   inherited_load=hours(initial["weekly_minutes"]) if initial.get("profile_hours") else "")
         if request.method == "POST":
             ctx["status"] = save_form(form, path, token, "PUT" if selected else "POST")
             if ctx["status"] is None:
@@ -320,7 +356,12 @@ def show_journal(request, ctx, token, dates, today):
     entry_path = API + "entries" + (f"/{entry_id}" if entry_id else "")
     category = request.GET.get("category", "") if kind == "expense" else ""
     links = {"tab": ctx["tab"], "student": student_id, "kind": kind, "category": category, **ctx["period"]}
-    header = {"tab": "journal", "student": student_id, **ctx["period"]}
+    origin = request.GET.get("origin")
+    if origin not in ("students", "payments", "expenses"):
+        origin = "payments" if kind == "payment" or ctx["tab"] == "payments" else "expenses" if kind == "expense" else "students"
+    if ctx["tab"] == "journal":
+        links["origin"] = origin
+    header = {"tab": "journal", "student": student_id, "origin": origin, **ctx["period"]}
     ctx.update(
         student_id=student_id, kind=kind, journal_links=[
             (label, query_url(PAGE, **header, kind=key), kind == key)
@@ -328,13 +369,22 @@ def show_journal(request, ctx, token, dates, today):
         ],
         add_links=[(key, query_url(PAGE, **links, new=key) + "#crm-entry") for key in KINDS
                    if ctx["tab"] not in LEDGER_TABS or key == kind],
-        journal_back=query_url(PAGE, **links),
+        journal_back=query_url(PAGE, **links) + "#crm-ledger", selected_category=category,
+        register_back=query_url(PAGE, tab=origin, **ctx["period"]) + ("#student-register-title" if origin == "students" else "#crm-ledger"),
+        register_back_label={"payments": "К таблице оплат", "expenses": "К расходам", "students": "К списку учеников"}[origin],
     )
+    if ctx["tab"] == "journal":
+        ctx["active_crm_tab"] = origin
     if student_id:
         student_path = f"{API}students/{student_id}"
         if new_kind == "payment" and not entry_id:
             student_path = query_url(student_path, as_of=today.isoformat())
         ctx["selected_student"] = backend.get_json(student_path, token)
+        if ctx["tab"] == "payments" and kind == "payment":
+            ctx["journal_back"] = query_url(PAGE, **header, kind=kind) + "#crm-ledger"
+        if ctx["tab"] == "journal" and kind:
+            ctx["add_links"] = [link for link in ctx["add_links"] if link[0] == kind]
+    ctx["history_title"] = {"payment": "История оплат", "lesson": "Учёт занятий", "expense": "Расходы"}.get(kind, "Все операции")
     if entry_id or new_kind:
         editing = bool(entry_id)
         if editing:
@@ -355,7 +405,7 @@ def show_journal(request, ctx, token, dates, today):
                 options["as_of"] = today.isoformat()
             cards = backend.get_json(query_url(API + "students", **options), token)
             candidates = list(cards["students"])
-            while entry_kind == "payment" and cards.get("next"):
+            while cards.get("next"):
                 cards = backend.get_json(query_url(API + "students", after=cards["next"], **options), token)
                 candidates.extend(cards["students"])
             selected = ctx.get("selected_student")
@@ -369,10 +419,18 @@ def show_journal(request, ctx, token, dates, today):
                     initial.update(occurred_on=suggestion["date"], amount=as_rubles(suggestion["amount_minor"]))
                 ctx.update(payment_calculator=True, payment_defaults=suggestions, payment_today=today.isoformat(),
                            payment_count_input=request.POST.get("lesson_count", suggestion["count"] if suggestion else 1))
+        if editing and entry_kind == "payment":
+            card = ctx.get("selected_student")
+            if not card or card["id"] != initial["student_id"]:
+                card = backend.get_json(f"{API}students/{initial['student_id']}", token)
+            ctx["edit_payment_terms"] = payment_suggestion(card, today)
+        if entry_kind == "lesson":
+            ctx["lesson_rates"] = ({str(initial["student_id"]): initial.get("lesson_rate_minor")} if editing
+                                   else {str(s["id"]): s.get("rate_minor") for s in candidates})
         form = EntryForm(entry_kind, candidates, editing,
                          request.POST if request.method == "POST" else None, initial=initial)
         ctx.update(entry_form=form, entry_label=KINDS[entry_kind], entry_data=initial if editing else None,
-                   expense_category_options=EXPENSE_CATEGORIES if entry_kind == "expense" else ())
+                   expense_category_options=ctx["category_suggestions"] if entry_kind == "expense" else ())
         if request.method == "POST":
             if request.POST.get("action") == "void" and editing:
                 revision = id_or_none(request.POST.get("revision"))
@@ -432,7 +490,7 @@ def show_journal(request, ctx, token, dates, today):
     if ctx["tab"] == "payments" and not student_id:
         ctx["next_url"] = ""
         ctx["payment_rows"] = [{**item, **settlement_display(item), "initial": initials(item["name"]),
-                                "journal_url": query_url(PAGE, tab="journal", student=item["id"], **ctx["period"]) + "#crm-ledger",
+                                "journal_url": query_url(PAGE, tab="journal", student=item["id"], origin="payments", **ctx["period"]) + "#crm-ledger",
                                 "payments_url": query_url(PAGE, tab="journal", kind="payment", student=item["id"], **ctx["period"]) + "#crm-ledger",
                                 "add_url": query_url(PAGE, **{**links, "student": item["id"]}, new="payment") + "#crm-entry"}
                                for item in ctx["activity"].values() if item["paid"] or item["charged"] or item["balance"] != 0]
@@ -478,15 +536,15 @@ def teacher_crm(request):
         return redirect(query_url(PAGE, tab="journal", kind="lesson", **period))
     start, end = (date.fromisoformat(period[key]) for key in ("start", "end"))
     month_mode = request.GET.get("chart") == "months" and tab in {"summary", "payments"}
-    year_months = [start.replace(month=index, day=1) for index in range(1, 13)]
+    scope = {k: request.GET.get(k) for k in ("student", "kind", "category", "chart", "origin") if request.GET.get(k)}
+    scope["tab"] = tab
     ctx = {
         "tab": tab, "page_title": "CRM", "active_page": "crm", "live": True,
         "period_form": period_form, "period": period, "current_url": request.get_full_path(),
         "status": 200, "bounds": (start, end), "start": start, "end": end,
         "title": "CRM",
-        "months": [(MONTHS[day.month - 1].capitalize(), query_url(PAGE, tab=tab, month=day.strftime("%Y-%m")),
-                    day.month == start.month) for day in year_months],
-        "month_name": MONTHS[start.month - 1].capitalize() if (start, end) == month_bounds(start) else "Свой период",
+        "month_input": start.strftime("%Y-%m"), "period_scope": scope,
+        "reset_period_url": query_url(PAGE, **scope), "active_crm_tab": tab,
         "tabs": [(key, label, TAB_ICONS[key], query_url(PAGE, tab=key, **period)) for key, label in TABS.items()],
         "weeks_url": query_url(PAGE, tab=tab, **period, chart="weeks"),
         "months_url": query_url(PAGE, tab=tab, **period, chart="months"), "month_mode": month_mode,
@@ -502,14 +560,26 @@ def teacher_crm(request):
         if period_form.is_bound and not period_form.is_valid():
             ctx["status"] = 400
         else:
-            summary = backend.get_json(query_url(API + "summary", **dates), token)
+            want_categories = tab in {"expenses", "journal"} and bool(request.GET.get("new") or request.GET.get("entry"))
+            summary = backend.get_json(query_url(API + "summary", **dates, include="expense_categories" if want_categories else None), token)
+            existing_categories = summary.get("category_suggestions", []) or [c["name"] for c in summary.get("expense_categories", [])]
+            ctx["category_suggestions"] = tuple(dict.fromkeys([*EXPENSE_CATEGORIES, *(
+                name for name in existing_categories if name.casefold() not in RETIRED_EXPENSE_CATEGORIES
+            )]))
             before = {}
-            if tab != "settings" and tab != "journal" and start.year > 1900:
+            if start <= today < end:
+                ctx["comparison_notice"] = f"На {today:%d.%m.%Y} период ещё не завершён. Сравнение будет доступно после его окончания."
+            elif start > today:
+                ctx["comparison_notice"] = "Будущий период. Сравнение итогов недоступно."
+            if tab not in {"settings", "journal"} and start.year > 1900 and end <= today:
                 before_start, before_end = previous_period(start, end)
+                ctx["comparison_label"] = f"к {before_start:%d.%m.%Y} – {before_end:%d.%m.%Y}"
                 before = backend.get_json(query_url(API + "summary", **{"from": before_start, "to": before_end}), token)
             dashboard(ctx, summary, before, today, month_mode)
             if tab in {"summary", "students"}:
                 schedule_context(ctx, request, token, now)
+            if tab == "summary":
+                next_week_charges(ctx, token, today)
             if tab == "students":
                 response = show_students(request, ctx, token, today)
             elif tab == "journal" or tab in LEDGER_TABS:

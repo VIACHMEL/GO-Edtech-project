@@ -7,18 +7,19 @@
 <fieldset class="crm-form-group"><legend>Об ученике</legend><p class="crm-group-note">Когда и по какому предмету вы занимаетесь.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.name %}
 {% include "crm_field.html" with field=student_form.subject %}
 {% include "crm_field.html" with field=student_form.status %}
-{% include "crm_field.html" with field=student_form.platform_student_id %}
+<details class="crm-account-link"{% if student_form.platform_student_id.errors or not editing %} open{% endif %}><summary>{% if account_name %}Аккаунт: {{ account_name }}{% else %}Связать с аккаунтом платформы{% endif %}</summary>
+{% include "crm_field.html" with field=student_form.platform_student_id %}<p class="crm-caption">Для внешнего ученика укажите имя в CRM. Для связанного можно оставить имя пустым: возьмём его из аккаунта.</p></details>
 {% include "crm_field.html" with field=student_form.started_on %}
 {% include "crm_field.html" with field=student_form.ended_on %}</div></fieldset><fieldset class="crm-form-group"><legend>Тариф и расписание</legend><p class="crm-group-note">Эти условия используются при расчёте новых записей. Суммы прошлых уроков не меняются.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.billing %}
-{% include "crm_field.html" with field=student_form.rate %}
+{% if inherited_rate %}<div class="crm-inherited"><span>Ставка в учебной карточке</span><strong>{{ inherited_rate }}/ч</strong></div>{% else %}{% include "crm_field.html" with field=student_form.rate %}{% endif %}
 {% include "crm_field.html" with field=student_form.lesson_minutes %}
 {% include "crm_field.html" with field=student_form.package_lessons %}
-{% include "crm_field.html" with field=student_form.weekly_minutes %}</div></fieldset>{% if profile_terms_url %}<a class="crm-back" href="{{ profile_terms_url }}">Изменить ставку и нагрузку в учебной карточке →</a>{% endif %}<fieldset class="crm-form-group"><legend>Контакты и заметки</legend><p class="crm-group-note">Как связаться с учеником или родителем.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.phone %}
+{% if inherited_load %}<div class="crm-inherited"><span>Нагрузка из учебной карточки</span><strong>{{ inherited_load }} в неделю</strong></div>{% else %}{% include "crm_field.html" with field=student_form.weekly_minutes %}{% endif %}</div></fieldset>{% if profile_terms_url %}<a class="crm-back" href="{{ profile_terms_url }}">Открыть условия учебной карточки →</a>{% endif %}<fieldset class="crm-form-group"><legend>Контакты и заметки</legend><p class="crm-group-note">Как связаться с учеником или родителем.</p><div class="crm-field-grid">{% include "crm_field.html" with field=student_form.phone %}
 {% include "crm_field.html" with field=student_form.parent_contact %}
 {% include "crm_field.html" with field=student_form.telegram %}
 {% include "crm_field.html" with field=student_form.vk %}
 {% include "crm_field.html" with field=student_form.note %}</div></fieldset><footer class="crm-edit-actions"><button class="crm-control is-green">Сохранить карточку</button>
-    <a href="?tab=students&amp;start={{ period.start }}&amp;end={{ period.end }}#student-register-title">Отмена</a></footer>
+    <a href="?tab=students&amp;start={{ period.start }}&amp;end={{ period.end }}#student-register-title">Отменить изменения</a></footer>
 </form>
 {% if card_stats %}<div class="crm-card-facts"><h3>За всё время, по сегодня</h3><dl>
 <div><dt>Ученик заплатил</dt><dd>{{ card_stats.paid }}</dd></div><div><dt>Стоимость проведённых уроков</dt><dd>{{ card_stats.charged }}</dd></div><div><dt>Время занятий</dt><dd>{{ card_stats.held }}</dd></div>

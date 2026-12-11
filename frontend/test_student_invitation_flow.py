@@ -91,7 +91,7 @@ class StudentInvitationFlowTests(SimpleTestCase):
         )
         self.assertContains(response, "Аккаунт создан")
         self.assertContains(response, reverse("teacher-student-detail", args=[11]))
-        self.assertContains(response, "Скопировать данные")
+        self.assertContains(response, "Скопировать инструкцию для ученика")
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertEqual(
             api.call_args.args[:3],

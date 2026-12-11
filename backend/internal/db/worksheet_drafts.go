@@ -21,6 +21,7 @@ type DraftTask struct {
 	ContentText string `json:"content_text"`
 	ExamType    string `json:"exam_type"`
 	Difficulty  string `json:"difficulty"`
+	Subtype     string `json:"subtype,omitempty"`
 }
 
 type SaveDraftInput struct {
@@ -127,7 +128,7 @@ func (db *DB) getWorksheetTasks(ctx context.Context, teacher, id int64, draftOnl
 	tasks := make([]DraftTask, 0)
 	err := db.mutateWorksheet(ctx, teacher, id, draftOnly, func(tx pgx.Tx, w *Worksheet) error {
 		result = w
-		rows, err := tx.Query(ctx, `SELECT i.task_version_id,i.max_score::text,i.settings,t.id,t.subject,t.task_number,t.task_type,v.content_text,t.exam_type,`+taskDifficultySQL+`
+		rows, err := tx.Query(ctx, `SELECT i.task_version_id,i.max_score::text,i.settings,t.id,t.subject,t.task_number,t.task_type,v.content_text,t.exam_type,`+taskDifficultySQL+`,CASE WHEN t.subject='math' AND t.exam_type='oge' THEN `+catalogSubtype+` ELSE '' END
 FROM worksheet_items i JOIN task_versions v ON v.id=i.task_version_id JOIN tasks t ON t.id=v.task_id
 WHERE i.worksheet_id=$1 ORDER BY i.position`, id)
 		if err != nil {
@@ -136,7 +137,7 @@ WHERE i.worksheet_id=$1 ORDER BY i.position`, id)
 		defer rows.Close()
 		for rows.Next() {
 			var t DraftTask
-			if err := rows.Scan(&t.TaskVersionID, &t.MaxScore, &t.Settings, &t.ID, &t.Subject, &t.TaskNumber, &t.TaskType, &t.ContentText, &t.ExamType, &t.Difficulty); err != nil {
+			if err := rows.Scan(&t.TaskVersionID, &t.MaxScore, &t.Settings, &t.ID, &t.Subject, &t.TaskNumber, &t.TaskType, &t.ContentText, &t.ExamType, &t.Difficulty, &t.Subtype); err != nil {
 				return err
 			}
 			tasks = append(tasks, t)

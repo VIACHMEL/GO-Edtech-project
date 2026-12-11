@@ -5,7 +5,8 @@
     <details class="dashboard-actions">
         <summary class="button">Быстрые действия <span aria-hidden="true">⌄</span></summary>
         <div class="bank-card">
-            <a href="/teacher/builder/">Собрать вариант</a>
+            <a href="/teacher/builder/">Собрать вручную</a>
+            <a href="{% url 'teacher-generate' %}">Подобрать автоматически</a>
             <a href="/teacher/assignments/?new=1">Назначить домашнюю работу</a>
             <a href="/teacher/students/invite/">Пригласить ученика</a>
             <a href="/teacher/calendar/?new=1">Запланировать занятие</a>
@@ -15,14 +16,14 @@
 <div class="teacher-metrics dashboard-metrics" aria-label="Сводка преподавателя">
     <a href="/teacher/students/"><span>Ученики</span><strong>{{ roster.students.total }}</strong>{% if roster.students.active_count is not None %}<small>{{ roster.students.active_count }} активных</small>{% endif %}<span class="dashboard-metric-icon">{% include "reference_icon.html" with icon="users" %}</span></a>
     <a href="{% url 'teacher-assignments' %}?tab=review"><span>На проверке</span><strong>{{ pending|default_if_none:"—" }}</strong><small>Сданные работы</small><span class="dashboard-metric-icon">{% include "reference_icon.html" with icon="clipboard" %}</span></a>
-    <a href="/teacher/calendar/"><span>Занятия сегодня</span><strong>{{ today_count }}</strong>{% if next_lesson.day == 'Сегодня' %}<small>Следующее в {{ next_lesson.time }}</small>{% endif %}<span class="dashboard-metric-icon">{% include "reference_icon.html" with icon="calendar" %}</span></a>
+    <a href="/teacher/calendar/"><span>Занятия сегодня</span><strong>{{ today_count }}</strong>{% if next_lesson.day == 'Сегодня' %}<small class="today-status">{% if next_lesson.in_progress %}Сейчас идёт урок{% else %}Следующее в {{ next_lesson.time }}{% endif %}</small>{% elif today_count %}<small class="today-status">Все занятия завершены</small>{% else %}<small>Сегодня занятий нет</small>{% endif %}<span class="dashboard-metric-icon">{% include "reference_icon.html" with icon="calendar" %}</span></a>
 </div>
 <div class="dashboard-grid">
     <section class="bank-card dashboard-panel" aria-labelledby="lessons-title">
         <div class="dashboard-panel-head"><h2 id="lessons-title">Ближайшие занятия</h2><a href="/teacher/calendar/" class="secondary-button">Расписание</a></div>
         <ul class="dashboard-list">
         {% for lesson in upcoming %}
-            <li><time class="lesson-time">{{ lesson.time }}</time><div><strong>{{ lesson.recipient_name|default:lesson.title }}</strong><small>{% if lesson.recipient_name and lesson.recipient_name != lesson.title %}{{ lesson.title }} · {% endif %}{{ lesson.day }}, {{ lesson.minutes }} мин</small></div><a href="{{ lesson.url }}" class="secondary-button" aria-label="Открыть в календаре: {{ lesson.title }}">Открыть</a></li>
+            <li><time class="dashboard-lesson-when" datetime="{{ lesson.starts_at|date:'c' }}"><small>{{ lesson.day }}</small><b>{{ lesson.time }}</b></time><div><strong>{{ lesson.recipient_name|default:lesson.title }}</strong><small>{% if lesson.recipient_name and lesson.recipient_name != lesson.title %}{{ lesson.title }} · {% endif %}{{ lesson.minutes }} мин</small></div><a href="{{ lesson.url }}" class="secondary-button" aria-label="{% if lesson.has_room %}Открыть урок{% else %}Открыть в календаре{% endif %}: {{ lesson.title }}">{% if lesson.has_room %}Открыть урок{% else %}В календарь{% endif %}</a></li>
         {% empty %}<li class="page-subtitle">На ближайшие две недели занятий нет.</li>{% endfor %}
         </ul>
     </section>
@@ -34,7 +35,6 @@
         </ol>
         {% else %}<p class="page-subtitle">Активность пока недоступна.</p>{% endif %}
         <div class="activity-footer">
-            <strong>{% if pending is not None %}На ручной проверке · {{ pending }}{% else %}Очередь ручной проверки{% endif %}</strong>
             <a class="secondary-button" href="{% url 'teacher-assignments' %}?tab=review">К проверке</a>
         </div>
     </section>

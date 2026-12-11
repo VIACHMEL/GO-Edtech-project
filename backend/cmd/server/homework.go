@@ -47,7 +47,7 @@ func teacherHomework(w http.ResponseWriter, r *http.Request, store *db.DB, sessi
 		sendError(w, db.ErrValidation)
 		return
 	}
-	page, err := store.TeacherHomeworkPage(r.Context(), user.ID, db.HomeworkFilter{StudentID: student, BeforeID: before, Limit: limit, Tab: tab, Sort: query.Get("sort"), Distribution: distribution})
+	page, err := store.TeacherHomeworkPage(r.Context(), user.ID, db.HomeworkFilter{StudentID: student, BeforeID: before, Limit: limit, Tab: tab, Sort: query.Get("sort"), Distribution: distribution, Query: query.Get("q")})
 	if err != nil {
 		sendError(w, err)
 		return

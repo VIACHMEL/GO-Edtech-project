@@ -104,6 +104,10 @@ def google_calendar_page(request):
     for window in data.get("windows") or []:
         window["start"] = parse_datetime(window["start"]).astimezone(zone)
         window["end"] = parse_datetime(window["end"]).astimezone(zone)
+        elapsed = (window["end"].timestamp() - window["start"].timestamp()) // 60
+        window["minutes"] = int(elapsed)
+        window["plan_url"] = month_url("teacher", window["start"].date(), new=1,
+                                       slot=window["start"].strftime("%H:%M"), minutes=min(60, int(elapsed)))
     for lesson in data.get("lessons") or []:
         lesson["start_at"] = parse_datetime(lesson["start_at"]).astimezone(zone)
         lesson["end_at"] = parse_datetime(lesson["end_at"]).astimezone(zone)

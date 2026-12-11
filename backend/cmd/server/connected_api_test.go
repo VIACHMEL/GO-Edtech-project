@@ -58,6 +58,7 @@ func connectedFixture(t *testing.T) *apiFixture {
 			"DELETE FROM attempt_answers WHERE worksheet_id IN (SELECT id FROM worksheets WHERE teacher_id=ANY($1))",
 			"DELETE FROM attempts WHERE worksheet_id IN (SELECT id FROM worksheets WHERE teacher_id=ANY($1))",
 			"DELETE FROM assignments WHERE assigned_by=ANY($1)",
+			"DELETE FROM lessons WHERE teacher_id=ANY($1)",
 			"DELETE FROM worksheets WHERE teacher_id=ANY($1)",
 			"DELETE FROM group_members WHERE group_id IN (SELECT id FROM groups WHERE teacher_id=ANY($1))",
 			"DELETE FROM groups WHERE teacher_id=ANY($1)",
@@ -230,12 +231,13 @@ func TestCardsWorkspaceAndCredentialsHTTP(t *testing.T) {
 	f.json("PUT", settings, teacher, map[string]any{"program": "ОГЭ"}, 200)
 	var card db.StudentCardSettings
 	decoded(t, f.json("GET", settings, teacher, nil, 200), &card)
-	if card.Phone != "123" || card.Note != "private note" || card.Program != "ОГЭ" {
+	if card.Phone != "123" || card.Note != "private note" || card.Program != "ОГЭ" || card.NoteUpdatedAt == nil {
 		t.Fatal(card)
 	}
-	decoded(t, f.json("GET", settings, other, nil, 200), &card)
-	if card != (db.StudentCardSettings{}) {
-		t.Fatal("teacher-specific card leaked", card)
+	var otherCard db.StudentCardSettings
+	decoded(t, f.json("GET", settings, other, nil, 200), &otherCard)
+	if otherCard != (db.StudentCardSettings{}) {
+		t.Fatal("teacher-specific card leaked", otherCard)
 	}
 	f.json("PUT", settings, student, map[string]any{"note": "forbidden"}, 403)
 	f.json("GET", fmt.Sprintf("/teacher/students/%d/settings", f.other.ID), teacher, nil, 404)

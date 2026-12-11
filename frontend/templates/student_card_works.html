@@ -1,4 +1,4 @@
-{% load static %}
+{% load static tz %}
 <link rel="stylesheet" href="{% static 'work-inbox.css' %}?v=2">
 {% if work_status == 'active' and work_agenda_groups %}
 <div class="wa-profile-groups">
@@ -7,4 +7,13 @@
         {% include "work_agenda.html" with agenda=batch.rows profile_works=True grouped=True %}
     </section>
 {% endfor %}</div>
+{% elif work_status == 'completed' and works %}
+<ul class="profile-work-history">
+    {% for work in works %}<li>
+        <div><h3><a href="{{ work.url }}">{{ work.worksheet_title }}</a></h3>{% include "assignment_status.html" %}</div>
+        <div><small>Фактическая сдача</small>{% if work.submitted_date %}<time datetime="{{ work.submitted_date|date:'c' }}">{{ work.submitted_date|localtime|date:"d.m.Y · H:i" }}</time>{% else %}<span>Не сдавалась</span>{% endif %}</div>
+        <div><small>Баллы</small>{% if work.score != None and work.max_score != None and work.result_published_at %}<strong>{{ work.score|floatformat:"-2" }} / {{ work.max_score|floatformat:"-2" }}</strong>{% elif work.attempt_status == 'submitted' %}На проверке{% else %}Нет оценки{% endif %}</div>
+        {% if work.attempt_id and work.attempt_status == 'reviewed' or work.attempt_id and work.attempt_status == 'submitted' %}<a class="text-link" href="{% url 'teacher-review' work.attempt_id %}">{% if work.attempt_status == 'reviewed' %}Результат{% else %}Проверить{% endif %} →</a>{% else %}<a class="text-link" href="{{ work.url }}">Открыть →</a>{% endif %}
+    </li>{% endfor %}
+</ul>
 {% else %}{% include "work_agenda.html" with agenda=works profile_works=True %}{% endif %}

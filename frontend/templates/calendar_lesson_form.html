@@ -9,6 +9,10 @@
             {{ field }}
             {% if field.errors %}<p class="form-notice is-error" role="alert">Откройте актуальную версию занятия.</p>{% endif %}
         {% endfor %}
+        {% if not edit_id %}<div class="planner-mode" role="group" aria-label="Как выбрать время" hidden>
+            <button type="button" class="secondary-button" data-plan-mode="manual" aria-pressed="true">Ввести время</button>
+            <button type="button" class="secondary-button" data-plan-mode="slots" aria-pressed="false">Подобрать окно</button>
+        </div>{% endif %}
         {% for field in lesson_form.visible_fields %}
         <div data-field="{{ field.name }}">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -19,25 +23,29 @@
         <div class="calendar-lesson-options" hidden>
             <label for="lesson-topic">Тема <small>по желанию</small></label>
             <input class="text-input" id="lesson-topic" maxlength="60">
-            <p class="field-hint" data-lesson-duration></p>
+            <label for="lesson-length">Длительность, мин</label><input id="lesson-length" class="text-input" type="number" min="1" step="1" aria-describedby="lesson-length-rule">
+            <p class="field-hint" id="lesson-length-rule" data-lesson-duration></p>
+            <p class="time-overlap" data-time-warning role="status" hidden></p>
+            {% if edit_id %}<dl class="planner-comparison"><div><dt>Сейчас</dt><dd data-before></dd></div><div><dt>После сохранения</dt><dd data-after></dd></div></dl>
+                <p class="field-hint">При смене получателя план материалов до старта будет очищен. Уже экспортированное событие обновится в Google. При переносе будущего урока ученики с включёнными уведомлениями Telegram могут получить сообщение.</p>{% endif %}
             {% if edit_id %}<details><summary class="secondary-button">Перенести на</summary><div class="review-actions">
                 <button type="button" class="secondary-button" data-shift="15">15 мин</button><button type="button" class="secondary-button" data-shift="30">30 мин</button><button type="button" class="secondary-button" data-shift="45">45 мин</button><button type="button" class="secondary-button" data-shift="60">1 час</button><button type="button" class="secondary-button" data-shift="120">2 часа</button><button type="button" class="secondary-button" data-shift="1440">На завтра</button>
             </div></details>{% endif %}
         </div>
-    {% if not edit_id %}<details class="calendar-free-windows" hidden>
-        <summary>Подобрать свободное время</summary><div class="planner-availability">
+    {% if not edit_id %}<section class="calendar-free-windows" hidden>
+        <h3>Свободное время</h3><div class="planner-availability">
         <p class="field-hint">Выберите промежуток. Покажем время без других занятий в этом календаре.</p>
         <div class="calendar-free-fields"><label>С даты<input class="text-input" type="date" data-window-from></label><label>По дату<input class="text-input" type="date" data-window-to></label><label>Не раньше<input class="text-input" type="time" value="16:00" data-window-start></label><label>Не позже<input class="text-input" type="time" value="20:00" data-window-end></label><label>Перерыв между уроками, мин<input class="text-input" type="number" min="0" max="120" value="15" data-window-break></label></div>
         <button type="button" class="secondary-button" data-find-windows>Найти свободное время</button>
         <p class="field-hint" data-windows-status role="status"></p><div class="calendar-window-list" data-windows-list></div>
-    </div></details>{% endif %}
+    </div></section>{% endif %}
         <div class="review-actions planner-actions">
             {% if conflict %}
             <a class="button" href="{{ current_lesson_url }}">Открыть актуальную версию</a>
             {% else %}
             <button class="button" type="submit">{% if edit_id %}Сохранить изменения{% else %}Создать занятие{% endif %}</button>
             {% endif %}
-            <a class="secondary-button" href="{{ cancel_url }}">Отмена</a>
+            <a class="secondary-button" href="{{ cancel_url }}#{% if edit_id %}calendar-period{% else %}calendar-plan-trigger{% endif %}">Отмена</a>
         </div>
     </form>
     {{ lesson_preview|json_script:"calendar-lesson-data" }}
@@ -45,7 +53,7 @@
     <p>Добавьте ученика через приглашение, чтобы запланировать занятие.</p>
     <div class="review-actions">
         <a class="button" href="/teacher/students/">К списку учеников</a>
-        <a class="secondary-button" href="{{ cancel_url }}">Отмена</a>
+        <a class="secondary-button" href="{{ cancel_url }}#{% if edit_id %}calendar-period{% else %}calendar-plan-trigger{% endif %}">Отмена</a>
     </div>
     {% endif %}
 </section>
