@@ -1,0 +1,57 @@
+{% load l10n %}
+<div class="crm-overview-grid">
+    {% include "crm_chart.html" %}
+    <section class="crm-panel crm-hours" aria-labelledby="crm-hours-title">
+        <h2 id="crm-hours-title">{% include "crm_icon.html" with icon="clock" %} Часов в день</h2>
+        <p class="crm-caption">{{ week_range }}. Все уроки календаря, кроме отменённых.</p>
+        <ol>
+            {% for day in crm_week %}<li><a href="{{ day.url }}"><span class="crm-hours-measure"><span class="crm-hours-bar" style="--height:{{ day.height|unlocalize }}%"><strong>{{ day.hours }}</strong></span></span><span class="crm-hours-day">{{ day.label }} <time datetime="{{ day.day|date:'Y-m-d' }}">{{ day.day|date:"d.m" }}</time></span></a></li>{% endfor %}
+        </ol>
+        <p class="crm-week-target">В расписании: <strong>{{ week_total }}</strong>{% if weekly_target %} · цель {{ weekly_target }} в неделю{% endif %}</p>
+    </section>
+</div>
+
+<div class="crm-overview-operations">
+    <section class="crm-panel crm-schedule">
+        <h2>{% include "crm_icon.html" with icon="calendar" %} {{ today_label }}</h2>
+        {% if crm_schedule %}
+        <details class="crm-overview-list"><summary><span>Занятия на сегодня</span><b>{{ crm_schedule|length }}</b></summary>
+            <ul class="crm-agenda">
+            {% for lesson in crm_schedule %}
+                <li><time>{{ lesson.time }}</time>
+                    <a href="{{ lesson.url }}" title="{{ lesson.title }}"><strong>{{ lesson.person }}</strong><small>{{ lesson.display_title }}</small><span class="crm-schedule-open">Открыть урок →</span></a>
+                    <span class="crm-pill" data-tone="{% if lesson.status == 'held' %}green{% elif lesson.status == 'canceled' %}rose{% else %}blue{% endif %}">{{ lesson.status_label }}</span></li>
+            {% endfor %}
+            </ul>
+        </details>{% else %}<p class="crm-overview-quiet">На сегодня занятий нет.</p>{% endif %}
+        <a class="crm-panel-action" href="{{ calendar_add_url }}">{% include "crm_icon.html" with icon="plus" %} Запланировать занятие</a>
+    </section>
+    <section class="crm-panel crm-near-payments">
+        <h2>{% include "crm_icon.html" with icon="card" %} Расчёты с учениками</h2>
+        {% if reminders %}<details class="crm-overview-list"><summary><span>Не оплачено на {{ end|date:"d.m.Y" }}</span><b>{{ reminders|length }}</b></summary>
+            <ul class="crm-forecast crm-due-list">
+                {% for item in reminders %}<li><a href="{{ item.url }}"><strong>{{ item.name }}</strong><b>{{ item.amount }}</b></a></li>{% endfor %}
+            </ul>
+        </details>{% else %}<p class="crm-overview-quiet">Долгов на {{ end|date:"d.m.Y" }} нет.</p>{% endif %}
+        {% if planned_charges %}<details class="crm-overview-list"><summary><span>План занятий · {{ forecast_range }}</span></summary>
+            <p class="crm-caption">Стоимость занятий, не обещанные платежи.</p>
+            <ul class="crm-forecast crm-plan-list">
+                {% for item in planned_charges %}<li><a href="{{ item.url }}"><span><strong>{{ item.name }}</strong><small>Ближайшее {{ item.day|date:"d.m" }}</small></span><b>{{ item.amount }}</b></a></li>{% endfor %}
+            </ul>
+        </details>{% else %}<p class="crm-overview-quiet">План на {{ forecast_range }}: записей нет.</p>{% endif %}
+        <a class="crm-panel-action" href="{{ payments_add_url }}">{% include "crm_icon.html" with icon="plus" %} Добавить оплату</a>
+    </section>
+    <section class="crm-panel crm-people-total">
+        <h2>{% include "crm_icon.html" with icon="users" %} Ученики <span class="crm-overview-count">{{ crm_student_count }}</span></h2>
+        <dl class="crm-overview-roster">
+            <div><dt>Активных</dt><dd>{{ crm_active_count }}</dd></div>
+            <div><dt>На паузе</dt><dd>{{ crm_paused_count }}</dd></div>
+            <div><dt>Новых за период</dt><dd>{{ crm_new_count }}</dd></div>
+        </dl>
+    </section>
+</div>
+
+<section class="crm-finance">
+    <div>{% include "crm_icon.html" with icon="chart" %}<span><h2>Финансовый итог за период</h2><p>{{ start|date:"d.m.Y" }} — {{ end|date:"d.m.Y" }}</p></span></div>
+    <dl>{% for label, value in finance %}<div><dt>{{ label }}</dt><dd{% if forloop.counter == 2 %} class="crm-negative"{% endif %}>{{ value }}</dd></div>{% endfor %}</dl>
+</section>

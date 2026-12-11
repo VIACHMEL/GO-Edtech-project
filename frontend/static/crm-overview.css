@@ -1,0 +1,130 @@
+/* Overview only. Size content, not the viewport: an open list or larger type
+   must be able to make the page taller. */
+.ref-crm-shell.ref-shell .crm-summary {
+    --crm-gap: clamp(8px, .75vw, 14px);
+    gap: var(--crm-gap);
+}
+.crm-summary .crm-overview-grid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+.crm-summary .crm-overview-grid .crm-main-chart { grid-column: auto; }
+.crm-summary .crm-main-chart .crm-plot {
+    height: clamp(84px, 12vh, 132px);
+    min-width: max(100%, calc(4.5em + var(--group-count) * 62px));
+}
+.crm-summary .crm-bucket { white-space: normal; padding-inline: 2px; line-height: 1.15; }
+.crm-summary .crm-plot-scroll { padding-bottom: 22px; }
+.crm-summary .crm-hours ol { gap: clamp(3px,.5vw,9px); margin-top: 5px; }
+.crm-summary .crm-hours li a { display: block; min-height: 0; text-decoration: none; }
+.crm-summary .crm-hours li span { border: 0; padding: 0; font-size: inherit; }
+.crm-summary .crm-hours .crm-hours-measure {
+    display: flex; align-items: flex-end; justify-content: center;
+    box-sizing: content-box; height: clamp(48px, 7vh, 90px); padding-top: 2.2em;
+    border-bottom: 1px solid var(--crm-line);
+}
+.crm-summary .crm-hours .crm-hours-bar {
+    position: relative; display: block; width: 100%; height: var(--height);
+}
+.crm-summary .crm-hours .crm-hours-bar::before {
+    content: ''; display: block; height: 100%; width: min(76%,46px); margin-inline: auto;
+    border-radius: var(--crm-bar-radius); background: var(--crm-chart-1, #52754d);
+}
+/* The text gets the whole weekday column rather than only the bar width. */
+.crm-summary .crm-hours .crm-hours-bar strong {
+    width: 100%; left: 0; bottom: calc(100% + 2px); white-space: normal; text-wrap: balance;
+    font-size: .83em; font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.crm-summary .crm-hours .crm-hours-day { display: block; padding-top: 4px; font-size: .86em; }
+.crm-summary .crm-hours .crm-week-target { margin-top: 6px; padding-top: 5px; }
+.crm-overview-operations {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) minmax(0, .84fr);
+    gap: var(--crm-gap); align-items: start;
+}
+.crm-overview-operations > section { min-width: 0; }
+.crm-overview-operations h2 { margin-bottom: 6px; }
+.crm-overview-list > summary {
+    display: flex; align-items: center; gap: .55em; cursor: pointer; list-style: none;
+    color: var(--crm-text); padding: 4px 0; line-height: 1.25;
+}
+.crm-overview-list > summary::-webkit-details-marker { display:none; }
+.crm-overview-list > summary::after {
+    content: ''; margin-left: auto; border: solid var(--crm-muted); border-width: 0 1.5px 1.5px 0;
+    width: 7px; height: 7px; transform: rotate(45deg); flex-shrink: 0; margin-right: 3px;
+}
+.crm-overview-list[open] > summary::after { transform: rotate(225deg); }
+.crm-overview-list > summary:hover span { text-decoration: underline; }
+.crm-overview-list > summary b, .crm-overview-count {
+    color: var(--crm-green); background: var(--crm-light-green); border-radius: 5px;
+    padding: .08em .46em; font-size: .86em; font-variant-numeric: tabular-nums;
+}
+.crm-overview-list[open] .crm-caption { margin: 3px 0; }
+.crm-summary .crm-agenda li { grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 2px 6px; }
+.crm-summary .crm-agenda time { grid-column: 1/-1; }
+.crm-summary .crm-agenda a, .crm-summary .crm-forecast a { min-width: 0; overflow-wrap: anywhere; }
+.crm-summary .crm-agenda small { overflow: visible; white-space: normal; }
+.crm-summary .crm-agenda .crm-pill { white-space: normal; }
+.crm-overview-quiet { margin: 0; padding: 4px 0; line-height: 1.3; color: var(--crm-muted); }
+.crm-overview-operations .crm-panel-action { font-size: .94em; min-height: 30px; white-space: normal; }
+.crm-overview-count { margin-inline-start: auto; }
+.crm-overview-roster { margin: 0; }
+.crm-overview-roster > div {
+    display: flex; justify-content: space-between; gap: .6em; padding: .23em 0;
+    border-top: 1px solid var(--crm-soft-line);
+}
+.crm-overview-roster dt { color: var(--crm-muted); }
+.crm-overview-roster dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ref-crm-shell.ref-shell .crm-summary .crm-finance {
+    min-height: 58px; grid-template-columns: minmax(0,.95fr) minmax(0,2fr);
+    background: var(--crm-wash); border-radius: 12px;
+}
+.crm-summary .crm-finance dd { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.crm-summary .crm-finance dl > div { min-width:0; }
+.crm-summary .crm-finance > div > .ref-icon { flex: 0 0 36px; width: 36px; height: 36px; padding: 8px; }
+.crm-summary .crm-metrics :is(dt,dd) { overflow-wrap: anywhere; }
+.ref-crm-shell .crm-summary .crm-metrics > div:has(.crm-spark) {
+    grid-template-columns: 19px minmax(0,1fr) minmax(24px, 2.8vw); column-gap: 6px;
+    grid-template-areas: "icon label label" "icon value spark" ". scope scope" ". trend trend";
+}
+.crm-summary .crm-metrics .crm-spark { position: static; grid-area:spark; width:100%; align-self:center; height:22px; }
+@media (min-width: 1100px) and (max-height: 800px) {
+    .ref-crm-shell.ref-shell:has(.crm-summary) { padding-bottom: 14px; }
+    .ref-crm-shell.ref-shell .crm-summary { --crm-gap: 8px; }
+    .ref-crm-shell .crm-summary .crm-panel { padding: 9px 12px; }
+    .ref-crm-shell .crm-summary .crm-metrics > div { row-gap: 2px; padding-block: 7px; min-height: 72px; }
+    .crm-overview-operations .crm-panel-action { padding-block: 4px; }
+}
+@media (max-width: 980px) {
+    .crm-summary .crm-overview-grid { grid-template-columns: minmax(0, 1fr); }
+    .crm-overview-operations { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+    .crm-summary .crm-plot-scroll { padding-bottom: 33px; }
+    .crm-summary .crm-main-chart .crm-plot { min-width: max(100%, calc(4.5em + var(--group-count) * 50px)); }
+    .crm-overview-operations,.ref-crm-shell.ref-shell .crm-summary .crm-finance { grid-template-columns: minmax(0, 1fr); }
+    .crm-summary .crm-overview-list summary { min-height: 40px; }
+    .crm-summary .crm-overview-operations .crm-panel-action { min-height: 40px; }
+    .crm-summary .crm-finance dl > div { padding-inline: 5px; }
+    .ref-crm-shell .crm-summary .crm-metrics > div:has(.crm-spark) {
+        grid-template-columns: 19px minmax(0, 1fr);
+        grid-template-areas:"icon label" "icon value" ". scope" ". trend";
+    }
+}
+
+/* On short laptops the page title, tabs and report period share one toolbar.
+   Reserve their own rows again on narrower (including zoomed) viewports. */
+@media (min-width: 1260px) and (max-height: 800px) {
+    .ref-crm-shell .crm-summary {
+        grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+        column-gap: clamp(12px, 1vw, 22px);
+    }
+    .crm-summary > * { grid-column: 1 / -1; }
+    .crm-summary .crm-header { display: contents; }
+    .crm-summary .crm-header h1 { grid-column: 1; grid-row: 1; margin: 0; }
+    .crm-summary .crm-period { grid-column: 3; grid-row: 1; }
+    .ref-crm-shell .crm-summary .crm-tabs { grid-column: 2; grid-row: 1; gap: 3px; }
+    .ref-crm-shell .crm-summary .crm-tabs a { padding-inline: clamp(7px, .7vw, 13px); gap: 5px; }
+}
+.crm-overview-operations:not(:has(details[open])) { align-items: stretch; }
+.crm-overview-operations:not(:has(details[open])) > section { display: flex; flex-direction: column; }
+.crm-overview-operations:not(:has(details[open])) .crm-panel-action { margin-top:auto; }
+.crm-overview-operations:not(:has(details[open])) :is(.crm-overview-list, .crm-overview-quiet):has(+ .crm-panel-action) { margin-bottom:6px; }

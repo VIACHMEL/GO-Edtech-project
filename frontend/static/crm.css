@@ -564,3 +564,115 @@
         text-align: start;
     }
 }
+
+/* Content, not the length of a surname or category, determines the card width. */
+.crm-students .crm-schedule { container-type: inline-size; }
+.crm-students .crm-agenda a,
+.crm-week-payments .crm-forecast strong,
+.crm-history-header h2, .crm-editor-heading h2, .crm-reminder label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@container (max-width: 25rem) {
+    .crm-students .crm-agenda li:not(.crm-empty) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "time status" "person person";
+        gap: 5px 10px;
+        padding-block: 9px;
+        border-bottom: 1px solid var(--crm-soft-line);
+    }
+    .crm-students .crm-agenda time { grid-area: time; }
+    .crm-students .crm-agenda a { grid-area: person; }
+    .crm-students .crm-agenda .crm-pill { grid-area: status; }
+}
+.crm-week-payments .crm-forecast a {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 9px;
+    padding-block: 7px;
+}
+.crm-week-payments .crm-avatar { align-self: center; }
+.crm-week-payments .crm-forecast strong { color: var(--crm-text); }
+.crm-week-payments .crm-forecast b { color: var(--danger, #a52b25); }
+
+/* The sidebar changes available space independently of viewport breakpoints. */
+.crm:not(.crm-summary) { container: crm-workspace / inline-size; }
+@container crm-workspace (max-width: 46rem) {
+    .ref-crm-shell .crm:not(.crm-summary) .crm-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+/* Give decorative trends a real track rather than drawing over the amount. */
+.ref-crm-shell .crm:not(.crm-summary) .crm-metrics > div:has(.crm-spark) {
+    grid-template-columns: auto minmax(0, 1fr) 2.8rem;
+    grid-template-areas: "icon label label" "icon value spark" ". scope scope" ". trend trend";
+}
+.crm:not(.crm-summary) .crm-metrics .crm-spark {
+    grid-area: spark;
+    position: static;
+    width: 100%;
+    height: 1.15rem;
+    align-self: center;
+}
+@media (max-width: 1150px) {
+    .ref-crm-shell .crm:not(.crm-summary) .crm-metrics > div,
+    .ref-crm-shell .crm:not(.crm-summary) .crm-metrics > div:has(.crm-spark) {
+        grid-template-columns: 1.15rem minmax(0, 1fr);
+        grid-template-areas: "icon label" "value value" "scope scope" "trend trend";
+    }
+    .crm:not(.crm-summary) .crm-metrics .crm-spark { display: none; }
+}
+
+/* Imported categories and free-form notes may contain a long unbroken word. */
+.crm-expense-toolbar nav { min-width: 0; max-width: 100%; }
+.crm-expense-toolbar nav .crm-control, .crm-event-list .crm-table .crm-pill {
+    max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
+.crm-expense-toolbar nav .crm-control { text-align: start; }
+.crm-expense-toolbar .ref-icon, .crm-event-list .crm-pill .ref-icon { flex-shrink: 0; }
+.crm-event-list .crm-table td { min-width: 0; overflow-wrap: anywhere; }
+.crm-method .ref-icon { width: 1em; height: 1em; vertical-align: -.12em; }
+.crm-event-list .crm-export-note { padding: 10px 13px; overflow-wrap: anywhere; }
+.crm:not(.crm-summary) .crm-chart-legend li { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.crm:not(.crm-summary) .crm-chart-legend i { flex: 0 0 .9em; }
+.crm-budget dl div, .crm-budget-left, .crm-edit-actions { flex-wrap: wrap; }
+.crm-budget-left strong { margin-inline-start: auto; }
+
+/* Rows become cards before the date, amount and comment fight for one column. */
+@container (max-width: 760px) {
+    .ref-crm-shell .crm .crm-event-list tbody tr[data-filter-row] td[data-event-label="Действия"] {
+        display: flex; justify-content: flex-end; align-items: center;
+        border-top: 1px solid var(--crm-soft-line); margin-top: 5px;
+    }
+    .crm-event-list .crm-inline-action, .crm-event-list .crm-row-menu summary {
+        display: inline-flex; min-width: 40px; min-height: 40px;
+        align-items: center; justify-content: center;
+    }
+    .crm-event-list td[data-event-label] > span { min-width: 0; max-width: 100%; }
+}
+
+/* A menu can extend below a short register (even one with just one entry).
+   Enable visible overflow only while it is open; keep table scrolling otherwise. */
+.ref-crm-shell .crm .crm-records:has(.crm-dropdown[open]),
+.ref-crm-shell .crm .crm-table:has(.crm-row-menu[open]) { overflow: visible; }
+.ref-crm-shell .crm .crm-table:has(.crm-row-menu[open]) { min-height: 0; }
+.crm-table .crm-row-menu .crm-popup {
+    min-width: min(11rem, calc(100vw - 5rem));
+    max-width: min(17rem, calc(100vw - 5rem));
+}
+.crm-table .crm-popup a { white-space: normal; overflow-wrap: anywhere; }
+.crm-dialog {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+}
+/* Date ranges and their state ("in progress"/"upcoming") share a bucket.
+   Keep the full label below the plot, even at narrow widths or larger type. */
+.crm:not(.crm-summary) .crm-bucket {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+    padding-inline: 2px;
+}
+.crm:not(.crm-summary) .crm-plot-scroll { padding-bottom: calc(3em + 6px); }
+.crm:not(.crm-summary) .crm-main-chart:has(.crm-bucket small) .crm-plot { margin-bottom: 0; }

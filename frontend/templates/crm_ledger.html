@@ -35,7 +35,7 @@
                 <tr data-filter-row data-crm-date="{{ entry.occurred_on }}">
                     <td data-event-label="Дата">{{ entry.date_label }}</td><td data-event-label="Категория"><span class="crm-pill" data-category="{{ entry.icon }}">{% include "crm_icon.html" with icon=entry.icon %} {{ entry.category }}</span></td>
                     <td data-event-label="Описание">{{ entry.note|default:"—" }}</td><td data-event-label="Сумма" class="crm-money">{{ entry.amount }}</td>
-                    <td data-event-label="Способ оплаты">{% if entry.payment_method %}{% include "crm_icon.html" with icon="card" %} {{ entry.payment_method }}{% else %}—{% endif %}</td>
+                    <td data-event-label="Способ оплаты">{% if entry.payment_method %}<span class="crm-method">{% include "crm_icon.html" with icon="card" %} {{ entry.payment_method }}</span>{% else %}—{% endif %}</td>
                     <td data-event-label="Назначение">{% if entry.purpose %}<span class="crm-pill" data-tone="plain">{{ entry.purpose }}</span>{% else %}—{% endif %}</td>
                     <td data-event-label="Действия"><a class="crm-inline-action" href="{{ entry.edit_url }}" aria-label="Изменить расход за {{ entry.date_label }}">{% include "crm_icon.html" with icon="edit" %}</a>
                         <details class="crm-row-menu crm-dropdown"><summary aria-label="Действия с расходом за {{ entry.date_label }}">{% include "crm_icon.html" with icon="more" %}</summary>
