@@ -1,0 +1,12 @@
+<figure class="review-quote" data-reveal="group">
+    <span class="quote-mark" aria-hidden="true">«</span>
+    <blockquote>{{ review.quote }}</blockquote>
+    <figcaption class="quote-caption">
+        {% if review_preview %}
+            <span class="quote-preview">Пример отзыва</span>
+        {% else %}
+            <span class="quote-author">{{ review.name }}{% if review.subject %} · {{ review.subject }}{% endif %}</span>
+        {% endif %}
+        <span>{{ review.feature }}</span>
+    </figcaption>
+</figure>
