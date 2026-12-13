@@ -103,7 +103,7 @@ func (m *resetMailer) send(ctx context.Context, email, token string) error {
 	link := *m.baseURL
 	link.Fragment = "token=" + token
 	message := "From: " + m.from.String() + "\r\nTo: " + email + "\r\n" +
-		"Subject: " + mime.BEncoding.Encode("UTF-8", "GO EdTech — восстановление пароля") + "\r\n" +
+		"Subject: " + mime.BEncoding.Encode("UTF-8", "Lentium — восстановление пароля") + "\r\n" +
 		"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" +
 		"Для восстановления пароля откройте ссылку:\r\n" + link.String() + "\r\n\r\n" +
 		"Ссылка действует 30 минут. Если вы не запрашивали восстановление, проигнорируйте письмо.\r\n"

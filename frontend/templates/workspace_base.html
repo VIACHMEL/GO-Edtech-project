@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ page_title }} · GO</title>
+    <title>{{ page_title }} · Lentium</title>
     {% include "appearance_head.html" %}
     {% block extra_head %}{% endblock %}
     {% if student_card or active_page == 'crm' or active_page == 'assignments' or active_page == 'reviews' or active_page == 'worksheets' or active_page == 'journal' or active_page == 'statistics' and profile.role == 'student' %}
@@ -17,9 +17,9 @@
     <a class="skip-link" href="#main">Перейти к содержимому</a>
     <div class="workspace">
         <aside id="cabinet-sidebar" class="sidebar">
-            <a class="brand" href="{% if workspace_home %}{{ workspace_home }}{% elif profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}" aria-label="GO — главная кабинета">
-                <span class="brand-symbol">GO</span>
-                <span class="brand-name">GO EdTech</span>
+            <a class="brand" href="{% if workspace_home %}{{ workspace_home }}{% elif profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}" aria-label="Lentium — главная кабинета">
+                {% include "brand_mark.html" %}
+                <span class="brand-name">Lentium</span>
             </a>
             <p class="cabinet-label">{% if profile.role == 'student' %}Кабинет ученика{% else %}Кабинет преподавателя{% endif %}</p>
 
@@ -36,7 +36,7 @@
 
         <div class="page">
             <header class="topbar">
-                <a class="auth-brand mobile-brand" href="{% if profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
+                <a class="auth-brand mobile-brand" href="{% if profile.role == 'student' %}/student/{% else %}/teacher/{% endif %}">{% include "brand_mark.html" %} Lentium</a>
                 <span class="desktop-crumb">{% if profile.role == 'student' %}Кабинет ученика{% else %}{{ workspace_label|default:"Кабинет преподавателя" }}{% endif %} <span class="breadcrumb-separator" aria-hidden="true">/</span> <span class="topbar-current">{% block breadcrumb_current %}{{ page_title }}{% endblock %}</span></span>
                 <div class="topbar-actions">
                     {% include "appearance_picker.html" %}

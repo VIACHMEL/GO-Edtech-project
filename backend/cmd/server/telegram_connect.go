@@ -43,7 +43,7 @@ func (a *accountAPI) notifyLesson(teacher int64, lesson db.Lesson, moved bool) {
 		if lessonLocation != nil {
 			instant, zone = instant.In(lessonLocation), "МСК"
 		}
-		text := fmt.Sprintf("%s в GO EdTech: %s. Начало: %s (%s).", label, lesson.Title, instant.Format("02.01.2006 15:04"), zone)
+		text := fmt.Sprintf("%s в Lentium: %s. Начало: %s (%s).", label, lesson.Title, instant.Format("02.01.2006 15:04"), zone)
 		for _, chat := range recipients {
 			if ctx.Err() != nil {
 				break
@@ -198,7 +198,7 @@ func (a *accountAPI) pollTelegramConnections(ctx context.Context) {
 			if linked {
 				_ = a.telegram.call(ctx, "sendMessage", map[string]any{
 					"chat_id": update.Message.Chat.ID,
-					"text":    "Telegram подключён к GO EdTech. Включите напоминания в настройках кабинета.",
+					"text":    "Telegram подключён к Lentium. Включите напоминания в настройках кабинета.",
 				}, nil)
 			}
 		}

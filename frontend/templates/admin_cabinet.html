@@ -4,14 +4,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title|default:"Администратор" }} · GO EdTech</title>
+    <title>{{ title|default:"Администратор" }} · Lentium</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'admin_cabinet.css' %}?v=6">
+    <link rel="stylesheet" href="{% static 'admin_cabinet.css' %}?v=7">
 </head>
 <body class="admin-body">
     <a class="skip-link" href="#main">Перейти к содержимому</a>
     <header class="admin-header">
-        <a class="brand" href="{% url 'admin-overview' %}" aria-label="Администрирование · обзор"><span class="brand-symbol">GO</span><span class="admin-brand-name">Администрирование</span></a>
+        <a class="brand" href="{% url 'admin-overview' %}" aria-label="Lentium · Администрирование · обзор">
+            {% include "brand_mark.html" %}
+            <span class="admin-brand-name"><strong>Lentium</strong><span class="admin-brand-section"> · Администрирование</span></span>
+        </a>
         <div class="admin-header-actions">
             {% include "appearance_picker.html" %}
             <form method="post" action="{% url 'admin-logout' %}">{% csrf_token %}<button class="secondary-button">Выйти</button></form>

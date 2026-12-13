@@ -186,7 +186,7 @@ ul { padding: 0; margin: 0; list-style: none; }
     overflow-y: auto;
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; min-height: 36px; }
-.brand-symbol { display: grid; place-items: center; width: 32px; height: 32px; background: var(--accent); color: var(--on-accent); border-radius: 6px; font-size: 13px; font-weight: 750; letter-spacing: -.04em; }
+.brand-symbol { display: block; flex: none; width: 32px; height: 32px; border-radius: 8px; }
 .brand-name { font-size: 14px; font-weight: 650; }
 .navigation { display: grid; gap: 3px; margin-top: 24px; }
 .nav-link { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 7px 11px; color: var(--nav-secondary); border-radius: 6px; font-size: 14px; transition: background 110ms ease-out, color 110ms ease-out; }

@@ -259,7 +259,7 @@ func (a *accountAPI) handleTelegramLoginUpdate(ctx context.Context, u telegramUp
 	if !valid || !a.telegramLogins.open(ticket, m.Chat.ID, expires, now) {
 		return true
 	}
-	prompt := "Вход в GO EdTech. Сверьте метку с открытой у вас страницей: " + loginLabel(ticket) +
+	prompt := "Вход в Lentium. Сверьте метку с открытой у вас страницей: " + loginLabel(ticket) +
 		". Подтверждайте только вход, который начали сами. Если ссылку прислали, нажмите «Отмена»."
 	_ = a.telegram.call(ctx, "sendMessage", map[string]any{
 		"chat_id": m.Chat.ID, "text": prompt, "protect_content": true,

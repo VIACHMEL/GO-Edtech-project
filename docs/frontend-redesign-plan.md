@@ -1,4 +1,4 @@
-# План завершения фронтенда GO EdTech
+# План завершения фронтенда Lentium
 
 Объём MVP сверён с `main` на GitHub по коммиту `54f98f1`. Рабочая ветка фронтенда — `frontend-redesign`. [Изменение плана](https://github.com/VIACHMEL/GO-Edtech-project/commit/54f98f10cf260a65500d54f6b3310133492bd62e), [состав MVP](https://github.com/VIACHMEL/GO-Edtech-project/blob/54f98f10cf260a65500d54f6b3310133492bd62e/docs/mvp.md), [дорожная карта](https://github.com/VIACHMEL/GO-Edtech-project/blob/54f98f10cf260a65500d54f6b3310133492bd62e/docs/roadmap.md)
 

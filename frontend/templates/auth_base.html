@@ -4,14 +4,14 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}{% endblock %} · GO EdTech</title>
+    <title>{% block title %}{% endblock %} · Lentium</title>
     {% include "appearance_head.html" %}
     <script src="{% static 'auth.js' %}?v=3" defer></script>
 </head>
 <body class="auth-page">
     <a class="skip-link" href="#main">Перейти к форме</a>
     <header class="auth-header">
-        <a class="auth-brand" href="/" aria-label="GO EdTech · На главную"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
+        <a class="auth-brand" href="/" aria-label="Lentium · На главную">{% include "brand_mark.html" %} Lentium</a>
         <div class="auth-header-actions">{% include "appearance_picker.html" %}<a class="text-link" href="/">На главную</a></div>
     </header>
     <main class="auth-shell" id="main" tabindex="-1">

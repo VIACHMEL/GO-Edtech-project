@@ -6,6 +6,16 @@ from django.test import SimpleTestCase, override_settings
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class AppearanceTests(SimpleTestCase):
+    def assert_lentium_brand(self, response):
+        self.assertContains(response, "Lentium")
+        self.assertContains(response, 'href="/static/lentium-mark.png"')
+        self.assertContains(response, 'src="/static/lentium-mark.png"')
+
+    def test_public_pages_use_lentium_logo_and_icon(self):
+        for path in ("/", "/login/", "/register/", "/admin/login/"):
+            with self.subTest(path=path):
+                self.assert_lentium_brand(self.client.get(path))
+
     def assert_theme_picker(self, response):
         self.assertContains(response, 'data-theme-picker')
         self.assertContains(response, '<option value="cobalt">Кобальт</option>', html=True)
@@ -37,6 +47,8 @@ class AppearanceTests(SimpleTestCase):
               patch("pages.stat", return_value=SimpleNamespace(st_mtime_ns=12345))):
             response = self.client.get("/solve/?attempt=12")
         self.assert_theme_picker(response)
+        self.assertContains(response, "<title>Тренировка · Lentium</title>")
+        self.assertContains(response, 'href="/static/lentium-mark.png"')
         self.assertContains(response, 'id="solve-answer"', count=1)
         self.assertContains(response, 'aria-controls="solve-reader solve-board-panel"')
         self.assertContains(response, "Исходное условие")
@@ -62,6 +74,7 @@ class AppearanceTests(SimpleTestCase):
 
                 with patch("backend_client.get_json", side_effect=api):
                     response = self.client.get(f"/{role}/")
+                self.assert_lentium_brand(response)
                 self.assertContains(response, f'href="{href}"')
                 self.assertContains(response, action)
                 self.assertContains(response, 'aria-current="page"', count=2)

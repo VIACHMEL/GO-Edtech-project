@@ -44,7 +44,7 @@ class HistoryTests(SimpleTestCase):
         self.assertContains(response, 'value="50" aria-label="Доля набранных баллов"')
         self.assertContains(response, '?from=2026-11-29&amp;to=2026-11-29&amp;stat_view=topics')
         self.assertContains(response, '?from=2026-11-29&amp;to=2026-11-29&amp;stat_view=works&amp;cursor=even-older')
-        self.assertContains(response, 'href="/student/" aria-label="GO — главная кабинета"')
+        self.assertContains(response, 'href="/student/" aria-label="Lentium — главная кабинета"')
         self.assertContains(response, 'href="?stat_view=works&amp;period=all">За всё время</a>')
         self.assertEqual(api.call_count, 2)
 

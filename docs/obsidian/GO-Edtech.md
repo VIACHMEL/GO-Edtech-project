@@ -1,5 +1,5 @@
 ---
-title: GO-Edtech — карта проекта и состояние интеграций
+title: Lentium — карта проекта и состояние интеграций
 tags:
   - go-edtech
   - architecture
@@ -10,7 +10,7 @@ snapshot_commit: 00b2df228b3586b6d1dc566b315e5ef1c049f53c
 snapshot_revision: рабочее дерево с дополнениями handoff 01.12.2026
 ---
 
-# GO-Edtech
+# Lentium
 
 [[GO-Edtech.canvas|Открыть визуальную карту]]
 
