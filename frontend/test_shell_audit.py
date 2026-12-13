@@ -14,6 +14,8 @@ class ShellAuditTests(SimpleTestCase):
         homepage = self.client.get("/")
         for copy in ("Меня пригласил преподаватель", "Я новый преподаватель", "Пример задания"):
             self.assertContains(homepage, copy)
+        self.assertContains(homepage, 'href="/register/?role=teacher"')
+        self.assertContains(homepage, 'href="/login/?invite=1"')
         self.assertNotContains(self.client.get("/register/"), " checked")
         teacher = self.client.get("/register/?role=teacher")
         self.assertContains(teacher, 'value="teacher" checked')
@@ -22,6 +24,18 @@ class ShellAuditTests(SimpleTestCase):
             self.assertContains(response, "Выберите роль", status_code=400)
             self.assertContains(response, 'value="Анна"', status_code=400)
             api.assert_not_called()
+
+    @patch("pages.LANDING_REVIEWS", ())
+    def test_sample_reviews_are_only_shown_in_opt_in_local_preview(self):
+        for debug, preview in ((False, False), (False, True), (True, False)):
+            with self.settings(DEBUG=debug, LANDING_REVIEW_PREVIEW=preview):
+                self.assertNotContains(self.client.get("/"), 'class="review-quote"')
+        with self.settings(DEBUG=True, LANDING_REVIEW_PREVIEW=True):
+            self.assertContains(self.client.get("/"), "Пример отзыва")
+            with patch("pages.LANDING_REVIEWS", ({"name": "Анна", "quote": "Удобно."},)):
+                page = self.client.get("/")
+                self.assertContains(page, "Удобно.")
+                self.assertNotContains(page, "Пример отзыва")
 
     @patch("backend_client.get_json")
     def test_only_authenticated_invitee_reaches_code(self, api):

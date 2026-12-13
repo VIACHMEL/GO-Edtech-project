@@ -4,81 +4,302 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>GO EdTech · Задания, уроки и прогресс</title>
-    {% include "appearance_head.html" %}
+    <meta name="description" content="Lentium для репетиторов. Банк заданий ОГЭ и ЕГЭ, уроки с совместной доской, проверка работ и учёт оплат.">
+    <title>Lentium · Платформа для репетиторов</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'lentium-mark.png' %}">
+    <link rel="stylesheet" href="{% static 'landing.css' %}">
+    <script defer src="{% static 'landing.js' %}"></script>
 </head>
-<body class="landing-page pdf-landing">
+<body>
     <a class="skip-link" href="#main">Перейти к содержимому</a>
-    <header class="landing-header">
-        <a class="auth-brand" href="/"><span class="brand-symbol" aria-hidden="true">GO</span> GO EdTech</a>
-        <nav aria-label="О платформе">
-            <a href="#possibilities">Возможности</a><a href="#teachers">Преподавателям</a><a href="#students">Ученикам</a>
+    <header class="site-header wrap">
+        <a class="brand" href="/"><img class="brand-mark" src="{% static 'lentium-mark.png' %}" width="40" height="40" alt=""> Lentium</a>
+        <nav class="site-nav" aria-label="На странице">
+            <a href="#lesson-flow">Как проходит урок</a>
+            <a href="#bank">Возможности</a>
+            <a href="#faq">Вопросы</a>
         </nav>
-        <div class="auth-header-actions">
-            <a class="text-link" href="/login/">Вход</a>
-        </div>
+        <a class="login" href="/login/">Войти</a>
     </header>
-    <main class="landing-main pdf-main" id="main" tabindex="-1">
-        <section class="landing-hero pdf-hero" aria-labelledby="landing-title">
-            <div class="landing-intro">
-                <p class="landing-exams">ОГЭ и ЕГЭ · математика и информатика</p>
-                <h1 id="landing-title"><span class="landing-desktop-title">Задания, уроки<br> и прогресс</span><span class="landing-mobile-title">Подготовка к ОГЭ и ЕГЭ</span></h1>
-                <p class="landing-kicker">Для репетиторов и учеников</p>
-                <p class="landing-summary">Собирайте варианты, разбирайте задачи на доске и следите за домашними работами в одном кабинете.</p>
-                <div class="entry-actions">
-                    <a class="button landing-dark-button" href="/login/">Войти в кабинет</a>
-                    <div class="entry-paths"><a class="text-link" href="/register/?role=teacher">Я новый преподаватель</a>
-                        <a class="text-link" href="/login/?invite=1">Меня пригласил преподаватель</a></div>
-                </div>
-            </div>
-            <div class="demo-stage" aria-label="Пример решения задачи на платформе">
-                <div class="demo-lesson">
-                    <div class="demo-lesson-head"><strong>Пример задания</strong><small>ОГЭ · Математика · № 11</small></div>
-                    <div class="demo-lesson-content">
-                        <div>
-                            <h2>График функции</h2>
-                            <p>На рисунке изображён график. Найдите значение функции при x = 1.</p>
-                            <img src="{% static 'images/landing-function.png' %}" width="112" height="66" alt="Парабола на координатной сетке">
-                        </div>
-                        <div class="demo-board"><strong>Доска</strong><p>x = 1 <span>y = −2</span></p></div>
+
+    <main id="main" tabindex="-1">
+        <section class="hero-shell" aria-labelledby="hero-title">
+            <div class="hero-field" aria-hidden="true"></div>
+            <div class="hero wrap">
+                <div class="hero-intro" data-reveal="group">
+                    <h1 id="hero-title">Все инструменты репетитора в одном месте</h1>
+                    <p class="hero-lead">Подбирайте задания ОГЭ и ЕГЭ, проводите уроки на доске, проверяйте работы и ведите учёт оплат.</p>
+                    <div class="hero-actions">
+                        <a class="button button-dark" href="/register/?role=teacher">Я новый преподаватель</a>
+                        <a class="button button-outline" href="#lesson-flow">Как проходит урок</a>
                     </div>
-                    <span class="demo-saved">Ответ сохранён</span>
+                    <a class="invite-link" href="/login/?invite=1">Меня пригласил преподаватель</a>
+                </div>
+
+                <figure class="hero-scene" data-scene role="img" aria-label="Пример задания ОГЭ. На доске по графику нашли значение функции при x = 1. Ответ −2 сохранён.">
+                    <div class="hero-glow" aria-hidden="true"></div>
+                    <div class="hero-orbit" aria-hidden="true"></div>
+                    <div class="preview-board" aria-hidden="true">
+                        <div class="preview-head">
+                            <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l4-4 4 4M7 13l3-3 3 2 4-4"/></svg></span>
+                            <strong>Доска решения</strong>
+                        </div>
+                        <div class="preview-canvas">
+                            <svg class="plot" viewBox="0 0 400 238" fill="none">
+                                <defs><pattern id="hero-grid" x="8" y="8" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M0 32V0H32" stroke="#DFD3C2" stroke-width="1"/></pattern></defs>
+                                <rect width="400" height="238" fill="#FDFBF6"/>
+                                <rect width="400" height="238" fill="url(#hero-grid)" />
+                                <path class="axis" d="M16 104H382m-7-5 7 5-7 5M200 222V17m-5 7 5-7 5 7"/>
+                                <g class="axis-label" fill="currentColor"><text x="177" y="123">0</text><text x="366" y="124">x</text><text x="211" y="29">y</text></g>
+                                <path class="hero-curve" d="M110 52Q232 284 354 52" pathLength="1"/>
+                                <g class="hero-marker">
+                                    <path class="guide" d="M200 168h32v-64"/>
+                                    <circle cx="232" cy="168" r="7" fill="#F4C455" stroke="#252B24" stroke-width="2"/>
+                                    <text class="point-label" x="246" y="192">y = −2</text>
+                                    <text class="axis-label" x="224" y="96">1</text>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="preview-task" aria-hidden="true">
+                        <span class="task-badge">Задание № 11</span>
+                        <p>Найдите значение функции<br>при <strong>x = 1</strong>.</p>
+                    </div>
+                    <div class="preview-saved" aria-hidden="true">
+                        <span class="save-check">✓</span><strong>Ответ сохранён</strong>
+                    </div>
+                </figure>
+            </div>
+        </section>
+
+        {% if reviews %}
+        <aside class="featured-review" aria-label="{% if review_preview %}Пример отзыва{% else %}Отзыв преподавателя{% endif %}">
+            <div class="wrap featured-review-inner">
+                {% include "landing_review.html" with review=reviews.0 %}
+            </div>
+        </aside>
+        {% endif %}
+
+        <section class="lesson-flow" id="lesson-flow" aria-labelledby="lesson-flow-title">
+            <div class="wrap">
+                <h2 id="lesson-flow-title" data-reveal="text">Как проходит урок</h2>
+                <ol class="lesson-steps" role="list">
+                    <li>
+                        <a class="lesson-step" href="#builder" data-reveal="group">
+                            <svg class="lesson-step-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+                                <rect x="12" y="8" width="25" height="32" rx="4" stroke="currentColor" stroke-width="2.2"/>
+                                <path d="M8 34V13m11 4h11m-11 7h11m-11 7h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                            </svg>
+                            <h3>Соберите вариант</h3>
+                            <span class="lesson-step-arrow" aria-hidden="true">↘</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="lesson-step" href="#homework" data-reveal="group">
+                            <svg class="lesson-step-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+                                <rect x="6" y="7" width="28" height="23" rx="4" stroke="currentColor" stroke-width="2.2"/>
+                                <path d="m11 23 6-6 5 3 7-7m10 2c2 0 3 2 3 4v17c0 2-2 4-4 4H17c-2 0-4-2-4-4v-1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <h3>Ведите учеников параллельно</h3>
+                            <span class="lesson-step-arrow" aria-hidden="true">↘</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="lesson-step" href="#review" data-reveal="group">
+                            <svg class="lesson-step-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+                                <circle cx="24" cy="24" r="17" stroke="currentColor" stroke-width="2.2"/>
+                                <path d="m16 24 5 5 11-11" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <h3>Проверьте работу</h3>
+                            <span class="lesson-step-arrow" aria-hidden="true">↘</span>
+                        </a>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        {% if reviews|length > 1 %}
+        <section class="review-section" aria-labelledby="review-section-title">
+            <div class="wrap">
+                <h2 id="review-section-title" data-reveal="text">Как репетиторы используют <span>Lentium</span></h2>
+                <div class="quote-grid">
+                    {% for review in reviews|slice:"1:4" %}
+                        {% include "landing_review.html" %}
+                    {% endfor %}
                 </div>
             </div>
         </section>
-        <section class="landing-features pdf-features" aria-label="Что есть на платформе">
-            <dl>
-                <div><dt>Банк заданий</dt><dd>Соберите вариант по номерам и сложности.</dd></div>
-                <div><dt>Доска</dt><dd>Читайте условие и решайте рядом.</dd></div>
-                <div><dt>Домашние работы</dt><dd>Назначайте и отслеживайте выполнение.</dd></div>
-            </dl>
+        {% endif %}
+
+        <nav class="feature-nav wrap" aria-label="Возможности платформы">
+            <a href="#bank">Банк задач</a>
+            <a href="#builder">Конструктор</a>
+            <a href="#lessons">Уроки</a>
+            <a href="#board">Доска</a>
+            <a href="#homework">Параллельные занятия</a>
+            <a href="#review">Проверка</a>
+            <a href="#crm">CRM</a>
+            <a href="#roles">Кабинет ученика</a>
+        </nav>
+
+        <section class="feature feature-bank" id="bank" aria-labelledby="bank-title">
+            <div class="wrap feature-layout">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="bank-title">Подберите задания под тему урока</h2>
+                    <p>Находите задачи ОГЭ и ЕГЭ по номеру и типу, чтобы быстро собрать тренировку для ученика.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/bank-mobile.webp' %}" width="742" height="378">
+                        <img src="{% static 'landing-screens/bank.webp' %}" width="1381" height="480"
+                            alt="Банк задач Lentium с заданием о треугольнике, добавленным в вариант." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
         </section>
-        <section class="pdf-feature-section" id="possibilities" aria-labelledby="features-title">
-            <h2 id="features-title">От подготовки к уроку до проверки</h2>
-            <article class="landing-chapter" id="teachers">
-                <div><h3>Соберите вариант к занятию</h3><p>Выберите экзамен, номера и сложность. Соберите работу из банка или подберите задания автоматически.</p></div>
-                <div class="landing-preview" aria-label="Пример банка заданий">
-                    <div class="landing-preview-head"><strong>Банк заданий</strong><span>ЕГЭ · Информатика</span></div>
-                    <ul><li><strong>№ 2. Таблицы истинности</strong><span>Базовый</span></li><li><strong>№ 8. Комбинаторика</strong><span>Средний</span></li><li><strong>№ 14. Системы счисления</strong><span>Сложный</span></li></ul>
+
+        <section class="feature feature-build theme-dark" id="builder" aria-labelledby="builder-title">
+            <div class="wrap feature-layout feature-reversed">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="builder-title">Собирайте свои варианты</h2>
+                    <p>Выбирайте задания из банка и сохраняйте варианты, чтобы выдавать их на уроке или на дом.</p>
                 </div>
-            </article>
-            <article class="landing-chapter" id="students">
-                <div><h3>Решайте рядом с условием</h3><p>Разбирайте графики и схемы на доске, сохраняйте ответы и прикладывайте фото решения.</p></div>
-                <div class="landing-preview" aria-label="Пример условия и доски">
-                    <div class="landing-preview-head"><strong>График функции</strong><span>ОГЭ · Математика</span></div>
-                    <div class="landing-preview-board"><img src="{% static 'images/landing-function.png' %}" width="112" height="66" alt="График параболы"><div class="demo-board">x = 1<br>y = −2</div></div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/builder-mobile.webp' %}" width="742" height="972">
+                        <img src="{% static 'landing-screens/builder.webp' %}" width="1381" height="1092"
+                            alt="Конструктор Lentium. В варианте «Геометрия ОГЭ» собраны задания из банка." loading="lazy" decoding="async">
+                    </picture>
                 </div>
-            </article>
-            <article class="landing-chapter">
-                <div><h3>Проверьте работу и верните комментарий</h3><p>Откройте ответ ученика, поставьте балл и опубликуйте разбор. Результат появится в кабинете ученика.</p></div>
-                <div class="landing-preview" aria-label="Пример проверки работы">
-                    <div class="landing-preview-head"><strong>Проверка работы</strong><span>Задание 11</span></div>
-                    <ul><li><strong>Ответ ученика</strong><span>−2</span></li><li><strong>Оценка</strong><span class="grading-status is-correct">1 из 1</span></li><li><strong>Комментарий</strong><span>Верно прочитано значение по графику.</span></li></ul>
-                </div>
-            </article>
-            <div class="landing-chapter-cta"><a class="button" href="/register/">Создать аккаунт</a></div>
+            </div>
         </section>
-        <footer><strong>GO EdTech</strong><a class="text-link" href="/login/">Войти в кабинет</a></footer>
+
+        <section class="feature feature-lessons" id="lessons" aria-labelledby="lessons-title">
+            <div class="wrap feature-layout">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="lessons-title">К началу урока всё под рукой</h2>
+                    <p>Прикрепите вариант к уроку в календаре и откройте задачи, ответы и доску из карточки занятия.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/lessons-mobile.webp' %}" width="742" height="592">
+                        <img src="{% static 'landing-screens/lessons.webp' %}" width="1381" height="601"
+                            alt="Календарь Lentium с запланированным уроком по геометрии." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
+        </section>
+
+        <section class="feature feature-board" id="board" aria-labelledby="board-title">
+            <div class="wrap feature-layout feature-reversed">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="board-title">Решайте задачи вместе на одной доске</h2>
+                    <p>Преподаватель и ученик одновременно пишут, рисуют и видят изменения друг друга в реальном времени.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/board-mobile.webp' %}" width="740" height="864">
+                        <img src="{% static 'landing-screens/board.webp' %}" width="1164" height="942"
+                            alt="Решение задачи о прямоугольном треугольнике в редакторе доски Lentium." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
+        </section>
+
+        <section class="feature feature-groups theme-dark" id="homework" aria-labelledby="homework-title">
+            <div class="wrap feature-layout">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="homework-title">Ведите несколько учеников одновременно</h2>
+                    <p>Пока ученики решают, переключайтесь между их работами и помогайте каждому на его доске.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/homework-mobile.webp' %}" width="742" height="394">
+                        <img src="{% static 'landing-screens/homework.webp' %}" width="932" height="250"
+                            alt="Урок в Lentium с отдельными досками двух учеников." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
+        </section>
+
+        <section class="feature feature-review" id="review" aria-labelledby="review-title">
+            <div class="wrap feature-layout feature-reversed">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="review-title">Тратьте меньше времени на проверку</h2>
+                    <p>Сверьте автоматические баллы, оцените вторую часть и опубликуйте результат с комментариями.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/review-mobile.webp' %}" width="674" height="370">
+                        <img src="{% static 'landing-screens/review.webp' %}" width="1381" height="680"
+                            alt="Оценки и комментарий преподавателя на экране проверки работы в Lentium." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
+        </section>
+
+        <section class="feature feature-crm" id="crm" aria-labelledby="crm-title">
+            <div class="wrap feature-layout feature-reversed">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="crm-title">Сколько приносят занятия</h2>
+                    <p>Сверяйте проведённые часы, оплаты, расходы и остаток к оплате по каждому ученику.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/crm-mobile.webp' %}" width="742" height="526">
+                        <img src="{% static 'landing-screens/crm.webp' %}" width="977" height="409"
+                            alt="График выручки и прибыли в CRM Lentium." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
+        </section>
+
+        <section class="feature feature-student" id="roles" aria-labelledby="roles-title">
+            <div class="wrap feature-layout">
+                <div class="feature-copy" data-reveal="group">
+                    <h2 id="roles-title">Ученик знает, что делать дальше</h2>
+                    <p>Пригласите ученика в Lentium. В кабинете он увидит ближайший урок, задания со сроками и результаты проверки.</p>
+                </div>
+                <div class="feature-scene" data-scene>
+                    <div class="scene-orbit" aria-hidden="true"></div>
+                    <picture class="scene-panel scene-main">
+                        <source media="(max-width: 1000px)" srcset="{% static 'landing-screens/student-mobile.webp' %}" width="742" height="510">
+                        <img src="{% static 'landing-screens/student.webp' %}" width="1381" height="518"
+                            alt="Кабинет ученика Lentium с учебным примером задания и сроком сдачи." loading="lazy" decoding="async">
+                    </picture>
+                </div>
+            </div>
+        </section>
+
+        <section class="faq-section wrap" id="faq" aria-labelledby="faq-title">
+            <h2 id="faq-title" data-reveal="text">Частые вопросы</h2>
+            <div class="faqs">
+                <details><summary>Какие экзамены доступны?</summary><p>В банке есть задания ОГЭ и ЕГЭ. В конструкторе можно искать по предмету, номеру и типу.</p></details>
+                <details><summary>Как вести нескольких учеников параллельно?</summary><p>Назначьте варианты ученикам. Пока они решают, открывайте их работы и переключайтесь между досками.</p></details>
+                <details><summary>Как ученик получает доступ к кабинету?</summary><p>Создайте ученику логин и пароль. Если у него уже есть аккаунт, передайте код, который он введёт в разделе «Принять приглашение».</p></details>
+                <details><summary>Когда ученик увидит результат?</summary><p>Когда преподаватель подтвердит проверку, баллы и комментарии появятся в кабинете ученика.</p></details>
+                <details><summary>Кто видит работу ученика?</summary><p>Работу видят ученик и преподаватель, который её назначил. У каждого участника группы свои ответы.</p></details>
+                <details><summary>Что нужно для регистрации?</summary><p>Укажите имя, email и пароль. Для своего кабинета выберите роль «Преподаватель».</p></details>
+            </div>
+        </section>
+
+        <section class="closing wrap" aria-labelledby="closing-title">
+            <div class="closing-panel">
+                <h2 id="closing-title" data-reveal="text">Подготовьте следующий урок в Lentium</h2>
+                <a class="button button-amber" href="/register/">Создать аккаунт</a>
+            </div>
+        </section>
     </main>
+    <footer class="site-footer wrap">
+        <a class="brand" href="/"><img class="brand-mark" src="{% static 'lentium-mark.png' %}" width="40" height="40" alt=""> Lentium</a>
+        <a class="login" href="/login/">Войти</a>
+    </footer>
 </body>
 </html>

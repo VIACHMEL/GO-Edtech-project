@@ -11,6 +11,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = get_random_secret_key()
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
+LANDING_REVIEW_PREVIEW = os.environ.get("LANDING_REVIEW_PREVIEW", "false").lower() == "true"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
 TIME_ZONE = "UTC"
 USE_TZ = True

@@ -14,9 +14,33 @@ import learning_ui
 from overview_ui import overview_context
 
 
+LANDING_REVIEWS = ()
+
+SAMPLE_LANDING_REVIEWS = (
+    {
+        "quote": "Пока один ученик решает, я разбираю задачу со вторым. За один час получается провести два оплачиваемых занятия.",
+        "feature": "Параллельные занятия",
+    },
+    {
+        "quote": "Выдаю каждому свой вариант и вижу, где кто остановился. Переключаюсь между досками и успеваю разобрать ошибки с обоими.",
+        "feature": "Совместная доска",
+    },
+    {
+        "quote": "Нахожу задачи нужного типа и сохраняю варианты к урокам заранее. На занятии сразу начинаем решать.",
+        "feature": "Подготовка к уроку",
+    },
+    {
+        "quote": "Вижу, сколько принесли параллельные уроки и какие оплаты ещё жду.",
+        "feature": "CRM преподавателя",
+    },
+)
+
+
 @require_GET
 def index(request):
-    return render(request, "index.html")
+    show_review_preview = settings.DEBUG and settings.LANDING_REVIEW_PREVIEW and not LANDING_REVIEWS
+    reviews = SAMPLE_LANDING_REVIEWS if show_review_preview else LANDING_REVIEWS
+    return render(request, "index.html", {"reviews": reviews, "review_preview": show_review_preview})
 
 
 def home_after_auth(role, invite=False):
