@@ -100,7 +100,7 @@
 .crm-overview-side { grid-column: 3; grid-row: 1 / span 2; display: grid; grid-template-rows: auto auto; gap: var(--crm-gap); min-width: 0; }
 .crm-overview-side .crm-panel { display: flex; flex-direction: column; }
 .crm-overview-side .crm-panel-action { margin-top: auto; }
-.crm-students-grid { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1.06fr) minmax(0, 1fr); }
+.crm-students-grid { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1.06fr) minmax(0, 1fr); align-items: start; }
 .crm-payments-grid { grid-template-columns: minmax(0, 1.68fr) minmax(0, 1fr); grid-template-rows: auto auto; }
 .crm-payments-grid .crm-main-chart { grid-row: span 2; }
 .crm-payments-grid .crm-week-payments { min-height: clamp(134px, 10.4vw, 174px); }
@@ -567,6 +567,16 @@
 
 /* Content, not the length of a surname or category, determines the card width. */
 .crm-students .crm-schedule { container-type: inline-size; }
+.crm-students .crm-week ol { margin-top: 12px; }
+.crm-students .crm-week ol a { min-height: 64px; padding-block: 6px; gap: 2px; align-content: center; }
+.crm-students .crm-schedule .crm-agenda {
+    max-block-size: 15rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-inline: 2px;
+    scrollbar-gutter: stable;
+}
+.crm-students .crm-schedule .crm-agenda:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .crm-students .crm-agenda a,
 .crm-week-payments .crm-forecast strong,
 .crm-history-header h2, .crm-editor-heading h2, .crm-reminder label {

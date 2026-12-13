@@ -43,6 +43,8 @@ def _json_timeout(path, method):
     resource = path.partition("?")[0]
     calendar = "/api/v1/teacher/google-calendar"
     lessons = "/api/v1/teacher/lessons"
+    if method == "POST" and resource == "/api/v1/teacher/knowledge/materials/upload":
+        return max(settings.BACKEND_TIMEOUT, 55)
     if (resource == calendar or resource.startswith(calendar + "/")
             or method == "POST" and resource == lessons
             or method == "PUT" and resource.startswith(lessons + "/")
@@ -66,7 +68,7 @@ def request_json(path, token, method, body, content_type, *, extra_headers=None)
         with opener.open(request, timeout=_json_timeout(path, method)) as response:
             return json.load(response)
     except HTTPError as error:
-        status = error.code if error.code in (400, 401, 403, 404, 409, 413, 415, 429) else 503
+        status = error.code if error.code in (400, 401, 403, 404, 409, 413, 415, 422, 429) else 503
         message = "Go backend недоступен"
         code = ""
         if status != 503 or error.code == 503 and error.headers.get_content_type() == "application/json":
@@ -105,19 +107,23 @@ def get_private_photo(path, token):
 
 
 def post_workspace_file(token, title, filename, content):
+    return post_private_file(WORKSPACE_ITEMS_PATH + "/upload", token, "title", title, filename, content)
+
+
+def post_private_file(path, token, field, value, filename, content):
     boundary = uuid4().hex
     encoded_name = quote(filename, safe="")
     header = (
         f"--{boundary}\r\n"
-        'Content-Disposition: form-data; name="title"\r\n\r\n'
-        f"{title}\r\n--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="{field}"\r\n\r\n'
+        f"{value}\r\n--{boundary}\r\n"
         'Content-Disposition: form-data; name="file"; filename="upload"; '
         f"filename*=utf-8''{encoded_name}\r\n"
         "Content-Type: application/octet-stream\r\n\r\n"
     ).encode("utf-8")
     body = header + content + f"\r\n--{boundary}--\r\n".encode("ascii")
     return request_json(
-        WORKSPACE_ITEMS_PATH + "/upload", token, "POST", body,
+        path, token, "POST", body,
         f"multipart/form-data; boundary={boundary}",
     )
 

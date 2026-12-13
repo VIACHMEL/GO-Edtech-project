@@ -1,29 +1,58 @@
 {% extends cabinet_template %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'knowledge.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'knowledge.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="knowledge">
     {% if is_form %}
     <a class="text-link knowledge-back" href="{% url list_route %}">← База знаний</a>
     <header class="page-heading">
-        <h1>{% if video_id %}Редактировать видео{% else %}Добавить видео{% endif %}</h1>
+        <h1>{% if video_id %}Редактировать материал{% else %}Добавить материал{% endif %}</h1>
     </header>
-    <form class="knowledge-form" method="post">
+    {% if not video_id %}
+    <nav class="knowledge-kind work-tabs" aria-label="Тип материала">
+        <a href="{% url 'knowledge-new' %}"{% if not is_file %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="play" %} Видео</a>
+        <a href="{% url 'knowledge-new' %}?kind=file"{% if is_file %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="document" %} Документ</a>
+    </nav>
+    {% endif %}
+    <form class="knowledge-form" method="post"{% if is_file and not video_id %} enctype="multipart/form-data" data-document-upload{% endif %}>
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ video.revision|default:'0' }}">
         {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
         <div class="knowledge-form-grid">
-            <section class="bank-card knowledge-fields" aria-label="Сведения о видео">
+            <section class="bank-card knowledge-fields" aria-label="Сведения о материале">
                 <label for="knowledge-title">Название</label>
                 <input class="text-input" id="knowledge-title" name="title" maxlength="150" value="{{ video.title|default:'' }}" required>
-                <label for="knowledge-url">Ссылка на видео</label>
-                <input class="text-input" id="knowledge-url" name="url" type="url" maxlength="2048" placeholder="https://" value="{{ video.url|default:'' }}" required>
+                {% if is_file %}
+                    {% if video_id %}
+                    <a class="text-link" href="/api/v1/teacher/knowledge/materials/{{ video_id }}/download">{{ video.file_name }}</a>
+                    {% else %}
+                    <label for="knowledge-file">Файл <span class="field-hint">PDF, DOCX или PPTX до 10 МиБ</span></label>
+                    <input class="text-input" id="knowledge-file" name="file" type="file" accept=".pdf,.docx,.pptx" required>
+                    {% endif %}
+                {% else %}
+                    <label for="knowledge-url">Ссылка на видео</label>
+                    <input class="text-input" id="knowledge-url" name="url" type="url" maxlength="2048" placeholder="https://" value="{{ video.url|default:'' }}" required>
+                {% endif %}
+                <div class="knowledge-topics">
+                    <label for="knowledge-exam">Экзамен и предмет
+                        <select class="text-input" id="knowledge-exam" name="exam">
+                            <option value="">Без привязки</option>
+                            {% for key, option in exam_options.items %}<option value="{{ key }}" data-task-count="{{ option.total }}"{% if key == exam_key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label for="knowledge-number">Номер задания
+                        <select class="text-input" id="knowledge-number" name="task_number">
+                            <option value="0">Любой номер</option>
+                            {% for number in numbers %}<option value="{{ number }}"{% if number|stringformat:"s" == video.task_number|stringformat:"s" %} selected{% endif %}>№ {{ number }}</option>{% endfor %}
+                        </select>
+                    </label>
+                </div>
                 <label for="knowledge-description">Описание <span class="field-hint">по желанию</span></label>
                 <textarea class="text-input" id="knowledge-description" name="description" rows="5" maxlength="2000">{{ video.description|default:'' }}</textarea>
             </section>
             <fieldset class="bank-card knowledge-audience" aria-describedby="knowledge-audience-hint">
                 <legend>Доступ ученикам</legend>
-                <p id="knowledge-audience-hint" class="field-hint">Отметьте учеников, которым нужно показать видео. Без отметок оно останется только у вас.</p>
+                <p id="knowledge-audience-hint" class="field-hint">Отметьте учеников, которым нужно показать материал. Без отметок он останется только у вас.</p>
                 <div class="knowledge-students">
                     {% for student in students %}
                     <label class="knowledge-student"><input type="checkbox" name="student" value="{{ student.id }}"{% if student.selected %} checked{% endif %}> <span>{{ student.name }}</span></label>
@@ -32,7 +61,7 @@
             </fieldset>
         </div>
         <div class="knowledge-actions">
-            <button type="submit" class="button">Сохранить видео</button>
+            <button type="submit" class="button">Сохранить материал</button>
             <a class="secondary-button" href="{% url list_route %}">Отмена</a>
         </div>
     </form>
@@ -40,26 +69,31 @@
     <header class="page-heading knowledge-heading">
         <div>
             <h1>База знаний</h1>
-            <p class="page-subtitle">{% if teacher %}Собирайте видео для занятий и открывайте доступ выбранным ученикам.{% else %}Видео, которыми с вами поделились преподаватели.{% endif %}</p>
+            <p class="page-subtitle">{% if teacher %}Собирайте видео и документы для занятий и открывайте доступ выбранным ученикам.{% else %}Материалы, которыми с вами поделились преподаватели.{% endif %}</p>
         </div>
-        {% if teacher %}<a class="button" href="{% url 'knowledge-new' %}">＋ Добавить видео</a>{% endif %}
+        {% if teacher %}<a class="button" href="{% url 'knowledge-new' %}">＋ Добавить материал</a>{% endif %}
     </header>
-    {% if videos %}
+    {% if materials %}
     <ul class="knowledge-videos">
-        {% for video in videos %}
+        {% for material in materials %}
         <li class="bank-card knowledge-card">
-            <a class="knowledge-watch" href="{{ video.url }}" target="_blank" rel="noopener noreferrer" aria-label="Смотреть видео «{{ video.title }}» в новой вкладке">
-                <span class="knowledge-play">{% include "reference_icon.html" with icon="play" %}</span>
-                <span>{{ video.host }}</span><span class="knowledge-external" aria-hidden="true">↗</span>
+            <a class="knowledge-watch{% if material.file_name %} knowledge-document{% endif %}" href="{{ material.href }}"
+                {% if material.file_name %} aria-label="Скачать «{{ material.title }}»"{% else %} target="_blank" rel="noopener noreferrer" aria-label="Смотреть видео «{{ material.title }}» в новой вкладке"{% endif %}>
+                {% if material.cover %}<img class="knowledge-cover" src="{{ material.cover }}" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}
+                <span class="knowledge-cover-label">
+                    <span class="knowledge-play">{% if material.file_name %}{% include "reference_icon.html" with icon="download" %}{% else %}{% include "reference_icon.html" with icon="play" %}{% endif %}</span>
+                    <span>{% if material.file_name %}{{ material.file_type }}{% else %}{{ material.host }}{% endif %}</span>
+                </span>
             </a>
             <div class="knowledge-card-body">
-                <h2>{{ video.title }}</h2>
-                {% if video.description %}<p class="knowledge-description">{{ video.description|linebreaksbr }}</p>{% endif %}
+                <h2>{{ material.title }}</h2>
+                {% if material.exam_label %}<p class="knowledge-topic">{{ material.exam_label }}{% if material.task_number %} · № {{ material.task_number }}{% endif %}</p>{% endif %}
+                {% if material.description %}<p class="knowledge-description"{% if material.description|length > 125 %} tabindex="0"{% endif %}>{{ material.description|linebreaksbr }}</p>{% endif %}
                 <div class="knowledge-card-foot">
                     {% if teacher %}
-                    <span class="field-hint">{% if video.student_ids %}Учеников с доступом · {{ video.student_ids|length }}{% else %}Только вам{% endif %}</span>
-                    <a class="text-link" href="{% url 'knowledge-edit' video.id %}">Изменить</a>
-                    {% else %}<span class="field-hint">{{ video.teacher_name }}</span>{% endif %}
+                    <span class="field-hint">{% if material.student_ids %}Учеников с доступом · {{ material.student_ids|length }}{% else %}Только вам{% endif %}</span>
+                    <a class="text-link" href="{% url 'knowledge-edit' material.id %}">Изменить</a>
+                    {% else %}<span class="field-hint">{{ material.teacher_name }}</span>{% endif %}
                 </div>
             </div>
         </li>
@@ -68,16 +102,17 @@
     {% else %}
     <section class="bank-card knowledge-empty">
         <span class="knowledge-play">{% include "reference_icon.html" with icon="play" %}</span>
-        <h2>Пока нет видео</h2>
-        <p class="field-hint">{% if teacher %}Добавьте ссылку на первое видео и укажите, кому оно доступно.{% else %}Здесь появятся видео, когда преподаватель откроет вам доступ.{% endif %}</p>
+        <h2>Пока нет материалов</h2>
+        <p class="field-hint">{% if teacher %}Добавьте видео или документ и укажите, кому они доступны.{% else %}Здесь появятся материалы, когда преподаватель откроет вам доступ.{% endif %}</p>
     </section>
     {% endif %}
     {% if before or next_before %}
     <nav class="knowledge-actions" aria-label="Страницы базы знаний">
         {% if before %}<a class="secondary-button" href="{% url list_route %}">К началу</a>{% endif %}
-        {% if next_before %}<a class="secondary-button" href="?before={{ next_before }}">Следующие видео</a>{% endif %}
+        {% if next_before %}<a class="secondary-button" href="?before={{ next_before }}">Следующие материалы</a>{% endif %}
     </nav>
     {% endif %}
     {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script defer src="{% static 'knowledge.js' %}"></script>{% endblock %}

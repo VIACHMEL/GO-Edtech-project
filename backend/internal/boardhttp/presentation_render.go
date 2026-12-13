@@ -37,57 +37,68 @@ const (
 
 var errPresentationRendererUnavailable = errors.New("PPTX rendering tools are unavailable")
 
-type pptxContents struct {
+type officeContents struct {
 	slideCount          int
 	hasPresentation     bool
 	hasPresentationType bool
 	hasRootRelationship bool
+	wordDocument        bool
+	previewOnly         bool
 }
 
 func validatePPTX(data []byte) (int, error) {
+	contents, err := inspectOfficePackage(data, false, false)
+	if err != nil || contents.slideCount < 1 || contents.slideCount > db.BoardPresentationSlideLimit {
+		return 0, db.ErrValidation
+	}
+	return contents.slideCount, nil
+}
+
+func inspectOfficePackage(data []byte, wordDocument, previewOnly bool) (officeContents, error) {
+	contents := officeContents{wordDocument: wordDocument, previewOnly: previewOnly}
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil || len(archive.File) > pptxPartLimit {
-		return 0, db.ErrValidation
+		return contents, db.ErrValidation
 	}
 	seen := map[string]bool{}
 	var size uint64
-	var contents pptxContents
 	for _, file := range archive.File {
 		name := strings.TrimSuffix(file.Name, "/")
 		lower := strings.ToLower(name)
 		if name == "." || !utf8.ValidString(name) || !filepath.IsLocal(name) || path.Clean(name) != name ||
 			strings.ContainsAny(name, `\:`) || strings.ContainsFunc(name, unicode.IsControl) ||
 			seen[lower] || file.Flags&1 != 0 || !safePresentationPart(lower) {
-			return 0, db.ErrValidation
+			return contents, db.ErrValidation
 		}
 		seen[lower] = true
 		if file.FileInfo().IsDir() {
 			continue
 		}
 		if !file.Mode().IsRegular() || file.UncompressedSize64 > pptxArchiveLimit-size {
-			return 0, db.ErrValidation
+			return contents, db.ErrValidation
 		}
 		size += file.UncompressedSize64
 		if err := contents.inspect(file); err != nil {
-			return 0, db.ErrValidation
+			return contents, db.ErrValidation
 		}
 	}
-	if !contents.hasPresentation || !contents.hasPresentationType || !contents.hasRootRelationship ||
-		contents.slideCount < 1 || contents.slideCount > db.BoardPresentationSlideLimit {
-		return 0, db.ErrValidation
+	if !contents.hasPresentation || !contents.hasPresentationType || !contents.hasRootRelationship {
+		return contents, db.ErrValidation
 	}
-	return contents.slideCount, nil
+	return contents, nil
 }
 
 func safePresentationPart(name string) bool {
 	return !strings.HasPrefix(name, "ppt/embeddings/") &&
 		!strings.HasPrefix(name, "ppt/activex/") &&
+		!strings.HasPrefix(name, "word/embeddings/") &&
+		!strings.HasPrefix(name, "word/activex/") &&
 		!strings.Contains(name, "vbaproject") &&
 		!strings.HasSuffix(name, ".svg") &&
 		!strings.HasSuffix(name, ".svgz")
 }
 
-func (contents *pptxContents) inspect(file *zip.File) error {
+func (contents *officeContents) inspect(file *zip.File) error {
 	reader, err := file.Open()
 	if err != nil {
 		return err
@@ -135,33 +146,47 @@ func (contents *pptxContents) inspect(file *zip.File) error {
 	}
 }
 
-func (contents *pptxContents) inspectElement(part string, element xml.StartElement, stack []xml.Name) error {
+func (contents *officeContents) inspectElement(part string, element xml.StartElement, stack []xml.Name) error {
 	namespace, name := element.Name.Space, element.Name.Local
+	mainPart, contentType := "ppt/presentation.xml", pptxPresentationType
+	if contents.wordDocument {
+		mainPart = "word/document.xml"
+		contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+	}
 	if strings.HasSuffix(strings.ToLower(part), ".rels") && name == "Relationship" {
 		target, mode := xmlAttr(element, "Target"), xmlAttr(element, "TargetMode")
 		parsed, err := url.Parse(target)
-		if namespace != pptxRelationsNamespace || err != nil || parsed.Scheme != "" || parsed.Host != "" ||
+		if namespace != pptxRelationsNamespace || err != nil {
+			return db.ErrValidation
+		}
+		relationship := xmlAttr(element, "Type")
+		if contents.previewOnly && mode == "External" && strings.HasSuffix(relationship, "/hyperlink") &&
+			(parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Hostname() != "" && parsed.User == nil {
+			return nil
+		}
+		if parsed.Scheme != "" || parsed.Host != "" ||
 			!safePresentationTarget(part, parsed.Path) || (mode != "" && mode != "Internal") {
 			return db.ErrValidation
 		}
-		if part == "_rels/.rels" && strings.HasSuffix(xmlAttr(element, "Type"), "/officeDocument") &&
-			strings.TrimPrefix(parsed.Path, "/") == "ppt/presentation.xml" {
+		if part == "_rels/.rels" && strings.HasSuffix(relationship, "/officeDocument") &&
+			strings.TrimPrefix(parsed.Path, "/") == mainPart {
 			contents.hasRootRelationship = true
 		}
 	}
 	if part == "[Content_Types].xml" && namespace == pptxTypesNamespace && name == "Override" &&
-		xmlAttr(element, "PartName") == "/ppt/presentation.xml" && xmlAttr(element, "ContentType") == pptxPresentationType {
+		xmlAttr(element, "PartName") == "/"+mainPart && xmlAttr(element, "ContentType") == contentType {
 		contents.hasPresentationType = true
 	}
-	if part == "ppt/presentation.xml" && (namespace == pptxNamespace || namespace == pptxStrictNamespace) {
+	if contents.wordDocument && part == mainPart && len(stack) == 0 && name == "document" &&
+		(namespace == "http://schemas.openxmlformats.org/wordprocessingml/2006/main" || namespace == "http://purl.oclc.org/ooxml/wordprocessingml/main") {
+		contents.hasPresentation = true
+	}
+	if !contents.wordDocument && part == mainPart && (namespace == pptxNamespace || namespace == pptxStrictNamespace) {
 		if len(stack) == 0 && name == "presentation" {
 			contents.hasPresentation = true
 		}
 		if len(stack) == 2 && stack[0].Local == "presentation" && stack[1].Local == "sldIdLst" && name == "sldId" {
 			contents.slideCount++
-			if contents.slideCount > db.BoardPresentationSlideLimit {
-				return db.ErrValidation
-			}
 		}
 	}
 	return nil
@@ -264,48 +289,59 @@ func presentationRaster(raw []byte, limit int) ([]byte, error) {
 	return nil, db.ErrBoardFileLimit
 }
 
-func renderPPTX(ctx context.Context, data []byte, count int) ([][]byte, error) {
-	if count < 1 || count > db.BoardPresentationSlideLimit || len(data) > db.BoardPresentationFileLimit {
-		return nil, db.ErrValidation
-	}
-	soffice, err := presentationTool("PPTX_SOFFICE", "soffice")
-	if err != nil {
-		return nil, err
-	}
-	poppler, err := presentationTool("PPTX_PDFTOPPM", "pdftoppm")
-	if err != nil {
-		return nil, err
-	}
+func renderTempDir(prefix string) (string, error) {
 	tmpDir := strings.TrimSpace(os.Getenv("PPTX_TMPDIR"))
 	if tmpDir != "" && !filepath.IsAbs(tmpDir) {
-		return nil, errPresentationRendererUnavailable
+		return "", errPresentationRendererUnavailable
 	}
-	directory, err := os.MkdirTemp(tmpDir, "edtech-pptx-")
+	directory, err := os.MkdirTemp(tmpDir, prefix)
 	if err != nil {
-		return nil, errPresentationRendererUnavailable
+		return "", errPresentationRendererUnavailable
 	}
-	defer os.RemoveAll(directory)
-	input := filepath.Join(directory, "source.pptx")
-	if err := os.WriteFile(input, data, 0600); err != nil {
-		return nil, errPresentationRendererUnavailable
+	return directory, nil
+}
+
+func convertOfficePDF(ctx context.Context, directory, input, filter string) error {
+	soffice, err := presentationTool("PPTX_SOFFICE", "soffice")
+	if err != nil {
+		return err
 	}
 	profile := filepath.Join(directory, "profile")
 	user := filepath.Join(profile, "user")
 	if err := os.MkdirAll(user, 0700); err != nil {
-		return nil, errPresentationRendererUnavailable
+		return errPresentationRendererUnavailable
 	}
 	settings := `<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
 </oor:items>`
 	if err := os.WriteFile(filepath.Join(user, "registrymodifications.xcu"), []byte(settings), 0600); err != nil {
+		return errPresentationRendererUnavailable
+	}
+	return runPresentationTool(ctx, directory, soffice, "-env:UserInstallation="+presentationProfileURL(profile),
+		"--headless", "--norestore", "--nodefault", "--nofirststartwizard", "--convert-to", filter, "--outdir", directory, input)
+}
+
+func renderPPTX(ctx context.Context, data []byte, count int) ([][]byte, error) {
+	if count < 1 || count > db.BoardPresentationSlideLimit || len(data) > db.BoardPresentationFileLimit {
+		return nil, db.ErrValidation
+	}
+	poppler, err := presentationTool("PPTX_PDFTOPPM", "pdftoppm")
+	if err != nil {
+		return nil, err
+	}
+	directory, err := renderTempDir("edtech-pptx-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(directory)
+	input := filepath.Join(directory, "source.pptx")
+	if err := os.WriteFile(input, data, 0600); err != nil {
 		return nil, errPresentationRendererUnavailable
 	}
 	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
 	defer cancel()
-	err = runPresentationTool(ctx, directory, soffice, "-env:UserInstallation="+presentationProfileURL(profile),
-		"--headless", "--norestore", "--nodefault", "--nofirststartwizard", "--convert-to",
-		`pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}`, "--outdir", directory, input)
+	err = convertOfficePDF(ctx, directory, input, `pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}`)
 	if err != nil {
 		return nil, err
 	}

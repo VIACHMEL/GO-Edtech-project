@@ -1,6 +1,6 @@
 <section class="crm-panel crm-schedule">
     <h2>{% include "crm_icon.html" with icon="calendar" %} {{ today_label }}</h2>
-    <ul class="crm-agenda">
+    <ul class="crm-agenda"{% if crm_schedule %} tabindex="0" aria-label="Занятия на сегодня"{% endif %}>
     {% for lesson in crm_schedule %}
         <li>
             <time>{{ lesson.time }}</time>
