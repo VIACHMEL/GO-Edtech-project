@@ -78,7 +78,13 @@ func (t *telegramClient) call(ctx context.Context, method string, input, output 
 		ErrorCode int             `json:"error_code"`
 		Result    json.RawMessage `json:"result"`
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 64*1024)).Decode(&body); err != nil || body.OK == nil {
+	limit := int64(64 << 10)
+	if method == "getUpdates" {
+		// A batch includes other messages and attachments. A truncated batch
+		// would be fetched forever because polling cannot advance its offset.
+		limit = 4 << 20
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, limit)).Decode(&body); err != nil || body.OK == nil {
 		return errTelegramUnconfirmed
 	}
 	if body.ErrorCode == http.StatusTooManyRequests {

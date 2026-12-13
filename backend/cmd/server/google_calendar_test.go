@@ -294,6 +294,8 @@ func TestGoogleCalendarProviderErrorsTellTeacherWhatToDo(t *testing.T) {
 		{"oauth client", `{"error":"invalid_client","error_description":"SECRET-CANARY"}`, "authorization_code", "google_setup", 401},
 		{"expired refresh", `{"error":"invalid_grant","error_description":"SECRET-CANARY"}`, "refresh_token", "google_reconnect", 400},
 		{"calendar API off", `{"error":{"errors":[{"reason":"accessNotConfigured"}],"message":"SECRET-CANARY"}}`, "events", "google_setup", 403},
+		{"calendar service denied", `{"error":{"details":[{"reason":"ACCESS_DENIED"}],"message":"SECRET-CANARY"}}`, "events", "google_setup", 403},
+		{"fresh token rejected", `{"error":{"message":"SECRET-CANARY"}}`, "events", "google_reconnect", 401},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -18,6 +18,24 @@ import (
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
 )
 
+func TestTelegramLargeUpdateBatchStillDeliversLogin(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		batch := make([]telegramUpdate, 8)
+		for i := range batch {
+			batch[i] = telegramUpdate{ID: int64(i + 1), Message: &telegramMessage{Text: strings.Repeat("🎓", 3000)}}
+		}
+		batch[7].Message.Text = "/start signin_ticket"
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": batch})
+	}))
+	defer server.Close()
+	client := &telegramClient{baseURL: server.URL, client: server.Client()}
+	var updates []telegramUpdate
+	if err := client.call(context.Background(), "getUpdates", map[string]int{"limit": 8}, &updates); err != nil ||
+		len(updates) != 8 || updates[7].Message.Text != "/start signin_ticket" {
+		t.Fatalf("login behind large messages not received: %v", err)
+	}
+}
+
 func TestTelegramBindingRemindersAndSessionRevocationHTTP(t *testing.T) {
 	f := connectedFixture(t)
 	var failing atomic.Bool

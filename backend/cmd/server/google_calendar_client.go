@@ -210,6 +210,9 @@ func (g *googleCalendar) providerError(endpoint string, response *http.Response)
 				return errGoogleSetup
 			}
 		}
+	} else if response.StatusCode == http.StatusUnauthorized {
+		// Each Calendar operation already obtained a fresh access token.
+		return errGoogleReconnect
 	} else if response.StatusCode == http.StatusForbidden {
 		var problem struct {
 			Error struct {
@@ -228,7 +231,7 @@ func (g *googleCalendar) providerError(endpoint string, response *http.Response)
 			}
 			for _, item := range problem.Error.Details {
 				switch item.Reason {
-				case "SERVICE_DISABLED":
+				case "SERVICE_DISABLED", "ACCESS_DENIED":
 					return errGoogleSetup
 				case "ACCESS_TOKEN_SCOPE_INSUFFICIENT":
 					return errGoogleReconnect
