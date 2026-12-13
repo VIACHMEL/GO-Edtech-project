@@ -1,5 +1,5 @@
 from timezone_ui import choose_zone
-from account_ui import account_settings, password_request, password_reset
+from account_ui import account_settings, avatar_image, password_request, password_reset
 from admin_ui import admin_account_action, admin_account_password, admin_cabinet, admin_login, admin_logout
 from people_ui import teacher_group_detail, teacher_groups, teacher_invite, teacher_student_detail, teacher_students
 from django.urls import path
@@ -39,6 +39,7 @@ urlpatterns = [
     path("login/telegram/", telegram_login, name="telegram-login"),
     path("login/help/", password_request, name="login-help"),
     path("reset-password/", password_reset, name="reset-password"),
+    path("avatars/<int:owner>/", avatar_image, name="avatar-image"),
     path("settings/", account_settings, name="account-settings"),
     path("logout/", logout),
     path("", index),

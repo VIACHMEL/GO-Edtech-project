@@ -161,7 +161,7 @@ func (db *DB) RemoveGroupMember(ctx context.Context, groupID, studentID int64) e
 }
 
 func (db *DB) ListGroupMembers(ctx context.Context, groupID int64) ([]User, error) {
-	const query = `SELECT u.id, u.email, u.name, u.role, u.grade, u.status, u.created_at, u.updated_at
+	const query = `SELECT u.id, u.email, u.name, u.role, u.grade, u.status, u.created_at, u.updated_at, u.avatar
 		FROM group_members AS gm
 		JOIN groups AS g ON g.id = gm.group_id
 		JOIN users AS teacher ON teacher.id = g.teacher_id

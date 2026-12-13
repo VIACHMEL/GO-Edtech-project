@@ -17,6 +17,7 @@ type TeacherStudentView struct {
 	Username    string
 	Phone       string
 	Telegram    string
+	Avatar      int
 	AvatarColor string
 	Grade       *int16
 	Status      string
@@ -42,7 +43,7 @@ func (db *DB) ListTeacherStudentViews(
             COALESCE(u.username, CASE WHEN lower(u.email) LIKE '%@local.test' THEN split_part(lower(u.email), '@', 1) END, ''),
             ts.phone,
             ts.telegram,
-            ts.avatar_color,
+            ts.avatar_color,u.avatar,
             u.grade,
             u.status,
             linked.group_id,
@@ -84,12 +85,13 @@ func (db *DB) ListTeacherStudentViews(
 	for rows.Next() {
 		var id int64
 		var name, email, username, phone, telegram, color, status string
+		var avatar int
 		var grade *int16
 		var groupID *int64
 		var groupName *string
 
 		err := rows.Scan(
-			&id, &name, &email, &username, &phone, &telegram, &color, &grade, &status,
+			&id, &name, &email, &username, &phone, &telegram, &color, &avatar, &grade, &status,
 			&groupID, &groupName,
 		)
 		if err != nil {
@@ -104,7 +106,7 @@ func (db *DB) ListTeacherStudentViews(
 
 			result = append(result, TeacherStudentView{
 				ID: id, Name: name, Email: email, Username: username, Phone: phone,
-				Telegram: telegram, AvatarColor: color, Grade: grade, Status: status,
+				Telegram: telegram, Avatar: avatar, AvatarColor: color, Grade: grade, Status: status,
 				Groups: make([]StudentGroupView, 0),
 			})
 		}

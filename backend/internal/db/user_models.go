@@ -10,6 +10,7 @@ var ErrConflict = errors.New("db: conflict")
 
 // User is safe for a public profile: it has no password hash.
 type User struct {
+	Avatar      int
 	ID          int64
 	Email       string
 	Name        string

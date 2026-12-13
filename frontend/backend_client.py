@@ -86,8 +86,8 @@ def request_json(path, token, method, body, content_type, *, extra_headers=None)
 
 
 def get_private_photo(path, token):
-    if not path.startswith("/api/v1/attempts/"):
-        raise ValueError("Ожидается путь к фотографии попытки")
+    if not path.startswith(("/api/v1/attempts/", "/api/v1/avatars/")):
+        raise ValueError("Ожидается путь к фотографии")
     request = Request(settings.BACKEND_BASE_URL.rstrip("/") + path,
                       headers={"Authorization": "Bearer " + token, "Accept": "image/jpeg, image/png"})
     try:

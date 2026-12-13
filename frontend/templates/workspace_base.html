@@ -12,6 +12,7 @@
     {% endif %}
     {% block reference_head %}{% endblock %}
 <link rel="stylesheet" href="{% static 'december-workflow.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'avatars.css' %}">
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к содержимому</a>
@@ -28,7 +29,7 @@
             <div class="sidebar-bottom">
                 <a class="nav-link{% if active_page == 'settings' %} active{% endif %}" href="/settings/">⚙ <span>Настройки</span></a>
                 <a href="/settings/" class="profile">
-                    <span class="avatar" aria-hidden="true">{{ profile.name|slice:":1" }}</span>
+                    {% include "profile_avatar.html" with person=profile %}
                     <div class="profile-info"><p class="profile-name">{{ profile.name }}</p><p class="profile-subject">{{ profile.subject }}</p></div>
                 </a>
             </div>

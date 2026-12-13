@@ -12,14 +12,14 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-const userPublicColumns = `id, email, name, role, grade, status, created_at, updated_at`
+const userPublicColumns = `id, email, name, role, grade, status, created_at, updated_at, avatar`
 const userCredentialColumns = `id, email, password_hash, role, status, auth_version`
 
 var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{2,31}$`)
 
 func scanPublicUser(row pgx.Row, additional ...any) (*User, error) {
 	var u User
-	fields := []any{&u.ID, &u.Email, &u.Name, &u.Role, &u.Grade, &u.Status, &u.CreatedAt, &u.UpdatedAt}
+	fields := []any{&u.ID, &u.Email, &u.Name, &u.Role, &u.Grade, &u.Status, &u.CreatedAt, &u.UpdatedAt, &u.Avatar}
 	err := row.Scan(append(fields, additional...)...)
 	if err != nil {
 		return nil, err

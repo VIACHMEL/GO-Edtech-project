@@ -117,6 +117,9 @@ func main() {
 		workspaceDownload(w, r, store, sessionStore)
 	})
 	registerKnowledge(mux, store, sessionStore)
+	for _, pattern := range []string{"GET /api/v1/avatars/{owner}", "PUT /api/v1/me/avatar", "POST /api/v1/me/avatar"} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { avatarHandler(w, r, store, sessionStore) })
+	}
 	registerJournal(mux, store, sessionStore)
 	mux.HandleFunc("POST /api/v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		logout(w, r, sessionStore)

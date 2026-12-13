@@ -1,0 +1,25 @@
+{% load static %}
+<form method="post" enctype="multipart/form-data" class="avatar-picker">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="avatar">
+    <fieldset>
+        <legend>Аватарка</legend>
+        {% include "account_form_feedback.html" with form_id="avatar" success="Аватарка сохранена." %}
+        <div class="portrait-grid">
+            {% for label in avatars %}
+            <label title="{{ label }}">
+                <input type="radio" name="preset" value="{{ forloop.counter }}" aria-label="{{ label }}"{% if profile.avatar == forloop.counter %} checked{% endif %}>
+                <span class="portrait" data-preset="{{ forloop.counter }}"></span>
+            </label>
+            {% endfor %}
+        </div>
+        <div class="portrait-actions">
+            <label class="secondary-button portrait-upload">Загрузить фото<input type="file" name="photo" accept="image/png,image/jpeg" aria-describedby="photo-format"></label>
+            <button type="submit" class="button">Сохранить аватарку</button>
+            {% if profile.avatar %}<button type="submit" name="reset_avatar" value="yes" class="text-link">Вернуть инициалы</button>{% endif %}
+        </div>
+        <small id="photo-format">JPEG или PNG до 5 МБ. Фото обрежется по центру.{% if profile.role == 'student' %} Его увидят ваши преподаватели.{% endif %}</small>
+        <p role="status" class="portrait-status"></p>
+    </fieldset>
+</form>
+<script defer src="{% static 'avatars.js' %}"></script>

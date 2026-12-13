@@ -11,7 +11,8 @@
         <h2 id="settings-title">{% for key,label in sections.items %}{% if section == key %}{{ label }}{% endif %}{% endfor %}</h2>
         {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
         {% if section == 'profile' %}
-            <div class="settings-identity"><span class="avatar">{{ profile.name|slice:":1" }}</span><div><strong>{{ profile.name }}</strong><small>{% if profile.role == 'teacher' %}Преподаватель{% else %}Ученик{% endif %}</small></div>{% if profile.email %}<span class="account-email">{{ profile.email }}</span>{% endif %}</div>
+            <div class="settings-identity">{% include "profile_avatar.html" with person=profile %}<div><strong>{{ profile.name }}</strong><small>{% if profile.role == 'teacher' %}Преподаватель{% else %}Ученик{% endif %}</small></div>{% if profile.email %}<span class="account-email">{{ profile.email }}</span>{% endif %}</div>
+            {% include "avatar_picker.html" %}
             <form method="post" class="settings-form">
                 {% csrf_token %}<input type="hidden" name="action" value="profile">
                 {% include "account_form_feedback.html" with form_id="profile" success="Имя сохранено." %}

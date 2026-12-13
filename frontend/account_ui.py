@@ -1,16 +1,42 @@
 """Django forms for account routes owned by Go."""
 
 from django.conf import settings
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 import backend_client as backend
 from reviews_ui import render_private
 
+AVATARS = ("Кот в очках", "Лягушка в наушниках", "Панда", "Лисёнок", "Осьминог",
+           "Корги", "Сова", "Динозавр", "Зайка", "Пингвин")
 ACCOUNT = "/api/v1/me/account"
 RESET = "/api/v1/auth/password/reset/"
 SECTIONS = {"profile": "Профиль", "notifications": "Уведомления", "security": "Безопасность", "appearance": "Оформление"}
+
+
+@require_http_methods(["GET"])
+def avatar_image(request, owner):
+    try:
+        data, mime = backend.get_private_photo(f"/api/v1/avatars/{owner}", request.COOKIES.get("go_session", ""))
+    except backend.BackendError as error:
+        return private(HttpResponse(status=error.status))
+    return private(HttpResponse(data, content_type=mime, headers={"X-Content-Type-Options": "nosniff"}))
+
+
+def save_avatar(request, token):
+    path = "/api/v1/me/avatar"
+    choice = request.POST.get("preset", "")
+    if request.POST.get("reset_avatar") == "yes":
+        return backend.get_json(path, token, "PUT", {"preset": 0})
+    photo = request.FILES.get("photo")
+    if photo:
+        if photo.size > 5 * 1024 * 1024:
+            raise backend.BackendError(413, "Выберите фото до 5 МБ.")
+        return backend.post_private_photo(path, token, photo.read())
+    if choice not in {str(n) for n in range(1, len(AVATARS) + 1)}:
+        raise backend.BackendError(400, "Выберите аватарку или загрузите фото.")
+    return backend.get_json(path, token, "PUT", {"preset": int(choice)})
 
 
 def private(response, *, referrer_policy="no-referrer"):
@@ -71,7 +97,7 @@ def account_settings(request):
         if error.status == 401:
             return private(redirect("/login/"))
         return private(render(request, "account_unavailable.html", {"error": error.message}, status=error.status))
-    context = {"profile": profile, "sections": SECTIONS, "section": section, "page_title": "Настройки",
+    context = {"avatars": AVATARS, "profile": profile, "sections": SECTIONS, "section": section, "page_title": "Настройки",
                "base_template": f"{profile['role']}_base.html", "active_page": "settings",
                "workspace_home": f"/{profile['role']}/", "saved": request.GET.get("saved", "")}
     status = 200
@@ -80,7 +106,9 @@ def account_settings(request):
         path = "/settings/?section=" + section + "&saved=" + action
         context["action"] = action
         try:
-            if action == "profile" and section == "profile":
+            if action == "avatar" and section == "profile":
+                save_avatar(request, token)
+            elif action == "profile" and section == "profile":
                 backend.get_json("/api/v1/me", token, "PUT", {"name": request.POST.get("name", "")})
             elif action == "username" and section == "profile":
                 backend.get_json(ACCOUNT, token, "PATCH", {"username": request.POST.get("username", "")})

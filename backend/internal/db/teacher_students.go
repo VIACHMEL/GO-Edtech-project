@@ -64,7 +64,7 @@ func (db *DB) UnlinkTeacherStudent(ctx context.Context, teacherID, studentID int
 // ListTeacherStudents reads student profiles via JOIN with the relationship table.
 func (db *DB) ListTeacherStudents(ctx context.Context, teacherID int64) ([]User, error) {
 	const query = `
-		SELECT u.id, u.email, u.name, u.role, u.grade, u.status, u.created_at, u.updated_at
+		SELECT u.id, u.email, u.name, u.role, u.grade, u.status, u.created_at, u.updated_at, u.avatar
 		FROM teacher_students AS ts
 		JOIN users AS u ON u.id = ts.student_id
 		WHERE ts.teacher_id = $1 AND ts.status = 'active' AND u.status = 'active'
@@ -91,7 +91,7 @@ func (db *DB) ListTeacherStudents(ctx context.Context, teacherID int64) ([]User,
 // ListStudentTeachers is a reverse lookup.
 func (db *DB) ListStudentTeachers(ctx context.Context, studentID int64) ([]User, error) {
 	const query = `
-		SELECT u.id, u.email, u.name, u.role, u.grade, u.status, u.created_at, u.updated_at
+		SELECT u.id, u.email, u.name, u.role, u.grade, u.status, u.created_at, u.updated_at, u.avatar
 		FROM teacher_students AS ts
 		JOIN users AS u ON u.id = ts.teacher_id
 		WHERE ts.student_id = $1 AND ts.status = 'active' AND u.status = 'active'

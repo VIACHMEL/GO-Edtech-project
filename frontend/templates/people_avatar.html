@@ -1,1 +1,1 @@
-<span class="people-avatar" data-tone="{{ student.avatar_color }}" aria-hidden="true">{{ student.initials }}</span>
+<span class="people-avatar" data-tone="{{ student.avatar_color }}" aria-hidden="true">{% if student.avatar %}{% include "avatar_picture.html" with person=student %}{% else %}{{ student.initials }}{% endif %}</span>

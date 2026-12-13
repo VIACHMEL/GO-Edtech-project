@@ -67,6 +67,7 @@ func ToStudentDTO(student db.TeacherStudentView) StudentListItemDTO {
 		Phone:       student.Phone,
 		Telegram:    student.Telegram,
 		AvatarColor: student.AvatarColor,
+		Avatar:      student.Avatar,
 		Grade:       student.Grade,
 		State:       student.Status,
 		Initials:    avatarLetter(student.Name),

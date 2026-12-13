@@ -5,6 +5,7 @@ import (
 )
 
 type ProfileDTO struct {
+	Avatar int    `json:"avatar"`
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Email  string `json:"email"`
@@ -18,6 +19,7 @@ type StudentGroupDTO struct {
 }
 
 type StudentListItemDTO struct {
+	Avatar      int               `json:"avatar"`
 	ID          int64             `json:"id"`
 	Name        string            `json:"name"`
 	Email       string            `json:"email"`
@@ -41,6 +43,7 @@ type StudentListResponse struct {
 func ToProfileDTO(user db.User) ProfileDTO {
 	return ProfileDTO{
 		ID:     user.ID,
+		Avatar: user.Avatar,
 		Name:   user.Name,
 		Email:  user.Email,
 		Role:   user.Role,
