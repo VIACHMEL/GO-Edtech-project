@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -107,6 +108,7 @@ func (h *Handler) attachPresentation(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, errPresentationRendererUnavailable):
+			log.Printf("доска %d: %v", id, err)
 			http.Error(w, "Средства преобразования PPTX недоступны на сервере", http.StatusServiceUnavailable)
 		case errors.Is(err, db.ErrBoardFileLimit):
 			http.Error(w, "Слайды превышают допустимый размер", http.StatusRequestEntityTooLarge)

@@ -128,10 +128,9 @@ def check_board(browser):
         assert expand["x"] >= board["x"] + board["width"] - 80 and expand["y"] <= board["y"] + 30
     open_menu(sender)
     expect(sender.get_by_role("button", name="Загрузить изображение")).to_be_visible()
-    sender.get_by_role("button", name="Библиотека", exact=True).click()
-    expect(sender.locator(".default-sidebar")).to_be_visible()
-    sender.locator(".default-sidebar .sidebar__close").click()
+    expect(sender.get_by_role("button", name="Библиотека", exact=True)).to_have_count(0)
     expect(sender.locator(".default-sidebar")).not_to_be_visible()
+    sender.keyboard.press("Escape")
     sender.locator('input[type="file"]').set_input_files({"name": "invalid.svg", "mimeType": "image/svg+xml", "buffer": b"<svg/>"})
     expect(sender.get_by_text("Выберите изображение PNG или JPEG.")).to_be_visible()
     fixture.block_uploads = True

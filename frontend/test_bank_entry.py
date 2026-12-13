@@ -7,7 +7,7 @@ class BankEntryTests(SimpleTestCase):
     teacher = {"id": 5, "role": "teacher", "name": "Преподаватель"}
     task = {
         "id": 42, "current_version_id": 51, "subject": "math", "exam_type": "oge",
-        "task_number": 12, "task_type": "short_answer", "content_text": "Условие задания",
+        "task_number": 12, "task_type": "short_answer", "content_text": "Полный текст примера",
     }
 
     def setUp(self):
@@ -69,15 +69,20 @@ class BankEntryTests(SimpleTestCase):
         self.assertContains(response, "Тарифы")
 
     @patch("backend_client.get_json")
-    def test_related_informatics_conditions_render_inside_catalog_card(self, api):
+    def test_related_informatics_uses_numbered_navigation_between_full_cards(self, api):
         task = {**self.task, "subject": "informatics", "exam_type": "ege", "task_number": 20,
-                "related_block": {"common_text": "Общие правила", "tasks": [{"id": 41}, {"id": 42}, {"id": 43}]},
+                "related_block": {"common_text": "Общие правила", "tasks": [
+                    {"id": 41, "task_number": 19}, {"id": 42, "task_number": 20}, {"id": 43, "task_number": 21},
+                ]},
                 "related_conditions": [{"id": 41, "task_number": 19, "content_text": "Условие первого соседа"},
                                        {"id": 43, "task_number": 21, "condition_html": "<p>Условие второго соседа</p>"}]}
         api.side_effect = [self.teacher, {"tasks": [task], "next_before_id": None}]
         response = self.client.get("/teacher/bank/?id=42")
-        self.assertContains(response, "Условие первого соседа")
-        self.assertContains(response, "<p>Условие второго соседа</p>")
+        self.assertContains(response, 'aria-current="true">№ 20')
+        self.assertContains(response, 'href="/teacher/bank/?id=41#task-41">№ 19')
+        self.assertContains(response, 'href="/teacher/bank/?id=43#task-43">№ 21')
+        self.assertContains(response, "Полный текст примера", count=1)
+        self.assertNotContains(response, "Условие первого соседа")
         self.assertNotContains(response, 'href="/teacher/bank/?id=42"')
 
     @patch("backend_client.get_json")
@@ -97,7 +102,9 @@ class BankEntryTests(SimpleTestCase):
         self.assertContains(result,"Найдено: 12")
         self.assertContains(result,"before_id=42")
         self.assertNotContains(result,"condition-preview.js")
-        self.assertContains(result,"Условие и материалы")
+        self.assertContains(result, "Полный текст примера", count=1)
+        self.assertNotContains(result, "Условие и материалы")
+        self.assertNotContains(result, "bank-reading")
         self.assertIn("q=",api.call_args.args[0])
 
     @patch("backend_client.get_json")

@@ -12,7 +12,8 @@
 
 .board-editor .excalidraw__canvas.interactive { touch-action: none; }
 .board-editor .excalidraw fieldset:has(input[name="sloppiness"]),
-.board-editor .excalidraw .default-sidebar-trigger { display: none; }
+.board-editor .excalidraw fieldset:has(input[name="stroke-width"]),
+.board-editor .excalidraw :is(.default-sidebar-trigger, .help-icon) { display: none; }
 
 /* Use the canvas height, not the page height, for clipped split views. */
 .board-editor .excalidraw .dropdown-menu:has(.board-menu-content) .dropdown-menu-container {
@@ -59,7 +60,7 @@
     color: var(--color-on-surface, var(--text-primary));
     font: 14px/1.35 var(--cabinet-font);
 }
-.board-menu-heading, .board-downloads, .board-zoom, .board-stroke-width {
+.board-menu-heading, .board-downloads, .board-zoom {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -117,16 +118,32 @@
     background: var(--button-gray-1, var(--bg-main));
     font-weight: 600;
 }
-.board-stroke-width { min-height: 36px; }
-.board-stroke-width input {
-    flex: 1;
-    width: 0;
-    min-width: 0;
-    padding: 0;
-    accent-color: var(--focus);
+.board-stroke-controls:empty { display: none; }
+.board-editor .excalidraw .panelColumn > :is(
+    label:has(+ .board-stroke-controls:not(:empty)), .board-stroke-controls:not(:empty)
+) { order: -1; }
+.board-stroke-heading, .board-stroke-width {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
-.board-stroke-width input:disabled { opacity: .5; }
-.board-stroke-width output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.board-stroke-heading { justify-content: space-between; font-size: .75rem; }
+.board-stroke-heading output { font-variant-numeric: tabular-nums; }
+.board-editor .excalidraw .board-stroke-width .range-wrapper { flex: 1; min-width: 0; padding: 0; }
+.board-editor .excalidraw .board-stroke-width .range-input { display: block; margin: 0; }
+.board-editor .excalidraw .board-stroke-width button {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--button-bg);
+    color: var(--color-on-surface);
+    cursor: pointer;
+}
+.board-editor .excalidraw .board-stroke-width button:hover:not(:disabled) { background: var(--button-hover-bg); }
+.board-editor .excalidraw .board-stroke-width button:disabled { opacity: .5; cursor: default; }
+.board-stroke-width :is(button,input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .board-notice {
     position: absolute;

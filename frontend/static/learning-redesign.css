@@ -51,8 +51,6 @@
 .pick-task-header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .pick-task-level, .pick-replacement-status { color: var(--text-secondary); font-size: .9em; }
 .pick-replacement-status:empty { display: none; }
-.catalog-related { margin-top: .75rem; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: 8px; }
-.catalog-related summary { cursor: pointer; font-weight: 650; }
 .learning-dialog {
     width: min(540px, calc(100% - 28px));
     max-height: calc(100% - 28px);

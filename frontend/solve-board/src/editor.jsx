@@ -662,13 +662,6 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
             </button>}
             {!slide && pinnedTasks.get(taskID) &&
                 <button type="button" onClick={unlockCondition}>Разблокировать условие</button>}
-            <button type="button" onClick={() => {
-                closeActions();
-                editor.toggleSidebar({ name: "default", tab: "library", force: true });
-            }}>
-                <MenuIcon path="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
-                Библиотека
-            </button>
         </>}
         <div className="board-menu-view">
             <div className="board-zoom" role="group" aria-label="Масштаб доски">
@@ -680,7 +673,6 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
                 <button type="button" disabled={!status.ready}
                     onClick={() => { closeActions(); editor.scrollToContent(undefined, { fitToContent: true }); }}>Уместить</button>
             </div>
-            {status.canEdit && <StrokeControls editor={editor} canEdit />}
         </div>
         <div className="board-downloads">
             <span>Скачать доску</span>
@@ -730,6 +722,11 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
             {isExpanded && pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
         </div>
         <div className="solve-board-canvas" ref={canvas}
+            onKeyDownCapture={event => {
+                if (event.key === "?" && !event.target.closest("input, textarea, [contenteditable=true]")) {
+                    event.stopPropagation();
+                }
+            }}
             onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
             onDropCapture={event => {
                 if (!status.canEdit) { event.preventDefault(); event.stopPropagation(); return; }
@@ -758,11 +755,11 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
                     {menuContent}
                     <MainMenu.Separator />
                     <MainMenu.DefaultItems.SearchMenu />
-                    <MainMenu.DefaultItems.Help />
                     {!slide && <MainMenu.DefaultItems.ClearCanvas />}
                     <MainMenu.DefaultItems.ChangeCanvasBackground />
                 </MainMenu>
             </Excalidraw>
+            {status.canEdit && <StrokeControls editor={editor} canvas={canvas} />}
             {!status.canEdit && <div className="board-read-surface" tabIndex={0} role="region"
                 aria-label="Просмотр доски. Для перемещения используйте клавиши со стрелками или перетащите холст."
                 onPointerDown={event => {

@@ -1,0 +1,84 @@
+.knowledge-heading,
+.knowledge-actions,
+.knowledge-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.knowledge-actions { justify-content: flex-start; margin-block: 16px; }
+.knowledge-back { display: inline-block; margin-bottom: 12px; }
+.knowledge-videos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.knowledge .knowledge-card {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+}
+.knowledge-watch {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    min-height: 106px;
+    padding: 14px;
+    background: linear-gradient(120deg, var(--bg-hover), var(--bg-main));
+    color: var(--text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.knowledge-watch:hover { text-decoration: underline; }
+.knowledge-watch:focus-visible { outline-offset: -4px; }
+.knowledge-play {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text-primary);
+}
+.knowledge-external { margin-inline-start: auto; }
+.knowledge-card-body { display: flex; flex: 1; flex-direction: column; padding: 15px; overflow-wrap: anywhere; }
+.knowledge-card h2, .knowledge-empty h2 { margin: 0; font-size: 1.075rem; line-height: 1.4; }
+.knowledge-description { margin: 8px 0 0; }
+.knowledge-card-foot { margin-top: auto; padding-top: 12px; }
+.knowledge-empty { display: grid; justify-items: center; gap: 8px; padding-block: 30px; text-align: center; }
+.knowledge-empty p { margin: 0; }
+.knowledge-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+}
+.knowledge-fields { display: grid; gap: 8px; }
+.knowledge-fields label:not(:first-child) { margin-top: 7px; }
+.knowledge-fields textarea { resize: vertical; }
+.knowledge-audience legend { padding-inline: 5px; font-weight: 650; }
+.knowledge-audience { margin: 0; }
+.knowledge-audience p { margin: 0 0 8px; }
+.knowledge-students { display: grid; gap: 4px; }
+.knowledge-student {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+}
+.knowledge-student:hover, .knowledge-student:has(input:checked) { background: var(--bg-hover); }
+.knowledge-student input { width: 16px; height: 16px; flex: none; accent-color: var(--focus); }
+
+@media (max-width: 760px) {
+    .knowledge-form-grid { grid-template-columns: minmax(0, 1fr); }
+}

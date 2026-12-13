@@ -11,6 +11,7 @@ from calendar_ui import calendar_page
 from crm_ui import teacher_crm
 from google_calendar_ui import google_calendar_callback, google_calendar_page
 from lesson_ui import lesson_answers, lesson_list, lesson_room
+from knowledge_ui import knowledge
 from pages import index, register, teacher_builder, not_connected, solve
 from learning_ui import (
     accept_invitation, assign_worksheet, manage_assignment,
@@ -49,6 +50,9 @@ urlpatterns = [
     path("teacher/groups/", teacher_groups, name="teacher-groups"),
     path("teacher/groups/<int:group_id>/", teacher_group_detail, name="teacher-group-detail"),
     path("teacher/workspace/", teacher_workspace, name="teacher-workspace"),
+    path("teacher/knowledge/", knowledge, {"role": "teacher"}, name="teacher-knowledge"),
+    path("teacher/knowledge/new/", knowledge, {"role": "teacher", "adding": True}, name="knowledge-new"),
+    path("teacher/knowledge/<int:video_id>/", knowledge, {"role": "teacher"}, name="knowledge-edit"),
     path("teacher/workspace/<int:item_id>/", teacher_workspace, name="teacher-workspace-item"),
     path("teacher/workspace/<int:item_id>/download/", teacher_workspace_download, name="teacher-workspace-download"),
     path("teacher/reviews/", teacher_reviews, name="teacher-reviews"),
@@ -80,6 +84,7 @@ urlpatterns = [
     path("student/invitations/accept/", accept_invitation, name="student-accept-invitation"),
     path("student/comments/", result_history, {"role": "student", "comments_only": True}, name="student-comments"),
     path("student/statistics/", result_history, {"role": "student"}, name="student-statistics"),
+    path("student/knowledge/", knowledge, {"role": "student"}, name="student-knowledge"),
     path("solve/", solve),
     path("teacher/assignments/", teacher_assignments, name="teacher-assignments"),
     path("teacher/assignments/issue/", assign_worksheet),

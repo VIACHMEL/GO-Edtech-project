@@ -8,17 +8,19 @@
     <a href="/teacher/students/"{% if active_page == 'students' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="users" %}Ученики</a>
     <a href="{% url 'teacher-worksheets' %}"{% if active_page == 'builder' or active_page == 'worksheets' or active_page == 'assignments' or active_page == 'reviews' %} aria-current="location"{% endif %}>{% include "reference_icon.html" with icon="clipboard" %}Работы</a>
     {% endif %}
-    <details class="mobile-more{% if active_page == 'calendar' or active_page == 'comments' or active_page == 'lessons' or active_page == 'journal' or active_page == 'crm' or active_page == 'bank' or active_page == 'settings' %} is-current{% endif %}">
+    <details class="mobile-more{% if active_page == 'calendar' or active_page == 'comments' or active_page == 'lessons' or active_page == 'journal' or active_page == 'crm' or active_page == 'bank' or active_page == 'knowledge' or active_page == 'settings' %} is-current{% endif %}">
         <summary>{% include "reference_icon.html" with icon="list" %}Ещё</summary>
         <div class="mobile-more-links">
             {% if profile.role == 'student' %}
             <a href="/student/calendar/"{% if active_page == 'calendar' %} aria-current="page"{% endif %}>Календарь</a><a href="/student/comments/"{% if active_page == 'comments' %} aria-current="page"{% endif %}>Комментарии</a>
             <a href="{% url 'student-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>Уроки</a>
             <a href="{% url 'student-journal' %}"{% if active_page == 'journal' %} aria-current="page"{% endif %}>Журнал занятий</a>
+            <a href="{% url 'student-knowledge' %}"{% if active_page == 'knowledge' %} aria-current="page"{% endif %}>База знаний</a>
             {% else %}
             <a href="{% url 'teacher-bank' %}"{% if active_page == 'bank' %} aria-current="page"{% endif %}>Банк заданий</a>
             <a href="/teacher/calendar/"{% if active_page == 'calendar' %} aria-current="page"{% endif %}>Календарь</a>
             <a href="{% url 'teacher-lessons' %}"{% if active_page == 'lessons' %} aria-current="page"{% endif %}>Уроки</a>
+            <a href="{% url 'teacher-knowledge' %}"{% if active_page == 'knowledge' %} aria-current="page"{% endif %}>База знаний</a>
             <a href="{% url 'teacher-crm' %}"{% if active_page == 'crm' %} aria-current="page"{% endif %}>CRM</a>
             {% endif %}
             <a href="/settings/"{% if active_page == 'settings' %} aria-current="page"{% endif %}>Настройки</a>

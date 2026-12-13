@@ -26,6 +26,9 @@
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="m7 6 3 2-3 2Z"/></svg>
                     Уроки
                 </a>
+                <a class="nav-link{% if active_page == 'knowledge' %} active{% endif %}" href="{% url 'teacher-knowledge' %}"{% if active_page == 'knowledge' %} aria-current="page"{% endif %}>
+                    {% include "reference_icon.html" with icon="folder" nav_icon=True %} База знаний
+                </a>
                 <a class="nav-link{% if active_page == 'crm' %} active{% endif %}" href="/teacher/crm/"{% if active_page == 'crm' %} aria-current="page"{% endif %}>
                     <svg class="nav-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h12M3 13V7h2v6m2 0V3h2v10m2 0V8h2v5"/></svg>
                     CRM

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 
 const GEOMETRIC_TYPES = new Set(["rectangle", "diamond", "ellipse", "line", "arrow"]);
@@ -47,8 +48,9 @@ function setSelectedWidth(editor, width) {
     });
 }
 
-export function StrokeControls({ editor, canEdit }) {
+export function StrokeControls({ editor, canvas }) {
     const [style, setStyle] = useState(EMPTY_STYLE);
+    const [target, setTarget] = useState(null);
     const [previewWidth, setPreviewWidth] = useState(null);
     const dragging = useRef(false);
 
@@ -63,8 +65,27 @@ export function StrokeControls({ editor, canEdit }) {
         return editor.onChange(synchronize);
     }, [editor]);
 
+    useEffect(() => {
+        const root = canvas.current;
+        const slot = document.createElement("div");
+        slot.className = "board-stroke-controls";
+        // Excalidraw mounts the opacity control when the desktop or mobile style panel opens.
+        function synchronizePanel() {
+            const opacity = root.querySelector('[data-testid="opacity"]')?.closest("label");
+            if (opacity && opacity.nextElementSibling !== slot) opacity.after(slot);
+            if (!opacity) slot.remove();
+            setTarget(opacity ? slot : null);
+        }
+        const observer = new MutationObserver(synchronizePanel);
+        observer.observe(root, { childList: true, subtree: true });
+        synchronizePanel();
+        return () => {
+            observer.disconnect();
+            slot.remove();
+        };
+    }, [canvas]);
+
     function setWidth(width) {
-        if (!canEdit) return;
         setSelectedWidth(editor, width);
     }
 
@@ -75,22 +96,31 @@ export function StrokeControls({ editor, canEdit }) {
         setPreviewWidth(null);
     }
 
-    if (!canEdit) return null;
+    if (!target || !style.canSetWidth) return null;
     const width = previewWidth ?? style.width;
     const multipleWidths = previewWidth === null && style.multipleWidths;
-    return <div className="board-stroke-controls">
-        <label className="board-stroke-width">
+    const fill = (width - MIN_WIDTH) / (MAX_WIDTH - MIN_WIDTH) * 100;
+    return createPortal(<div role="group" aria-label="Толщина линии">
+        <div className="board-stroke-heading">
             <span>Толщина линии</span>
-            <input type="range" min={MIN_WIDTH} max={MAX_WIDTH} step="1" value={width}
-                disabled={!style.canSetWidth} aria-valuetext={multipleWidths ? "Разная толщина" : String(width)}
+            <output aria-label="Текущая толщина">{multipleWidths ? "—" : width}</output>
+        </div>
+        <div className="board-stroke-width">
+            <button type="button" aria-label="Уменьшить толщину на 1" disabled={width <= MIN_WIDTH}
+                onClick={() => setWidth(width - 1)}>−1</button>
+            <span className="range-wrapper"><input className="range-input" type="range"
+                min={MIN_WIDTH} max={MAX_WIDTH} step="1" value={width} aria-label="Толщина линии"
+                style={{ background: `linear-gradient(to right, var(--color-slider-track) ${fill}%, var(--button-bg) ${fill}%)` }}
+                aria-valuetext={multipleWidths ? "Разная толщина" : String(width)}
                 onPointerDown={() => { dragging.current = true; }}
                 onPointerUp={finishDrag} onBlur={finishDrag}
                 onPointerCancel={() => { dragging.current = false; setPreviewWidth(null); }}
                 onChange={event => {
                     if (dragging.current) setPreviewWidth(event.currentTarget.valueAsNumber);
                     else setWidth(event.currentTarget.valueAsNumber);
-                }} />
-            <output aria-hidden="true">{multipleWidths ? "—" : width}</output>
-        </label>
-    </div>;
+                }} /></span>
+            <button type="button" aria-label="Увеличить толщину на 1" disabled={width >= MAX_WIDTH}
+                onClick={() => setWidth(width + 1)}>+1</button>
+        </div>
+    </div>, target);
 }

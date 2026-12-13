@@ -8,5 +8,6 @@
     <a class="nav-link{% if active_page == 'assignments' %} active{% endif %}" href="/student/assignments/"{% if active_page == 'assignments' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="clipboard" nav_icon=True %} Домашние работы</a>
     <a class="nav-link{% if active_page == 'comments' %} active{% endif %}" href="{% url 'student-comments' %}"{% if active_page == 'comments' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="message" nav_icon=True %} Комментарии</a>
     <a class="nav-link{% if active_page == 'statistics' %} active{% endif %}" href="/student/statistics/"{% if active_page == 'statistics' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="chart" nav_icon=True %} Статистика</a>
+    <a class="nav-link{% if active_page == 'knowledge' %} active{% endif %}" href="{% url 'student-knowledge' %}"{% if active_page == 'knowledge' %} aria-current="page"{% endif %}>{% include "reference_icon.html" with icon="folder" nav_icon=True %} База знаний</a>
 </nav>
 {% endblock %}

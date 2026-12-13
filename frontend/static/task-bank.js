@@ -162,17 +162,6 @@
         id: card.dataset.bankTask,
         label: [...new Set([card.querySelector("[data-bank-label]").textContent.trim().replace(/\s+/g," "),card.querySelector("[data-task-title]").dataset.topic,card.querySelector("[data-task-title]").textContent].filter(Boolean))].join(" · "),
     }));
-    const reading=document.getElementById("bank-reading");
-    if (reading) {
-        reading.hidden=false;
-        const conditions=[...form.querySelectorAll(".catalog-condition")];
-        function syncReading() {
-            const all=conditions.every(d=>d.open);
-            reading.textContent=all?"Свернуть все условия":"Развернуть все условия";reading.setAttribute("aria-pressed",String(all));
-        }
-        reading.addEventListener("click",()=>{const open=!conditions.every(d=>d.open);for(const d of conditions)d.open=open;syncReading();});
-        for(const d of conditions)d.addEventListener("toggle",syncReading);syncReading();
-    }
     const selectionLimit = 100;
     const storageKey = "go-edtech:bank-selection:" + form.dataset.teacherId + ":v1";
     let selected = loadSelection();

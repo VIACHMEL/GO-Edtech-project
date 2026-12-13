@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Запуск с компьютера разработчика, не из каталога приложения на VPS.
 usage() {
-    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34 --schema-sha256 HASH]'
+    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34|35|36|37 --schema-sha256 HASH]'
     echo 'По умолчанию: текущий локальный HEAD. --plan проверяет коммит без сети; --yes подтверждает выкладку.'
 }
 fail() { echo "STOP: $*" >&2; exit 1; }
@@ -13,7 +13,7 @@ while (($#)); do
         --sha) (($# >= 2)) || fail 'Нужен полный SHA'; requested="$2"; shift ;;
         --yes) yes=true ;;
         --plan) plan=true ;;
-        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24, 25, 32, 33 или 34'; migrate_from="$2"; shift ;;
+        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24, 25 или 32–37'; migrate_from="$2"; shift ;;
         --schema-sha256) (($# >= 2)) || fail 'Укажите SHA-256 схемы'; schema_digest="$2"; shift ;;
         --help|-h) usage; exit 0 ;;
         *) usage; fail "Неизвестный аргумент: $1" ;;
@@ -33,11 +33,11 @@ sha="${requested:-$(git rev-parse HEAD)}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Нужен полный SHA'
 [[ "$(git cat-file -t "$sha" 2>/dev/null)" == commit ]] || fail 'Коммит с указанным SHA отсутствует в локальном репозитории'
 if [[ "$migrate_from" != 0 ]]; then
-    [[ "$migrate_from" =~ ^(19|24|25|32|33|34)$ ]] || fail 'Поддерживается подтверждённая схема 19, 24, 25, 32, 33 или 34'
+    [[ "$migrate_from" =~ ^(19|24|25|3[2-7])$ ]] || fail 'Поддерживается подтверждённая схема 19, 24, 25 или 32–37'
     [[ "$schema_digest" =~ ^[0-9a-f]{64}$ ]] || fail 'Нужен проверенный --schema-sha256'
     last_migration="$(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E '^[0-9]{6}_.*[.]up[.]sql$' | tail -n 1)"
-    [[ "$last_migration" == 000037_attempt_result_publisher.up.sql ]] || fail 'План рассчитан на целевую миграцию 37'
-    for ((version = migrate_from + 1; version <= 37; version++)); do
+    [[ "$last_migration" == 000038_knowledge_videos.up.sql ]] || fail 'План рассчитан на целевую миграцию 38'
+    for ((version = migrate_from + 1; version <= 38; version++)); do
         prefix="$(printf '%06d_' "$version")"
         mapfile -t files < <(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E "^$prefix.*[.]up[.]sql$")
         ((${#files[@]} == 1)) || fail "В коммите нужна ровно одна up-миграция $prefix"
@@ -73,7 +73,7 @@ cd /tmp
 sha="$1"; archive="$2"; digest="$3"
 migrate_from="$4"; schema_digest="$5"
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
-[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25|32|33|34)$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
+[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25|3[2-7])$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
 [[ "$archive" =~ ^/root/edtech-[0-9a-f]{40}-[0-9]+-[0-9]+-[0-9]+\.tar\.gz$ ]]
 app=/opt/go-edtech-stage
 release="$app/releases/$sha"
@@ -141,7 +141,7 @@ PY
 # Проверяем настройки следующего запуска, а не только старый процесс.
 systemd-run --quiet --wait --pipe --collect --uid=edtechstage \
     -p "EnvironmentFile=$envfile" /usr/bin/python3 -c '
-import os, sys
+import os, shutil, sys
 from urllib.parse import parse_qs, unquote, urlsplit
 u = urlsplit(os.environ["DATABASE_URL"])
 assert u.scheme in ("postgres", "postgresql")
@@ -149,6 +149,14 @@ assert u.hostname in ("localhost", "127.0.0.1", "::1")
 assert unquote(u.path) == "/" + sys.argv[1]
 assert not any(k.lower() in ("host", "hostaddr", "port", "dbname", "service") for k in parse_qs(u.query, keep_blank_values=True))
 assert os.environ.get("DATA_ROOT", sys.argv[2]) == sys.argv[2]
+for key, names in (("PPTX_SOFFICE", ("soffice", "libreoffice")), ("PPTX_PDFTOPPM", ("pdftoppm",))):
+    configured = os.environ.get(key, "").strip()
+    if configured:
+        found = os.path.isabs(configured) and shutil.which(configured)
+    else:
+        found = any(shutil.which(name) for name in names)
+    if not found:
+        sys.exit(f"STOP: {key}: установите LibreOffice Impress и Poppler или укажите абсолютный путь в EnvironmentFile службы Go")
 ' "$db" "$data"
 systemctl show -p Environment --value "$go_service" | grep -E "(^|[[:space:]])DATA_ROOT=$data([[:space:]]|$)" >/dev/null || fail 'Нужно проверить постоянный DATA_ROOT в systemd'
 schema="$(runuser -u postgres -- psql -XAt -d "$db" -v ON_ERROR_STOP=1 -c "
@@ -173,9 +181,13 @@ if [[ "$migrate_from" != 0 ]]; then
       EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='telegram_login_enabled'),
       EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='teacher_students' AND column_name='note_updated_at'),
       to_regclass('public.lesson_preparation') IS NOT NULL,
-      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='attempts' AND column_name='result_published_by');")"
+      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='attempts' AND column_name='result_published_by'),
+      to_regclass('public.knowledge_videos') IS NOT NULL OR to_regclass('public.knowledge_video_students') IS NOT NULL;")"
+    [[ "$markers" == *'|f' ]] || fail 'Схема уже содержит часть миграции 38 или всю миграцию'
+    markers="${markers%|f}"
     case "$migrate_from:$markers" in
         '19:t|f|f|f|f|f|f|f|f|f|f|f|f|f'|'24:t|t|t|t|t|t|f|f|f|f|f|f|f|f'|'25:t|t|t|t|t|t|t|f|f|f|f|f|f|f'|'32:t|t|t|t|t|t|t|t|t|f|f|f|f|f'|'33:t|t|t|t|t|t|t|t|t|t|f|f|f|f'|'34:t|t|t|t|t|t|t|t|t|t|t|f|f|f') ;;
+        '35:t|t|t|t|t|t|t|t|t|t|t|t|f|f'|'36:t|t|t|t|t|t|t|t|t|t|t|t|t|f'|'37:t|t|t|t|t|t|t|t|t|t|t|t|t|t') ;;
         *) fail 'Таблицы и колонки не соответствуют указанной исходной миграции' ;;
     esac
 fi
@@ -248,7 +260,7 @@ test -s "$backup/files.list"
 if [[ "$migrate_from" != 0 ]]; then
     phase=migration
     migrations=()
-    for ((version = migrate_from + 1; version <= 37; version++)); do
+    for ((version = migrate_from + 1; version <= 38; version++)); do
         prefix="$(printf '%06d_' "$version")"
         files=("$release/backend/internal/db/migrations/$prefix"*.up.sql)
         ((${#files[@]} == 1)) && [[ -f "${files[0]}" ]] || fail "Нет однозначной миграции $prefix"
@@ -258,7 +270,10 @@ if [[ "$migrate_from" != 0 ]]; then
     grants='GRANT SELECT, INSERT, UPDATE, DELETE ON task_import_runs, journal_covers TO edtech_stage_app;
             GRANT USAGE ON SEQUENCE task_import_runs_id_seq TO edtech_stage_app;
             GRANT SELECT, INSERT, DELETE ON lesson_preparation TO edtech_stage_app;
-            GRANT USAGE ON SEQUENCE lesson_preparation_id_seq TO edtech_stage_app;'
+            GRANT USAGE ON SEQUENCE lesson_preparation_id_seq TO edtech_stage_app;
+            GRANT SELECT, INSERT, UPDATE ON knowledge_videos TO edtech_stage_app;
+            GRANT SELECT, INSERT, DELETE ON knowledge_video_students TO edtech_stage_app;
+            GRANT USAGE ON SEQUENCE knowledge_videos_id_seq TO edtech_stage_app;'
     if ((migrate_from < 25)); then
         grants+='GRANT SELECT, INSERT, UPDATE, DELETE ON crm_settings, crm_students, crm_entries TO edtech_stage_app;'
     fi

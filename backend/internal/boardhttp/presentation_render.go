@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -191,16 +192,30 @@ func xmlAttr(element xml.StartElement, key string) string {
 func presentationTool(key, fallback string) (string, error) {
 	executable := strings.TrimSpace(os.Getenv(key))
 	if executable != "" && !filepath.IsAbs(executable) {
-		return "", errPresentationRendererUnavailable
+		return "", fmt.Errorf("%w: %s requires an absolute path", errPresentationRendererUnavailable, key)
 	}
+	candidates := []string{executable}
 	if executable == "" {
-		executable = fallback
+		candidates = []string{fallback}
+		if runtime.GOOS == "windows" && key == "PPTX_SOFFICE" {
+			// Prefer the console launcher so Go can wait for the conversion.
+			candidates = []string{"soffice.com"}
+			for _, name := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
+				if base := os.Getenv(name); filepath.IsAbs(base) {
+					candidates = append(candidates, filepath.Join(base, "LibreOffice", "program", "soffice.com"))
+				}
+			}
+			candidates = append(candidates, fallback)
+		} else if runtime.GOOS == "linux" && key == "PPTX_SOFFICE" {
+			candidates = append(candidates, "libreoffice")
+		}
 	}
-	resolved, err := exec.LookPath(executable)
-	if err != nil || !filepath.IsAbs(resolved) {
-		return "", errPresentationRendererUnavailable
+	for _, candidate := range candidates {
+		if resolved, err := exec.LookPath(candidate); err == nil && filepath.IsAbs(resolved) {
+			return resolved, nil
+		}
 	}
-	return resolved, nil
+	return "", fmt.Errorf("%w: %s (%s)", errPresentationRendererUnavailable, fallback, key)
 }
 
 func presentationProfileURL(directory string) string {
