@@ -10,7 +10,7 @@ import { boardImageIDs, createBoardImages } from "./board-images.js";
 import { configureFreeDraw } from "./free-draw.js";
 import { SMOOTH_STROKE_DEFAULTS, smoothGeometricStrokes, StrokeControls } from "./stroke-controls.jsx";
 import { captureCondition } from "./task-condition.js";
-import { currentPresentationPage } from "./board-presentation.js";
+import { currentPresentationPage, presentationScrollY, presentationViewport } from "./board-presentation.js";
 import { PresentationEditor } from "./presentation-editor.jsx";
 import "./editor.css";
 
@@ -254,13 +254,25 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
         editor.updateScene({appState:{scrollX:state.scrollX+dx/scale,scrollY:state.scrollY+dy/scale},captureUpdate:CaptureUpdateAction.NEVER});
     }
 
+    function pages() {
+        return editor.getSceneElements().filter(el => /^pptx-slide-background(?:-\d+)?$/.test(el.id));
+    }
+
+    function focusPage(page) {
+        const { width, height } = editor.getAppState();
+        editor.updateScene({
+            appState: presentationViewport(page, { width, height }),
+            captureUpdate: CaptureUpdateAction.NEVER,
+        });
+    }
+
     function fitSlide() {
         if (!slide || fittedSlide.current || !canvas.current?.clientWidth || !canvas.current?.clientHeight) return;
         const background = editor?.getSceneElements().find(element => element.id === "pptx-slide-background");
         if (!background) return;
         fittedSlide.current = true;
         if (continuous && connection.current.canEdit) editor.setActiveTool({ type: "hand" });
-        editor.scrollToContent([background], { fitToContent: true, viewportZoomFactor: 0.9 });
+        focusPage(background);
     }
 
     useEffect(() => {
@@ -274,11 +286,10 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
     useEffect(() => {
         const surface = canvas.current;
         if (!continuous || !editor || !surface) return;
-        const pages = () => editor.getSceneElements().filter(el => /^pptx-slide-background(?:-\d+)?$/.test(el.id));
         const activePage = () => currentPresentationPage(pages(), editor.getAppState());
         viewport.current = index => {
             const page = pages()[index];
-            if (page) editor.scrollToContent([page], { fitToContent: true, viewportZoomFactor: 0.9 });
+            if (page) focusPage(page);
         };
         const unsubscribe = editor.onScrollChange(() => setPage(activePage()));
         function changePage(event) {
@@ -308,7 +319,14 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
             event.stopPropagation();
             if (continuous) {
                 const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1;
-                pan(-event.deltaX * unit, -event.deltaY * unit);
+                const state = editor.getAppState();
+                editor.updateScene({
+                    appState: {
+                        scrollX: state.scrollX - event.deltaX * unit / state.zoom.value,
+                        scrollY: presentationScrollY(pages(), state, event.deltaY * unit),
+                    },
+                    captureUpdate: CaptureUpdateAction.NEVER,
+                });
                 return;
             }
             const { left, top } = surface.getBoundingClientRect();

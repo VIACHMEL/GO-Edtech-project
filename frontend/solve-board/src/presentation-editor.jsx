@@ -163,8 +163,9 @@ export function PresentationEditor({ board, setPending, renderEditor }) {
         </button>}
         {presentation && <>
             <span className="board-presentation-name" title={presentation.filename}>{presentation.filename}</span>
-            <button type="button" disabled={pending || working}
+            {slides.length ? <button type="button" disabled={pending || working}
                 onClick={() => setShowSlides(!inSlides)}>{inSlides ? "К доске" : "Показать слайды"}</button>
+                : <span className="board-presentation-name">Слайды недоступны на доске</span>}
             <a href={`/api/v1/boards/${board.id}/presentation/original`}>Скачать PPTX</a>
         </>}
     </div>;

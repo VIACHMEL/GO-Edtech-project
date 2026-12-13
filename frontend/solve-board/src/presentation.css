@@ -70,6 +70,8 @@
     font: 13px/1.35 var(--cabinet-font, sans-serif);
 }
 .board-editor:has(.excalidraw--mobile) .board-presentation-overlay { bottom: 64px; }
+.board-editor:has(.scroll-back-to-content) .board-presentation-overlay { bottom: 76px; }
+.board-editor:has(.excalidraw--mobile .scroll-back-to-content) .board-presentation-overlay { bottom: 136px; }
 .board-editor:has(.dropdown-menu, .board-read-menu[open]) .board-presentation-overlay { visibility: hidden; }
 .board-presentation-navigation, .board-presentation-status {
     pointer-events: auto;

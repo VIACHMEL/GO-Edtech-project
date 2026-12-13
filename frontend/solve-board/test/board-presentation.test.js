@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { currentPresentationPage, getPresentationBoard, presentationRequest, validatePresentationFile } from "../src/board-presentation.js";
+import { currentPresentationPage, getPresentationBoard, presentationScrollY, presentationViewport, presentationRequest, validatePresentationFile } from "../src/board-presentation.js";
 
 const parent = { id: 21, ws_path: "/ws/boards/21" };
 const deck = {
@@ -20,6 +20,34 @@ test("follows the saved selection without leaving a slide with pending edits", (
         id: 23, ws_path: "/ws/boards/23", slide: 2,
     });
     assert.equal(getPresentationBoard(parent, deck, false, first, false), parent);
+});
+
+test("a legacy attachment with no generated boards leaves the main canvas available", () => {
+    assert.equal(getPresentationBoard(parent, { ...deck, slides: null }, true, parent, false), parent);
+    assert.equal(getPresentationBoard(parent, { ...deck, slides: [] }, true, parent, false), parent);
+});
+
+test("fits each slide to narrow screens at full precision without hiding it below tools", () => {
+    const page = { x: 0, y: 723, width: 1200, height: 675 };
+    const compact = presentationViewport(page, { width: 390, height: 635 });
+    const z = compact.zoom.value;
+    assert.equal(Math.round(page.width * z), 358);
+    assert.equal(Math.round(compact.scrollX * z), 16);
+    assert.equal(Math.round((compact.scrollY + page.y + page.height / 2) * z), 318);
+    const wide = presentationViewport(page, { width: 1500, height: 530 });
+    assert.ok(wide.zoom.value * page.height <= 402);
+});
+
+test("a large wheel fling lands on the end page without hiding its edges at high zoom", () => {
+    const pages = [{ y: 0, height: 675 }, { y: 723, height: 675 }];
+    const state = { height: 533, zoom: { value: .6 }, scrollY: 0 };
+    const last = presentationScrollY(pages, state, 1250);
+    assert.equal(last, state.height / 1.2 - 723 - 675 / 2);
+    assert.equal(presentationScrollY(pages, state, -1250), state.height / 1.2 - 675 / 2);
+    assert.equal(presentationScrollY(pages, state, 30), -50);
+    const zoomed = { ...state, zoom: { value: 2 } };
+    assert.equal(presentationScrollY(pages, zoomed, 8000), (state.height - 64) / 2 - 1398);
+    assert.equal(presentationScrollY(pages, zoomed, -8000), 64 / 2);
 });
 
 test("uploads the original bytes with a URL-encoded name", async () => {
