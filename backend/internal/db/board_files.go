@@ -13,16 +13,20 @@ import (
 )
 
 const (
-	BoardFileLimit      = 2 << 20
-	BoardFileTotalLimit = 16 << 20
-	BoardFileCountLimit = 64
-	boardImageDimension = 4096
-	boardImagePixels    = 8 << 20
+	// Imported page images have a separate, bounded quota. Never allow
+	// arbitrary image uploads to claim a protected background identifier.
+	presentationFilePattern = "^" + presentationBackground + "(-[0-9]+)?$"
+	BoardFileLimit          = 2 << 20
+	BoardFileTotalLimit     = 16 << 20
+	BoardFileCountLimit     = 64
+	boardImageDimension     = 4096
+	boardImagePixels        = 8 << 20
 )
 
 var (
-	ErrBoardFileLimit = errors.New("board file capacity exceeded")
-	boardFileID       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	ErrBoardFileLimit  = errors.New("board file capacity exceeded")
+	presentationFileID = regexp.MustCompile(presentationFilePattern)
+	boardFileID        = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 )
 
 func validateBoardFile(id, mime string, data []byte) error {
@@ -42,6 +46,9 @@ func validateBoardFile(id, mime string, data []byte) error {
 // PutBoardFile preserves the content behind an ID once it is visible on a
 // board. The same write can be retried after the response is lost.
 func (db *DB) PutBoardFile(ctx context.Context, actor, boardID int64, id, mime string, data []byte) error {
+	if presentationFileID.MatchString(id) {
+		return ErrValidation
+	}
 	if err := validateBoardFile(id, mime, data); err != nil {
 		return err
 	}
@@ -55,7 +62,7 @@ func (db *DB) PutBoardFile(ctx context.Context, actor, boardID int64, id, mime s
 		var total int64
 		if err := tx.QueryRow(ctx, `SELECT bool_and(mime=$3 AND content=$4) FILTER (WHERE file_id=$2),
  count(*),COALESCE(sum(octet_length(content)),0)
-FROM board_files WHERE board_id=$1`, boardID, id, mime, data).Scan(&matches, &files, &total); err != nil {
+FROM board_files WHERE board_id=$1 AND file_id !~ $5`, boardID, id, mime, data, presentationFilePattern).Scan(&matches, &files, &total); err != nil {
 			return err
 		}
 		if matches != nil {

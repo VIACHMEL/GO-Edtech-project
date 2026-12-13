@@ -79,6 +79,14 @@ func (h *Handler) attachPresentation(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	layout := r.Header.Get("X-Presentation-Layout")
+	if layout == "" {
+		layout = db.PresentationSlides
+	}
+	if layout != db.PresentationSlides && layout != db.PresentationContinuous {
+		http.Error(w, "Неизвестный режим презентации", http.StatusBadRequest)
+		return
+	}
 	select {
 	case h.presentationSlot <- struct{}{}:
 		defer func() { <-h.presentationSlot }()
@@ -107,7 +115,7 @@ func (h *Handler) attachPresentation(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	state, err = h.store.AttachBoardPresentation(r.Context(), actor, id, filename, data, slides)
+	state, err = h.store.AttachBoardPresentation(r.Context(), actor, id, filename, data, slides, layout)
 	if err != nil {
 		if errors.Is(err, db.ErrBoardPresentationForbidden) {
 			http.Error(w, "Презентацию прикрепляет преподаватель", http.StatusForbidden)

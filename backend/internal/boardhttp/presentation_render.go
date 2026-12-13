@@ -7,6 +7,8 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"net/url"
 	"os"
@@ -220,7 +222,37 @@ func runPresentationTool(ctx context.Context, directory, executable string, args
 	return nil
 }
 
+// Keep text-heavy pages lossless. Re-encode dense photographic pages only
+// when they would exceed the per-image or whole-deck budget. The original
+// PPTX and the canvas dimensions are unchanged.
+func presentationRaster(raw []byte, limit int) ([]byte, error) {
+	if len(raw) <= limit {
+		return raw, nil
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || cfg.Width > 1200 || cfg.Height > 1200 {
+		return nil, db.ErrValidation
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, db.ErrValidation
+	}
+	for _, q := range []int{90, 75, 60} {
+		var encoded bytes.Buffer
+		if err := jpeg.Encode(&encoded, img, &jpeg.Options{Quality: q}); err != nil {
+			return nil, err
+		}
+		if encoded.Len() <= limit {
+			return encoded.Bytes(), nil
+		}
+	}
+	return nil, db.ErrBoardFileLimit
+}
+
 func renderPPTX(ctx context.Context, data []byte, count int) ([][]byte, error) {
+	if count < 1 || count > db.BoardPresentationSlideLimit || len(data) > db.BoardPresentationFileLimit {
+		return nil, db.ErrValidation
+	}
 	soffice, err := presentationTool("PPTX_SOFFICE", "soffice")
 	if err != nil {
 		return nil, err
@@ -272,21 +304,28 @@ func renderPPTX(ctx context.Context, data []byte, count int) ([][]byte, error) {
 		return nil, db.ErrValidation
 	}
 	slides := make([][]byte, 0, count)
-	total := 0
+	limit := min(db.BoardFileLimit, db.BoardPresentationRasterLimit/count)
 	for _, file := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		info, err := os.Stat(file)
 		if err != nil {
 			return nil, err
 		}
-		if info.Size() > db.BoardFileLimit || int64(total)+info.Size() > db.BoardPresentationRasterLimit {
+		// Poppler emits an RGB PNG bounded by the 1200 px side limit.
+		if !info.Mode().IsRegular() || info.Size() > 6<<20 {
 			return nil, db.ErrBoardFileLimit
 		}
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
 		}
-		total += len(data)
-		slides = append(slides, data)
+		page, err := presentationRaster(data, limit)
+		if err != nil {
+			return nil, err
+		}
+		slides = append(slides, page)
 	}
 	return slides, nil
 }

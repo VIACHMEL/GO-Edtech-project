@@ -260,7 +260,7 @@ FROM boards b WHERE b.id=$1 FOR UPDATE OF b`, boardID, actor, operationID, op.Ba
 			return ErrValidation
 		}
 		for _, change := range changes {
-			if change.ID == presentationBackground {
+			if presentationFileID.MatchString(change.ID) {
 				var isSlide bool
 				err := tx.QueryRow(ctx, "SELECT presentation_parent_id IS NOT NULL FROM boards WHERE id=$1", boardID).Scan(&isSlide)
 				if err != nil {

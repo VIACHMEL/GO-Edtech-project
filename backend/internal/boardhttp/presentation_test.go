@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -75,7 +76,83 @@ func TestPresentationRejectsUnsafePackageBeforeConversion(t *testing.T) {
 	}
 }
 
+func TestPresentationUploadLimit(t *testing.T) {
+	for _, size := range []int{2<<20 + 1, 10 << 20, 10<<20 + 1} {
+		for _, chunked := range []bool{false, true} {
+			req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(make([]byte, size)))
+			req.Header.Set("Content-Type", presentationMIME)
+			req.Header.Set("X-Presentation-Filename", "lesson.pptx")
+			if chunked {
+				req.ContentLength = -1
+			}
+			rec := httptest.NewRecorder()
+			_, data, ok := readPresentation(rec, req)
+			if size > 10<<20 {
+				if ok || rec.Code != 413 {
+					t.Fatalf("accepted %d bytes; chunked=%v", size, chunked)
+				}
+			} else if !ok || len(data) != size {
+				t.Fatalf("rejected %d bytes; chunked=%v", size, chunked)
+			}
+		}
+	}
+}
+
+func TestPresentationLargeRaster(t *testing.T) {
+	// A dense slide can exceed the normal image upload cap even for a small deck.
+	rng := rand.New(rand.NewPCG(123, 456))
+	raster := image.NewRGBA(image.Rect(0, 0, 1200, 675))
+	for k := 0; k < len(raster.Pix); k += 4 {
+		v := rng.Uint32()
+		raster.Pix[k], raster.Pix[k+1], raster.Pix[k+2], raster.Pix[k+3] = byte(v), byte(v>>8), byte(v>>16), 255
+	}
+	var buf bytes.Buffer
+	checkBoardError(t, png.Encode(&buf, raster))
+	if buf.Len() <= db.BoardFileLimit {
+		t.Fatal("test image must exceed the per-image cap")
+	}
+	limit := db.BoardPresentationRasterLimit / db.BoardPresentationSlideLimit
+	data, err := presentationRaster(buf.Bytes(), limit)
+	checkBoardError(t, err)
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	checkBoardError(t, err)
+	if len(data) > limit || cfg.Width != 1200 || cfg.Height != 675 || format != "jpeg" {
+		t.Fatalf("bad fallback: %s %dx%d, %d bytes", format, cfg.Width, cfg.Height, len(data))
+	}
+}
+
+func TestRealPresentationRenderer(t *testing.T) {
+	file := os.Getenv("PPTX_REAL_FIXTURE")
+	if file == "" {
+		t.Skip("set PPTX_REAL_FIXTURE to test LibreOffice + Poppler")
+	}
+	raw, err := os.ReadFile(file)
+	checkBoardError(t, err)
+	if len(raw) > db.BoardPresentationFileLimit {
+		t.Fatal("fixture exceeds presentation limit")
+	}
+	count, err := validatePPTX(raw)
+	checkBoardError(t, err)
+	slides, err := renderPPTX(context.Background(), raw, count)
+	checkBoardError(t, err)
+	if len(slides) != count {
+		t.Fatalf("got %d of %d pages", len(slides), count)
+	}
+	for i, slide := range slides {
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(slide))
+		checkBoardError(t, err)
+		if cfg.Width < 1 || cfg.Height < 1 || len(slide) > db.BoardFileLimit {
+			t.Fatal("invalid rendered page")
+		}
+		t.Logf("page %d: %s %dx%d, %d bytes", i+1, format, cfg.Width, cfg.Height, len(slide))
+	}
+}
+
 func TestBoardPresentationAccessAndPersistence(t *testing.T) {
+	t.Run("legacy", func(t *testing.T) { checkPresentationAccessAndPersistence(t, false) })
+	t.Run("continuous", func(t *testing.T) { checkPresentationAccessAndPersistence(t, true) })
+}
+func checkPresentationAccessAndPersistence(t *testing.T, continuous bool) {
 	dsn := os.Getenv("EDTECH_TEST_DSN")
 	if dsn == "" {
 		t.Skip("set EDTECH_TEST_DSN for presentation integration")
@@ -122,6 +199,12 @@ func TestBoardPresentationAccessAndPersistence(t *testing.T) {
 		r.Header.Set("X-Presentation-Filename", url.PathEscape("Две страницы.pptx"))
 		if method == http.MethodPost {
 			r.Header.Set("Content-Type", presentationMIME)
+			if continuous {
+				r.Header.Set("X-Presentation-Layout", "continuous")
+			}
+			if suffix == "?invalid" {
+				r.Header.Set("X-Presentation-Layout", "unknown")
+			}
 		} else if method == http.MethodPut {
 			r.Header.Set("Content-Type", "application/json")
 		}
@@ -155,25 +238,54 @@ func TestBoardPresentationAccessAndPersistence(t *testing.T) {
 	request(server.URL, http.MethodPost, "", teacher, "https://foreign.invalid", source, 403)
 	request(server.URL, http.MethodGet, "", outsider, "", nil, 404)
 	request(server.URL, http.MethodPost, "", student, server.URL, source, 403)
+	request(server.URL, http.MethodPost, "?invalid", teacher, server.URL, source, 400)
 	if renders != 0 {
 		t.Fatal("unauthorized upload activated the renderer")
 	}
 	request(server.URL, http.MethodPost, "", teacher, server.URL, source, 201)
 	request(server.URL, http.MethodPost, "", teacher, server.URL, source, 409)
 	request(server.URL, http.MethodPut, "", student, server.URL, []byte(`{"selected_slide":3}`), 400)
-	request(server.URL, http.MethodPut, "", student, server.URL, []byte(`{"selected_slide":2}`), 200)
+	selection, boards, layout, expectedPages, code := 2, 2, "slides", 1, 200
+	if continuous {
+		selection, boards, layout, expectedPages, code = 1, 1, "continuous", 2, 400
+	}
+	request(server.URL, http.MethodPut, "", student, server.URL, []byte(`{"selected_slide":2}`), code)
 	state := get(server.URL, teacher)
 	if state.CanUpload || !state.CanEdit || state.Presentation == nil || state.Presentation.Filename != "Две страницы.pptx" ||
-		state.Presentation.SelectedSlide != 2 || len(state.Presentation.Slides) != 2 {
+		state.Presentation.SelectedSlide != selection || len(state.Presentation.Slides) != boards || state.Presentation.Layout != layout || state.Presentation.SlideCount != 2 {
 		t.Fatalf("saved presentation: %+v", state)
 	}
-	boardID := state.Presentation.Slides[1].BoardID
+	boardID := state.Presentation.Slides[selection-1].BoardID
 	teacherWS := dialBoard(t, server.URL, boardID, teacher)
 	studentWS := dialBoard(t, server.URL, boardID, student)
 	for _, connection := range []*websocket.Conn{teacherWS, studentWS} {
 		message := receiveBoard(t, connection)
-		if message.Type != "snapshot" || len(message.Elements) != 1 || !bytes.Contains(message.Elements[0], []byte("pptx-slide-background")) {
+		if message.Type != "snapshot" || len(message.Elements) != expectedPages || !bytes.Contains(message.Elements[0], []byte("pptx-slide-background")) {
 			t.Fatalf("initial slide snapshot: %+v", message)
+		}
+	}
+	if continuous {
+		if err := store.PutBoardFile(ctx, student, boardID, "pptx-slide-background-27", "image/png", raster.Bytes()); err == nil {
+			t.Fatal("ordinary upload claimed a reserved page ID")
+		}
+		checkBoardError(t, store.PutBoardFile(ctx, student, boardID, "teacher-image", "image/png", raster.Bytes()))
+		path2 := fmt.Sprintf("/api/v1/boards/%d/files/pptx-slide-background-2", boardID)
+		boardRequest(t, server.URL, http.MethodGet, path2, outsider, "", "", nil, 404)
+		boardRequest(t, server.URL, http.MethodGet, path2, student, "", "", nil, 200)
+		snap, err := store.GetBoard(ctx, student, boardID)
+		checkBoardError(t, err)
+		var first, second struct {
+			ID, FileID, Index string
+			Y, Height         int
+			Locked            bool
+		}
+		checkBoardError(t, json.Unmarshal(snap.Elements[0], &first))
+		checkBoardError(t, json.Unmarshal(snap.Elements[1], &second))
+		if !first.Locked || !second.Locked || second.Y <= first.Y+first.Height || first.Index >= second.Index || first.FileID == second.FileID {
+			t.Fatalf("expected stacked locked pages: %+v %+v", first, second)
+		}
+		if _, err := store.ApplyBoardOperation(ctx, student, boardID, boardTestOp(1203, 0, second.ID, 1)); err == nil {
+			t.Fatal("second background was editable")
 		}
 	}
 	ink := boardTestOp(1201, 0, "pptx-stroke", 12)
@@ -207,12 +319,12 @@ func TestBoardPresentationAccessAndPersistence(t *testing.T) {
 	checkBoardError(t, err)
 	defer secondStore.Close()
 	second := start(secondStore)
-	if got := get(second.URL, student); got.Presentation.SelectedSlide != 2 {
+	if got := get(second.URL, student); got.Presentation.SelectedSlide != selection || got.Presentation.Layout != layout || got.Presentation.SlideCount != 2 {
 		t.Fatal("selection lost after connection refresh")
 	}
 	restored, err := secondStore.GetBoard(ctx, student, boardID)
 	checkBoardError(t, err)
-	if len(restored.Elements) != 2 || restored.Seq != 1 {
+	if len(restored.Elements) != expectedPages+1 || restored.Seq != 1 {
 		t.Fatalf("saved slide scene: %+v", restored)
 	}
 }
