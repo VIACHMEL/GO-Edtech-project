@@ -259,7 +259,9 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, conti
     }
 
     function focusPage(page) {
-        const { width, height } = editor.getAppState();
+        // A restored mobile tab can finish its socket handshake before
+        // Excalidraw measures the canvas. Its cached size may still be 0×0.
+        const { clientWidth: width, clientHeight: height } = canvas.current;
         editor.updateScene({
             appState: presentationViewport(page, { width, height }),
             captureUpdate: CaptureUpdateAction.NEVER,
