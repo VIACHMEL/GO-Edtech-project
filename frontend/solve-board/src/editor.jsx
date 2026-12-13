@@ -10,6 +10,7 @@ import { boardImageIDs, createBoardImages } from "./board-images.js";
 import { configureFreeDraw } from "./free-draw.js";
 import { SMOOTH_STROKE_DEFAULTS, smoothGeometricStrokes, StrokeControls } from "./stroke-controls.jsx";
 import { captureCondition } from "./task-condition.js";
+import { currentPresentationPage } from "./board-presentation.js";
 import { PresentationEditor } from "./presentation-editor.jsx";
 import "./editor.css";
 
@@ -171,7 +172,7 @@ function downloadBoard(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, presentationControls }) {
+function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, continuous, presentationControls }) {
     const [editor, setEditor] = useState(null);
     const [status, setStatus] = useState(INITIAL_STATUS);
     const [hasMarks, setHasMarks] = useState(false);
@@ -258,6 +259,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         const background = editor?.getSceneElements().find(element => element.id === "pptx-slide-background");
         if (!background) return;
         fittedSlide.current = true;
+        if (continuous && connection.current.canEdit) editor.setActiveTool({ type: "hand" });
         editor.scrollToContent([background], { fitToContent: true, viewportZoomFactor: 0.9 });
     }
 
@@ -268,6 +270,34 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         return () => observer.disconnect();
     }, [editor, slide]);
 
+    const { viewport, setPage } = presentationControls;
+    useEffect(() => {
+        const surface = canvas.current;
+        if (!continuous || !editor || !surface) return;
+        const pages = () => editor.getSceneElements().filter(el => /^pptx-slide-background(?:-\d+)?$/.test(el.id));
+        const activePage = () => currentPresentationPage(pages(), editor.getAppState());
+        viewport.current = index => {
+            const page = pages()[index];
+            if (page) editor.scrollToContent([page], { fitToContent: true, viewportZoomFactor: 0.9 });
+        };
+        const unsubscribe = editor.onScrollChange(() => setPage(activePage()));
+        function changePage(event) {
+            if (event.key !== "PageDown" && event.key !== "PageUp") return;
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+                event.target.closest("input,textarea,select,[contenteditable=true],dialog,.dropdown-menu")) return;
+            if (!surface.contains(event.target) && !(event.target === document.body && surface.matches(":hover"))) return;
+            event.preventDefault();
+            event.stopPropagation();
+            viewport.current(activePage() + (event.key === "PageDown" ? 1 : -1));
+        }
+        window.addEventListener("keydown", changePage, true);
+        return () => {
+            window.removeEventListener("keydown", changePage, true);
+            viewport.current = null;
+            unsubscribe();
+        };
+    }, [continuous, editor, viewport, setPage]);
+
     useEffect(() => {
         const surface = canvas.current;
         if (!editor || !surface) return;
@@ -276,6 +306,11 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
             if (!drawing || event.ctrlKey || event.metaKey || !event.deltaY) return;
             event.preventDefault();
             event.stopPropagation();
+            if (continuous) {
+                const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1;
+                pan(-event.deltaX * unit, -event.deltaY * unit);
+                return;
+            }
             const { left, top } = surface.getBoundingClientRect();
             const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 120 : 1);
             changeZoom(editor, Math.exp(-Math.max(-120, Math.min(120, pixels)) / 600), {
@@ -284,7 +319,7 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         }
         surface.addEventListener("wheel", zoomWithWheel, { capture: true, passive: false });
         return () => surface.removeEventListener("wheel", zoomWithWheel, true);
-    }, [editor]);
+    }, [editor, continuous]);
     useEffect(() => { setPinMessage(""); }, [taskID]);
     useEffect(() => {
         if (editor && status.canEdit && pinnedTasks.has(taskID)) editCondition({ select: false });
@@ -305,11 +340,20 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
 
     async function refreshImages(elements, currentAssets) {
         const request = ++loadRequest.current;
-        const loaded = await loadSceneImages(editor, currentAssets.images, elements);
-        if (assets.current !== currentAssets || loadRequest.current !== request) return;
-        const available = loaded.filter(result => result.status === "fulfilled").map(result => result.value);
-        if (available.length) editor.addFiles(available);
-        setImagesUnavailable(loaded.some(result => result.status === "rejected"));
+        // Open the first pages immediately rather than queuing an entire
+        // 30-slide deck against the browser's connection and timeout limits.
+        const files = editor.getFiles();
+        const missing = boardImageIDs(elements).filter(id => !Object.hasOwn(files, id));
+        let unavailable = false;
+        for (let offset = 0; offset < missing.length; offset += 4) {
+            const batch = missing.slice(offset, offset + 4);
+            const loaded = await Promise.allSettled(batch.map(id => currentAssets.images.load(id)));
+            if (assets.current !== currentAssets || loadRequest.current !== request) return;
+            const available = loaded.filter(result => result.status === "fulfilled").map(result => result.value);
+            if (available.length) editor.addFiles(available);
+            if (available.length < batch.length) unavailable = true;
+        }
+        setImagesUnavailable(unavailable);
     }
 
     useEffect(() => {
@@ -727,7 +771,7 @@ export function mountEditor(container, setPending) {
             root.render(<PresentationEditor key={board.id} board={board} setPending={setPending}
                 renderEditor={(active, onPending, controls) => {
                     const socket = active.slide ? boardSocketURL(active.ws_path, new URL(window.location.href)) : url;
-                    return <BoardEditor key={active.id} boardID={active.id} url={socket} slide={active.slide}
+                    return <BoardEditor key={active.id} boardID={active.id} url={socket} slide={active.slide} continuous={active.continuous}
                         attemptID={attemptID} taskID={taskID} setPending={onPending} presentationControls={controls} />;
                 }} />);
         },
