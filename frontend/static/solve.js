@@ -33,7 +33,8 @@ let focusedMode = "reader";
 const answers = {};
 const savedAnswers = new Map();
 const revisions = new Map();
-const lessonVerdicts = new Map();
+const lessonSummary = document.getElementById("lesson-summary");
+let teacherAnswers = new Map();
 
 for (const task of variant.tasks) {
     answers[task.id] = task.answer_text;
@@ -44,7 +45,8 @@ function answerStatus(message, tone = "quiet") {
     solveStatus.textContent = message;
     solveStatus.dataset.tone = tone;
 }
-answerStatus(canAnswer && variant.lesson_id ? "При переходе ответ сохранится" : canAnswer ? "Изменений нет" : "Только просмотр");
+if (lessonSummary) answerStatus("Загружаем ответы…");
+else answerStatus(canAnswer && variant.lesson_id ? "При переходе ответ сохранится" : canAnswer ? "Изменений нет" : "Только просмотр");
 function unsavedAnswers() {
     return variant.tasks.some(task => answers[task.id] !== savedAnswers.get(task.id));
 }
@@ -144,7 +146,7 @@ function updateNavigator() {
         button.classList.toggle("answered", answered);
         button.classList.toggle("current", index === currentIndex);
         const saved = answers[task.id] === savedAnswers.get(task.id);
-        const verdict = lessonVerdicts.get(task.id);
+        const verdict = teacherAnswers.get(task.id)?.verdict;
         const label = verdict === "correct" ? "Верный ответ" : verdict === "incorrect" ? "Неверный ответ"
             : answered ? (saved ? "Ответ сохранён" : "Ответ введён") : "Не отвечено";
         button.querySelector(".task-nav-state").textContent = label;
@@ -158,42 +160,67 @@ function updateNavigator() {
     progressText.textContent = "Ответы: " + progress.value + " из " + variant.tasks.length;
 }
 
+function renderLessonSummary(task) {
+    const answer = teacherAnswers.get(task.id);
+    // Do not replace identical text on every poll: keep selections, scroll and screen readers stable.
+    function setValue(id, text) {
+        const node = document.getElementById(id);
+        if (node.textContent !== text) {
+            node.textContent = text;
+            node.scrollTop = 0;
+        }
+    }
+    const value = answers[task.id]?.trim();
+    setValue("lesson-response", value || (task.photo_urls?.length ? "" : answer ? "Нет ответа" : "—"));
+    setValue("lesson-expected", answer ? answer.expected || "Не задан" : "—");
+    // Only Go decides correctness. A draft preview is never written back as a grade.
+    const preview = answer?.score == null && answer?.verdict && answer.maximum;
+    const points = preview ? (answer.verdict === "correct" ? answer.maximum : "0") : answer?.score;
+    const label = preview ? "Предварительно" : points == null && answer && hasAnswer(task) ? "Нужна проверка" : "Балл";
+    setValue("lesson-score-label", label);
+    setValue("lesson-score", (points ?? "—") + (answer?.maximum ? " из " + answer.maximum : ""));
+    const score = document.getElementById("lesson-score");
+    score.dataset.mark = points == null ? "pending" : points === "0" ? "incorrect"
+        : points === answer.maximum ? "correct" : "partial";
+}
+
+function applyTeacherAnswers(saved) {
+    teacherAnswers = new Map(saved.map(answer => [answer.id, answer]));
+    const currentTask = variant.tasks[currentIndex];
+    const previousPhotos = currentTask.photo_urls || [];
+    for (const task of variant.tasks) {
+        const answer = teacherAnswers.get(task.id);
+        answers[task.id] = answer?.text ?? "";
+        savedAnswers.set(task.id, answers[task.id]);
+        task.photo_urls = answer?.photo_urls ?? [];
+    }
+    if (previousPhotos.length !== currentTask.photo_urls.length ||
+        previousPhotos.some((url, index) => url !== currentTask.photo_urls[index])) {
+        showPhotos(currentTask);
+    }
+    renderLessonSummary(currentTask);
+    updateNavigator();
+}
+
 async function refreshLessonAnswers() {
     let delay = 2000;
     try {
-        const response = await fetch(answerInput.dataset.liveUrl, {
+        const response = await fetch(lessonSummary.dataset.liveUrl, {
             cache: "no-store",
             signal: AbortSignal.timeout(8000),
         });
         if ([401, 403, 404].includes(response.status)) {
-            solveStatus.textContent = "Доступ к ответам утрачен. Откройте занятие заново.";
+            applyTeacherAnswers([]);
+            answerStatus("Доступ к ответам утрачен. Откройте занятие заново.", "error");
             return;
         }
         if (!response.ok) throw new Error();
         const data = await response.json();
-        const byItem = new Map(data.answers.map(answer => [answer.id, answer]));
-        const currentTask = variant.tasks[currentIndex];
-        const previousPhotos = currentTask.photo_urls || [];
-        for (const task of variant.tasks) {
-            const answer = byItem.get(task.id);
-            answers[task.id] = answer?.text ?? "";
-            savedAnswers.set(task.id, answers[task.id]);
-            task.photo_urls = answer?.photo_urls ?? [];
-            if (answer?.verdict === "correct" || answer?.verdict === "incorrect") lessonVerdicts.set(task.id, answer.verdict);
-            else lessonVerdicts.delete(task.id);
-        }
-        const currentAnswer = answers[currentTask.id];
-        if (answerInput.value !== currentAnswer) answerInput.value = currentAnswer;
-        if (previousPhotos.length !== currentTask.photo_urls.length ||
-            previousPhotos.some((url, index) => url !== currentTask.photo_urls[index])) {
-            showPhotos(currentTask);
-        }
-        updateNavigator();
-        const status = "Ответы ученика обновляются автоматически";
-        if (solveStatus.textContent !== status) solveStatus.textContent = status;
+        applyTeacherAnswers(data.answers);
+        if (solveStatus.textContent) answerStatus("");
     } catch {
         const status = "Не удалось обновить ответы. Повторяем подключение…";
-        if (solveStatus.textContent !== status) solveStatus.textContent = status;
+        if (solveStatus.textContent !== status) answerStatus(status, "error");
         delay = 4000;
     }
     window.setTimeout(refreshLessonAnswers, delay);
@@ -244,9 +271,8 @@ function showTask(index) {
     const documentsPanel = document.getElementById("solve-documents") || materials;
     documentsPanel.hidden = !materials.childElementCount;
     showPhotos(task);
-    answerInput.value = answers[task.id] || "";
-    answerInput.readOnly = !canAnswer;
-    answerInput.disabled = busy;
+    if (lessonSummary) renderLessonSummary(task);
+    else answerInput.value = answers[task.id] || "";
     nextButton.textContent = index === variant.tasks.length - 1 && canAnswer ? "Сдать вариант" : "Следующее задание";
     updateNavigator();
     updateControls();
@@ -293,7 +319,7 @@ async function navigateToTask(index) {
     }
 }
 
-answerInput.addEventListener("input", function () {
+answerInput?.addEventListener("input", function () {
     answers[variant.tasks[currentIndex].id] = answerInput.value;
     const dirty = unsavedAnswers();
     answerStatus(dirty ? (variant.lesson_id ? "Сохранится при переходе" : "Не сохранено") : "Изменений нет", dirty ? "pending" : "quiet");
@@ -354,8 +380,10 @@ async function saveAttemptAnswers() {
 }
 
 function updateControls() {
-    answerInput.readOnly = !canAnswer;
-    answerInput.disabled = busy;
+    if (answerInput) {
+        answerInput.readOnly = !canAnswer;
+        answerInput.disabled = busy;
+    }
     if (photoInput) photoInput.disabled = !canAnswer || busy;
     if (saveAnswersButton) saveAnswersButton.disabled = !canAnswer || busy;
     previousButton.disabled = busy || currentIndex === 0;
@@ -471,7 +499,7 @@ if (variant.tasks.length) {
     if (boardIndex >= 0) focusedMode = "board";
     showTask(boardIndex >= 0 ? boardIndex : currentIndex);
     updateControls();
-    if (answerInput.dataset.liveUrl) refreshLessonAnswers();
+    if (lessonSummary) refreshLessonAnswers();
 } else {
     updateView();
     answerPanel.hidden = true;

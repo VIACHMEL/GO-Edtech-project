@@ -27,6 +27,8 @@ class Lesson:
         self.revisions = dict.fromkeys(self.texts, 0)
         self.writes = []
         self.fail_next = False
+        self.results = {}
+        self.revoked = False
 
     def serve(self, route, teacher):
         path = urlsplit(route.request.url).path
@@ -44,8 +46,12 @@ class Lesson:
                 return route.fulfill(path=static, content_type=mimetypes.guess_type(static)[0] or "application/octet-stream")
         if path.startswith("/teacher/"):
             assert teacher, "student fetched teacher data"
+            if self.revoked:
+                return route.fulfill(status=403, json={"error": "access revoked"})
             return route.fulfill(json={"answers": [{"id": item, "text": text, "photo_urls": [],
-                "verdict": ("correct" if text == "42" else "incorrect") if text and item != 33 else None}
+                "expected": "42" if item != 33 else "", "maximum": "2", "score": None,
+                "verdict": ("correct" if text == "42" else "incorrect") if text and item != 33 else None,
+                **self.results.get(item, {})}
                 for item, text in self.texts.items()]})
         if path.startswith("/solve/attempt/13/answer/"):
             assert not teacher
@@ -75,10 +81,19 @@ def run(browser):
     answer = student.locator("#solve-answer")
     chips = teacher.locator("[data-task-index]")
     student_chips = student.locator("[data-task-index]")
+    summary = teacher.locator("#lesson-summary")
+    expect(student.locator("#lesson-summary, #lesson-expected, [data-live-url]")).to_have_count(0)
+    expect(teacher.locator("textarea#solve-answer")).to_have_count(0)
+    expect(summary).to_be_visible()
+    expect(teacher.locator("#lesson-expected")).to_have_text("42")
+    expect(teacher.locator("#lesson-score")).to_have_text("— из 2")
     answer.fill("42")
     student.locator("#solve-next").click()
     expect(chips.nth(0)).to_have_attribute("data-verdict", "correct")
     expect(chips.nth(0)).to_have_accessible_name("1 Верный ответ")
+    expect(teacher.locator("#lesson-score")).to_have_text("2 из 2")
+    expect(teacher.locator("#lesson-score-label")).to_have_text("Предварительно")
+    expect(teacher.locator("#lesson-response")).to_have_text("42")
     answer.fill("wrong")
     fixture.fail_next = True
     student_chips.nth(2).click()
@@ -87,6 +102,10 @@ def run(browser):
     expect(student.locator("#solve-status")).to_have_attribute("data-tone", "error")
     student_chips.nth(2).click()
     expect(chips.nth(1)).to_have_attribute("data-verdict", "incorrect")
+    chips.nth(1).click()
+    expect(teacher.locator("#lesson-response")).to_have_text("wrong")
+    expect(teacher.locator("#lesson-score")).to_have_text("0 из 2")
+    expect(teacher.locator("#lesson-score")).to_have_attribute("data-mark", "incorrect")
     for theme in ("amber", "cobalt", "midnight", "graphite"):
         teacher.evaluate("(theme) => document.documentElement.dataset.theme = theme", theme)
         fills = chips.evaluate_all("(nodes) => nodes.map(n => getComputedStyle(n).backgroundColor)")
@@ -95,6 +114,15 @@ def run(browser):
     answer.fill("proof")
     student.locator("#solve-previous").click()
     expect(chips.nth(2)).to_have_accessible_name("3 Ответ сохранён")
+    chips.nth(2).click()
+    expect(teacher.locator("#lesson-expected")).to_have_text("Не задан")
+    expect(teacher.locator("#lesson-score")).to_have_text("— из 2")
+    expect(teacher.locator("#lesson-score-label")).to_have_text("Нужна проверка")
+    fixture.results[33] = {"score": "0,5", "photo_urls": ["/photo.png"]}
+    expect(teacher.locator("#lesson-score")).to_have_text("0,5 из 2")
+    expect(teacher.locator("#lesson-score")).to_have_attribute("data-mark", "partial")
+    expect(teacher.locator("#lesson-score-label")).to_have_text("Балл")
+    expect(teacher.get_by_role("link", name="Фото решения 1")).to_be_visible()
     answer.fill("42")
     student_chips.nth(0).click()
     expect(chips.nth(1)).to_have_attribute("data-verdict", "correct")
@@ -108,6 +136,19 @@ def run(browser):
     student.locator("#solve-confirm").click()
     expect(student).to_have_url(ORIGIN + "/student/lessons/29/")
     assert fixture.writes == [31, 32, 33, 32, 31, 33, "submit"]
+    fixture.results[33] = {"expected": "A / Б / В" * 400, "text": "<script>unsafe()</script>" * 200}
+    expect(teacher.locator("#lesson-expected")).to_have_text(fixture.results[33]["expected"])
+    expect(teacher.locator("#lesson-response script")).to_have_count(0)
+    for width in (1366, 861, 390, 320):
+        teacher.set_viewport_size({"width": width, "height": 768})
+        if width == 390:
+            teacher.locator('[data-solve-mode="answer"]').click()
+        expect(summary).to_be_visible()
+        assert teacher.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    fixture.revoked = True
+    expect(teacher.locator("#solve-status")).to_contain_text("Доступ")
+    expect(teacher.locator("#lesson-expected")).not_to_contain_text("A / Б / В")
+    expect(teacher.locator("[data-verdict]")).to_have_count(0)
 
 
 def compact_error(browser):

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ variant.title }} · Lentium</title>
     {% include "appearance_head.html" %}
-    <link rel="stylesheet" href="{% static 'solve.css' %}?v=6">
+    <link rel="stylesheet" href="{% static 'solve.css' %}?v=7">
     <link rel="stylesheet" href="{% static 'december-workflow.css' %}?v=1">
 </head>
 <body class="solve-page">
@@ -76,14 +76,35 @@
                 </div>
             </section>
         </div>
-        <section class="solve-dock" id="solve-dock" aria-label="Ответ и материалы">
+        <section class="solve-dock{% if variant.lesson_id and variant.is_teacher %} lesson-teacher-dock{% endif %}" id="solve-dock" aria-label="Ответ и материалы">
             <div class="solve-answer-row">
+                {% if variant.lesson_id and variant.is_teacher %}
+                <div class="lesson-summary-wrap">
+                    <dl class="lesson-summary" id="lesson-summary" aria-live="polite" aria-atomic="true"
+                        data-live-url="{% url 'teacher-lesson-answers' variant.lesson_id variant.id %}">
+                        <div>
+                            <dt>Ответ ученика</dt>
+                            <dd id="lesson-response" class="lesson-answer-value">—</dd>
+                            <dd><ul class="task-materials solve-materials" id="solve-photos" aria-label="Фото решения" hidden></ul></dd>
+                        </div>
+                        <div>
+                            <dt>Эталон</dt>
+                            <dd id="lesson-expected" class="lesson-answer-value">—</dd>
+                        </div>
+                        <div class="lesson-score-cell">
+                            <dt id="lesson-score-label">Балл</dt>
+                            <dd id="lesson-score">—</dd>
+                        </div>
+                    </dl>
+                    <p class="save-status" id="solve-status" role="status"></p>
+                </div>
+                {% else %}
                 <div class="solve-answer-field">
                     <div class="solve-answer-heading">
                         <label class="field-label" for="solve-answer">{% if variant.is_teacher %}Ответ ученика{% else %}Ваш ответ{% endif %}</label>
                         <p class="save-status" id="solve-status" role="status"></p>
                     </div>
-                    <textarea class="text-input solve-answer" id="solve-answer" rows="2" maxlength="5000" disabled{% if variant.can_answer %} placeholder="Ответ или ход решения"{% else %} placeholder="Текстового ответа нет" readonly{% endif %}{% if variant.lesson_id and variant.is_teacher %} data-live-url="{% url 'teacher-lesson-answers' variant.lesson_id variant.id %}"{% endif %}></textarea>
+                    <textarea class="text-input solve-answer" id="solve-answer" rows="2" maxlength="5000" disabled{% if variant.can_answer %} placeholder="Ответ или ход решения"{% else %} placeholder="Текстового ответа нет" readonly{% endif %}></textarea>
                 </div>
                 <div class="solve-attachments">
                     {% if variant.can_answer %}
@@ -96,6 +117,7 @@
                     {% endif %}
                     <ul class="task-materials solve-materials" id="solve-photos" aria-label="Прикреплённые фото решения" hidden></ul>
                 </div>
+                {% endif %}
                 <div class="solve-controls">
                     <button class="secondary-button" id="solve-previous" type="button" disabled>Назад</button>
                     {% if not variant.lesson_id and variant.can_answer %}<button class="secondary-button" id="solve-save" type="button" disabled>Сохранить черновик</button>{% endif %}
@@ -118,7 +140,7 @@
     </dialog>
     {{ variant|json_script:"variant-data" }}
     <div hidden>{% csrf_token %}</div>
-    <script src="{% static 'solve.js' %}?v=9" defer></script>
+    <script src="{% static 'solve.js' %}?v=10" defer></script>
     {% if board_version %}
         <script type="module" src="{% static 'solve-board/dist/solve-board.js' %}?v={{ board_version }}"></script>
     {% endif %}

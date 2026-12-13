@@ -14,7 +14,7 @@ from django.utils.timezone import get_current_timezone
 import backend_client as backend
 from calendar_ui import lesson_events, month_url
 from learning_ui import answer_photo_urls, request_error
-from reviews_ui import render_private
+from reviews_ui import render_private, score_text
 from task_bank import EXAMS, SUBJECTS
 
 
@@ -98,6 +98,10 @@ def lesson_answers(request, lesson, attempt):
             "id": answer["worksheet_item_id"],
             "text": answer["text"],
             "photo_urls": answer_photo_urls(attempt, answer["worksheet_item_id"], answer.get("data")),
+            # These fields belong to the teacher projection only, never the shared solve payload.
+            "expected": (answer.get("expected_answer") or "").strip(),
+            "maximum": score_text(answer.get("max_score")),
+            "score": score_text(answer.get("score")) if answer.get("score") is not None else None,
             # Go determines correctness from the frozen task and its grading mode.
             # A photo without a text answer has nothing to compare automatically.
             "verdict": {1: "correct", 0: "incorrect"}.get(answer.get("live_state"))
