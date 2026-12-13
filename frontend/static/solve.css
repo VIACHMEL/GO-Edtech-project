@@ -127,16 +127,15 @@
 .solve-board {
     min-width: 0;
     min-height: 0;
-    padding: 13px clamp(10px, 2vw, 22px) 16px;
     background-color: var(--board-bg);
     background-image: radial-gradient(var(--control-border) .65px, transparent .65px);
     background-size: 16px 16px;
     display: flex;
     flex-direction: column;
 }
-.solve-board > h2 { font-size: 15px; font-weight: 650; }
+.solve-board > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #solve-board, .solve-page .board-editor { min-height: 0; flex: 1; display: flex; flex-direction: column; }
-.solve-page .solve-board-canvas { flex: 1; min-height: 300px; height: auto; border: 1px solid var(--border); }
+.solve-page .solve-board-canvas { flex: 1; min-height: 300px; height: auto; margin: 0; border: 0; border-radius: 0; }
 
 .solve-dock {
     padding-block: 9px 8px;
@@ -173,15 +172,7 @@
     .solve-page { height: 100dvh; }
     .solve-task-details { overflow: auto; }
     .solve-board { overflow: auto; }
-    .solve-workspace[data-view="split"] .solve-board { padding: 8px 10px 8px 8px; }
-    .solve-workspace[data-view="split"] .solve-board > h2 {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-    }
-    .solve-workspace[data-view="split"] .solve-board-canvas { flex: 1 1 0; min-height: 0; margin-top: 6px; }
+    .solve-workspace .solve-board-canvas { flex: 1 1 0; min-height: 0; }
 }
 @media (max-width: 860px) {
     .solve-page { background: var(--bg-main); }
@@ -199,7 +190,6 @@
     .solve-modes button[aria-pressed="true"] { background: none; border-bottom: 2px solid var(--focus); }
     .solve-task-details, .solve-dock { background: var(--bg-main); }
     .solve-task-details h2 { font-size: 20px; }
-    .solve-board { margin: 13px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
     .solve-workspace[data-view="split"] { grid-template-columns: minmax(0, 1fr); }
     .solve-divider { display: none; }
     .solve-dock { padding-block: 16px; border: 0; }
@@ -258,7 +248,7 @@
 .solve-documents { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
 .solve-documents h3 { margin-bottom: 6px; color: var(--text-secondary); font-size: .8125rem; font-weight: 650; }
 .solve-board { background-image: none; }
-.solve-page .solve-board-canvas { overflow: hidden; border-radius: 8px; }
+.solve-page .solve-board-canvas { overflow: hidden; }
 .solve-dock { padding-block: 12px; }
 .solve-answer-row {
     display: grid;
@@ -325,8 +315,6 @@
     .solve-controls #solve-next { grid-column: 1/-1; margin: 0; }
     .solve-controls:not(:has(#solve-save)) #solve-next { grid-column: auto; }
     .solve-workspace[data-view="board"] { flex: 1; }
-    .solve-workspace[data-view="board"] .solve-board { margin: 0; padding: 8px; border: 0; border-radius: 0; }
-    .solve-board > h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width:360px) {
     .solve-progress progress { display: none; }

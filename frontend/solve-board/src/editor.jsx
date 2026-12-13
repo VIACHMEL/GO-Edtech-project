@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
-    CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, exportToSvg, newElementWith,
+    CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, exportToBlob, exportToSvg, MainMenu, newElementWith,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { boardSocketURL, createBoardSession } from "./board-session.js";
@@ -22,6 +22,13 @@ const INITIAL_STATUS = { text: "Открываем доску…", canEdit: fals
 function getBoardTheme() {
     const theme = document.documentElement.dataset.theme;
     return theme === "midnight" || theme === "graphite" ? "dark" : "light";
+}
+
+function MenuIcon({ path }) {
+    return <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+        strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={path} />
+    </svg>;
 }
 
 function FullscreenIcon({ expanded }) {
@@ -46,13 +53,15 @@ function useExpandedBoard(panel, button) {
     useEffect(() => {
         if (!expanded) return;
         function onEscape(event) {
-            if (event.key !== "Escape" || event.defaultPrevented) return;
+            if (event.key !== "Escape" || event.defaultPrevented ||
+                event.target.closest?.("textarea, [contenteditable=true]") ||
+                panel.current?.querySelector("dialog[open], [role=dialog], .dropdown-menu, .board-read-menu[open], .default-sidebar")) return;
             setExpanded(false);
             button.current?.focus();
         }
-        window.addEventListener("keydown", onEscape);
-        return () => window.removeEventListener("keydown", onEscape);
-    }, [expanded, button]);
+        window.addEventListener("keydown", onEscape, true);
+        return () => window.removeEventListener("keydown", onEscape, true);
+    }, [expanded, panel, button]);
 
     async function toggle() {
         if (fullscreen) await document.exitFullscreen();
@@ -218,10 +227,12 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         const surface = canvas.current;
         if (!surface) return;
         const names = {"More tools": "Другие инструменты", "Laser pointer":"Лазерная указка", "Frame tool":"Рамка",
-            "Web Embed":"Встроенная ссылка", "Mermaid to Excalidraw":"Диаграмма Mermaid"};
+            "Web Embed":"Встроенная ссылка", "Mermaid to Excalidraw":"Диаграмма Mermaid", "Find on canvas":"Найти на доске"};
         function localize() {
             const menu = surface.querySelector('[data-testid="main-menu-trigger"]');
             if (menu && !menu.getAttribute("aria-label")) menu.setAttribute("aria-label", "Меню доски");
+            const search = surface.querySelector('[data-testid="search-menu-button"] .dropdown-menu-item__text');
+            if (search?.textContent === "Find on canvas") search.textContent = names["Find on canvas"];
             const hint = surface.querySelector(".HintViewer span")?.firstChild;
             if (hint?.nodeType === Node.TEXT_NODE && /^Double click the image or press Enter to crop the image\.?$/i.test(hint.nodeValue))
                 hint.nodeValue = "Дважды нажмите на изображение или нажмите Enter, чтобы его обрезать.";
@@ -462,9 +473,27 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
     }, [editor]);
 
     function closeActions() {
-        actions.current.open = false;
-        actions.current.querySelector("summary").focus();
+        if (actions.current) {
+            actions.current.open = false;
+            actions.current.querySelector("summary")?.focus();
+        } else if (editor?.getAppState().openMenu === "canvas") {
+            editor.updateScene({ appState: { openMenu: null }, captureUpdate: CaptureUpdateAction.NEVER });
+            canvas.current?.querySelector(".main-menu-trigger")?.focus();
+        }
     }
+
+    // The native mobile menu doesn't close on Escape. Let the menu consume it
+    // before handling the fallback fullscreen shortcut.
+    useEffect(() => {
+        function closeOnEscape(event) {
+            if (event.key !== "Escape" || !(actions.current?.open || editor?.getAppState().openMenu === "canvas")) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeActions();
+        }
+        window.addEventListener("keydown", closeOnEscape, true);
+        return () => window.removeEventListener("keydown", closeOnEscape, true);
+    }, [editor]);
 
     function editCondition({ unlockExplicitly = false, select = true } = {}) {
         const scene = editor.getSceneElementsIncludingDeleted();
@@ -537,84 +566,114 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
         </button>
         {pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
     </>;
-    return <div className="board-editor" data-expanded={expanded} data-can-edit={status.canEdit} ref={panel}>
-        {pinAction && !isExpanded && createPortal(pinAction, pinTarget)}
-        {presentationControls}
-        <p className="save-status" id="solve-board-status" role="status">{status.text === "Только просмотр" ? "Только просмотр · " + (hasMarks ? "Записи на доске" : "На доске пока нет записей") : status.text}</p>
-        {status.canEdit && <div className="board-toolbar" role="group" aria-label="Управление доской">
-            <button type="button" className="secondary-button" disabled={!status.canEdit || addingImage}
-                onClick={() => input.current.click()} title="Можно также вставить изображение из буфера обмена">Загрузить изображение</button>
-            <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={event => {
-                void insertImage(event.target.files[0]);
-                event.target.value = "";
-            }} />
-            {pinAction}
-        </div>}
-        <div className="board-footer" role="group" aria-label="Вид и экспорт доски">
+    const statusText = status.text === "Только просмотр"
+        ? "Только просмотр · " + (hasMarks ? "Записи на доске" : "На доске пока нет записей")
+        : status.text;
+    const showNotice = !["Доска синхронизирована", "Сохраняем доску…"].includes(status.text)
+        || Boolean(addingImage || assetMessage || imagesUnavailable || (isExpanded && pinMessage));
+    const expandButton = <button type="button" className="board-icon-button board-fullscreen" ref={fullscreenButton}
+        aria-label={isExpanded ? "Свернуть доску" : "На весь экран"}
+        title={isExpanded ? "Свернуть доску" : "На весь экран"} onClick={toggle}>
+        <FullscreenIcon expanded={isExpanded} />
+    </button>;
+    const menuContent = <div className="board-menu-content" onClick={event => {
+        if (event.target.closest(".board-presentation-menu button, .board-presentation-menu a")) closeActions();
+    }}>
+        <div className="board-menu-heading">
+            <span>Материалы</span>
+            <span className="board-menu-sync">{statusText}</span>
+        </div>
+        {presentationControls?.menu ?? (React.isValidElement(presentationControls) && presentationControls)}
+        {status.canEdit && <>
+            <button type="button" disabled={Boolean(addingImage)}
+                onClick={() => { closeActions(); input.current.click(); }}
+                title="Можно также вставить изображение из буфера обмена">
+                <MenuIcon path="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 17l6-6 4 4 3-3 5 5 M15 8h.1" />
+                Загрузить изображение
+            </button>
+            {pinAction && <button type="button" disabled={Boolean(addingImage)}
+                onClick={() => { closeActions(); void pinTask(); }}>
+                <MenuIcon path="M14 3H5v18h14V8z M14 3v5h5 M9 12h6 M9 16h4" />
+                {pinned ? "Показать на доске" : "Добавить на доску"}
+            </button>}
+            {!slide && pinnedTasks.get(taskID) &&
+                <button type="button" onClick={unlockCondition}>Разблокировать условие</button>}
+            <button type="button" onClick={() => {
+                closeActions();
+                editor.toggleSidebar({ name: "default", tab: "library", force: true });
+            }}>
+                <MenuIcon path="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+                Библиотека
+            </button>
+        </>}
+        <div className="board-menu-view">
             <div className="board-zoom" role="group" aria-label="Масштаб доски">
-                <button type="button" className="secondary-button" aria-label="Уменьшить масштаб" disabled={!editor || zoom <= 10}
+                <button type="button" aria-label="Уменьшить масштаб" disabled={!editor || zoom <= 10}
                     onClick={() => changeZoom(editor, 1 / 1.25)}>−</button>
                 <output aria-label="Текущий масштаб">{zoom}%</output>
-                <button type="button" className="secondary-button" aria-label="Увеличить масштаб" disabled={!editor || zoom >= 400}
+                <button type="button" aria-label="Увеличить масштаб" disabled={!editor || zoom >= 400}
                     onClick={() => changeZoom(editor, 1.25)}>+</button>
-                <button type="button" className="secondary-button" disabled={!status.ready}
-                    onClick={() => editor.scrollToContent(undefined, { fitToContent: true })}>Уместить</button>
+                <button type="button" disabled={!status.ready}
+                    onClick={() => { closeActions(); editor.scrollToContent(undefined, { fitToContent: true }); }}>Уместить</button>
             </div>
             {status.canEdit && <StrokeControls editor={editor} canEdit />}
-            <div className="board-toolbar-actions">
-                <details className="board-actions" ref={actions} onKeyDown={event => {
-                    if (event.key !== "Escape" || !event.currentTarget.open) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    closeActions();
-                }}>
-                    <summary className="secondary-button board-icon-button" title="Действия с доской">
-                        <span className="board-visually-hidden">Действия с доской</span>
-                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
-                        </svg>
-                    </summary>
-                    <div className="board-actions-list">
-                        <button type="button" disabled={!status.ready || exporting}
-                            onClick={() => exportBoard("png")}>Скачать доску как PNG</button>
-                        <button type="button" disabled={!status.ready || exporting}
-                            onClick={() => exportBoard("svg")}>Скачать доску как SVG</button>
-                        {!slide && status.canEdit && pinnedTasks.get(taskID) &&
-                            <button type="button" onClick={unlockCondition}>Разблокировать условие</button>}
-                    </div>
-                </details>
-                <button type="button" className="secondary-button board-icon-button" ref={fullscreenButton}
-                    aria-label={isExpanded ? "Свернуть доску" : "На весь экран"}
-                    title={isExpanded ? "Свернуть доску" : "На весь экран"} onClick={toggle}>
-                    <FullscreenIcon expanded={isExpanded} />
-                </button>
+        </div>
+        <div className="board-downloads">
+            <span>Скачать доску</span>
+            {["png", "svg"].map(format =>
+                <button key={format} type="button" disabled={!status.ready || exporting}
+                    aria-label={"Скачать доску как " + format.toUpperCase()}
+                    onClick={() => exportBoard(format)}>{format.toUpperCase()}</button>)}
+        </div>
+    </div>;
+    return <div className="board-editor" data-expanded={expanded} data-can-edit={status.canEdit} ref={panel}>
+        {pinAction && !isExpanded && createPortal(pinAction, pinTarget)}
+        {presentationControls?.overlay}
+        {status.canEdit ? <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={event => {
+            void insertImage(event.target.files[0]);
+            event.target.value = "";
+        }} /> : <>
+            <details className="board-read-menu" ref={actions}>
+                <summary className="board-icon-button" role="button" title="Меню доски" aria-label="Меню доски">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </summary>
+                {menuContent}
+            </details>
+            {expandButton}
+        </>}
+        <div className={showNotice ? "board-notice" : "board-visually-hidden"}>
+            <p className="save-status" id="solve-board-status" role="status">{statusText}</p>
+            <div className="board-recovery">
+                {status.canReconnect && <button type="button" className="secondary-button"
+                    onClick={() => session.current?.connect()}>Подключиться снова</button>}
+                {status.canRetryDraft && <button type="button" className="secondary-button" onClick={() => {
+                    if (!status.retryOverwritesObjects || window.confirm("Применить свои правки поверх текущего состояния доски?")) {
+                        session.current?.retryDraft();
+                    }
+                }}>{status.retryOverwritesObjects ? "Применить мои правки" : "Повторить сохранение"}</button>}
+                {status.canDiscardDraft && <button type="button" className="secondary-button" onClick={() => {
+                    if (window.confirm("Удалить несохранённые правки этой доски?")) session.current?.discardDraft();
+                }}>Отменить мои правки</button>}
+                {imagesUnavailable && <button type="button" className="secondary-button" onClick={() => {
+                    if (assets.current) void refreshImages(editor.getSceneElements(), assets.current);
+                }}>Загрузить изображения снова</button>}
             </div>
+            {(addingImage || assetMessage || imagesUnavailable) && <p className="save-status" role="status">
+                {addingImage || assetMessage || "Часть изображений недоступна."}
+            </p>}
+            {isExpanded && pinMessage && <p className="save-status" role="status">{pinMessage}</p>}
         </div>
-        <div className="board-recovery">
-            {status.canReconnect && <button type="button" className="secondary-button"
-                onClick={() => session.current?.connect()}>Подключиться снова</button>}
-            {status.canRetryDraft && <button type="button" className="secondary-button" onClick={() => {
-                if (!status.retryOverwritesObjects || window.confirm("Применить свои правки поверх текущего состояния доски?")) {
-                    session.current?.retryDraft();
-                }
-            }}>{status.retryOverwritesObjects ? "Применить мои правки" : "Повторить сохранение"}</button>}
-            {status.canDiscardDraft && <button type="button" className="secondary-button" onClick={() => {
-                if (window.confirm("Удалить несохранённые правки этой доски?")) session.current?.discardDraft();
-            }}>Отменить мои правки</button>}
-            {imagesUnavailable && <button type="button" className="secondary-button" onClick={() => {
-                if (assets.current) void refreshImages(editor.getSceneElements(), assets.current);
-            }}>Загрузить изображения снова</button>}
-        </div>
-        {(addingImage || assetMessage || imagesUnavailable) && <p className="save-status" role="status">
-            {addingImage || assetMessage || "Часть изображений недоступна."}
-        </p>}
         <div className="solve-board-canvas" ref={canvas}
             onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
             onDropCapture={event => {
                 if (!status.canEdit) { event.preventDefault(); event.stopPropagation(); return; }
+                if (presentationControls?.onDrop?.(event)) return;
                 insertTransferredImage(event, event.dataTransfer.files[0]);
             }}>
             <Excalidraw excalidrawAPI={setEditor} UIOptions={editorOptions} langCode="ru-RU" gridModeEnabled
+                renderTopRightUI={() => status.canEdit ? expandButton : null}
                 theme={theme} viewModeEnabled={!status.canEdit} validateEmbeddable={false}
                 onPaste={data => status.canEdit && !boardImageIDs(data.elements || []).some(id => !Object.hasOwn(editor?.getFiles() || {}, id))}
                 onChange={(elements, appState) => {
@@ -630,7 +689,16 @@ function BoardEditor({ boardID, url, attemptID, taskID, setPending, slide, prese
                         [...previous].every(([id, locked]) => nextPinnedTasks.get(id) === locked) ? previous : nextPinnedTasks);
 
                     setZoom(Math.round(appState.zoom.value * 100));
-                }} />
+                }}>
+                <MainMenu>
+                    {menuContent}
+                    <MainMenu.Separator />
+                    <MainMenu.DefaultItems.SearchMenu />
+                    <MainMenu.DefaultItems.Help />
+                    {!slide && <MainMenu.DefaultItems.ClearCanvas />}
+                    <MainMenu.DefaultItems.ChangeCanvasBackground />
+                </MainMenu>
+            </Excalidraw>
             {!status.canEdit && <div className="board-read-surface" tabIndex={0} role="region"
                 aria-label="Просмотр доски. Для перемещения используйте клавиши со стрелками или перетащите холст."
                 onPointerDown={event => {

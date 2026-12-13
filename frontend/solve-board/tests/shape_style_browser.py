@@ -4,7 +4,7 @@ import os
 
 from playwright.sync_api import expect, sync_playwright
 
-from board_browser import BoardFixture, ORIGIN, STATUS
+from board_browser import BoardFixture, ORIGIN, STATUS, open_menu
 
 
 def check_shape_style(browser):
@@ -27,22 +27,27 @@ def check_shape_style(browser):
     rectangle, = (element for element in fixture.elements.values() if element["type"] == "rectangle")
     assert rectangle["roughness"] == 0, rectangle
 
+    open_menu(page)
     thickness = page.get_by_role("slider", name="Толщина линии")
     expect(thickness).to_be_visible()
     thickness.press("End")
     expect(page.locator(STATUS)).to_have_text("Доска синхронизирована")
     assert fixture.elements[rectangle["id"]]["strokeWidth"] == int(thickness.get_attribute("max"))
 
+    page.keyboard.press("Escape")
     page.mouse.click(x - 50, y)
     page.keyboard.press("4")
+    open_menu(page)
+    min_width = int(thickness.get_attribute("min"))
     thickness.press("Home")
+    page.keyboard.press("Escape")
     page.mouse.move(x + 150, y)
     page.mouse.down()
     page.mouse.move(x + 245, y + 100, steps=4)
     page.mouse.up()
     expect(page.locator(STATUS)).to_have_text("Доска синхронизирована")
     ellipse, = (element for element in fixture.elements.values() if element["type"] == "ellipse")
-    assert ellipse["roughness"] == 0 and ellipse["strokeWidth"] == int(thickness.get_attribute("min")), ellipse
+    assert ellipse["roughness"] == 0 and ellipse["strokeWidth"] == min_width, ellipse
 
     persisted_rectangle = fixture.elements[rectangle["id"]]
     fixture.elements[rectangle["id"]] = {**persisted_rectangle, "roughness": 2}
@@ -52,6 +57,7 @@ def check_shape_style(browser):
     bounds = page.locator(".excalidraw__canvas.interactive").bounding_box()
     page.mouse.click(bounds["x"] + 250, bounds["y"] + 170)
     page.keyboard.press("Control+a")
+    open_menu(page)
     expect(thickness).to_have_attribute("aria-valuetext", "Разная толщина")
     expect(page.locator('fieldset:has(input[name="sloppiness"])')).not_to_be_visible()
     assert fixture.seq == old_seq
