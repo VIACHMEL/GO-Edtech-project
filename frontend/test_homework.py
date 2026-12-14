@@ -38,6 +38,23 @@ class HomeworkTests(SimpleTestCase):
         ] * 2)
 
     @patch("backend_client.get_json")
+    def test_submitted_attempt_uses_result_and_new_attempt_actions(self, api):
+        api.side_effect = [
+            {"id": 5, "role": "student"},
+            [{"id": 8, "student_id": 5, "worksheet_title": "Диагностика", "max_attempts": 2,
+              "status": "active", "attempt_status": "submitted", "feedback_mode": "immediate"}],
+            [{"id": 17, "attempt_no": 1, "status": "submitted"}],
+            [{"position": 1, "answer_text": "42"}, {"position": 2, "answer_text": ""}],
+        ]
+        page = self.client.get("/student/assignments/?assignment=8")
+        self.assertContains(page, 'href="/student/attempts/17/result/"')
+        self.assertContains(page, "Открыть автопроверку")
+        self.assertContains(page, "Начать новую попытку")
+        self.assertNotContains(page, "Продолжить решение")
+        self.assertContains(page, 'aria-label="Задание 1, ответ сохранён"')
+        self.assertContains(page, 'aria-label="Задание 2, без ответа"')
+
+    @patch("backend_client.get_json")
     def test_expired_active_homework_can_still_be_started(self, api):
         api.side_effect = [
             {"id": 5, "role": "student"},

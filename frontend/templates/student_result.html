@@ -1,11 +1,15 @@
 {% extends "student_base.html" %}
 {% load static %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'review-studio.css' %}?v=3">{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'review-studio.css' %}?v=3"><link rel="stylesheet" href="{% static 'student-result.css' %}">{% endblock %}
 {% block content %}
 <div class="review-studio rs-student">
     {% if assignment.lesson_id %}<a class="rs-back" href="{% url 'student-lesson-room' assignment.lesson_id %}">← К уроку</a>{% else %}<a class="rs-back" href="/student/assignments/?assignment={{ attempt.assignment_id }}">← Домашние работы</a>{% endif %}
-    <header class="rs-heading"><div><p class="rs-label">Результат работы</p><h1>{{ assignment.worksheet_title|default:"Результат работы" }}</h1>
-        <p class="rs-byline">Попытка №{{ attempt.attempt_no }}{% if attempt.is_late %} · <span class="assignment-overdue">Сдана с опозданием</span>{% endif %}</p></div></header>
+    <header class="rs-heading">
+        <div><h1>{{ assignment.worksheet_title|default:"Результат работы" }}</h1>
+            <p class="rs-byline">Попытка №{{ attempt.attempt_no }}{% if attempt.is_late %} · <span class="assignment-overdue">Сдана с опозданием</span>{% endif %}</p>
+        </div>
+        <span class="result-phase">{% if attempt.result_published_at %}{% include "reference_icon.html" with icon="check" %} Результат опубликован{% else %}{% include "reference_icon.html" with icon="clock" %} На проверке{% endif %}</span>
+    </header>
     {% if attempt.result_published_at %}
     <section class="rs-summary" aria-label="Итог работы"><div class="rs-total"><span class="rs-label">Набрано баллов</span><strong>{{ score_summary.score }}{% if score_summary.percentage is not None %} <small>из {{ score_summary.max_score }}</small>{% endif %}</strong></div>
         {% if score_summary.percentage is not None %}<div class="rs-meter"><span><b>Результат</b><small>{{ score_summary.percentage }}%</small></span><progress class="learning-meter" max="100" value="{{ score_summary.percentage }}" aria-label="Доля набранных баллов"></progress></div>{% endif %}
@@ -15,8 +19,14 @@
         {% if incorrect_answers %}<a href="?view=errors"{% if result_section == 'errors' %} aria-current="page"{% endif %}>Ошибки <small>{{ incorrect_answers|length }}</small></a>{% endif %}
         {% if commented_answers %}<a href="?view=comments"{% if result_section == 'comments' %} aria-current="page"{% endif %}>Комментарии <small>{{ commented_answers|length }}</small></a>{% endif %}
     </nav>
-    {% elif immediate_feedback %}<p class="form-notice" role="status">Работа сдана. Здесь видны предварительные результаты автопроверки. Итог и комментарии появятся после проверки преподавателем.</p>
-    {% else %}<p class="form-notice" role="status">Работа сдана. Результат появится после проверки преподавателем.</p>{% endif %}
+    {% else %}
+    <section class="rs-summary result-pending" role="status">
+        <div class="rs-total"><span class="rs-label">Заданий в работе</span><strong>{{ answers|length }}</strong></div>
+        <div><h2>{% if immediate_feedback %}Предварительная проверка{% else %}Работа сдана{% endif %}</h2>
+        {% if immediate_feedback %}<p>Работа сдана. Здесь видны предварительные результаты автопроверки. Итог и комментарии появятся после проверки преподавателем.</p>
+        {% else %}<p>Результат появится после проверки преподавателем.</p>{% endif %}</div>
+    </section>
+    {% endif %}
     {% if selected_answer %}
     <div class="rs-layout">
         <details class="rs-index" open data-rs-index><summary><span>{% if result_section == 'errors' %}Задания с ошибками{% elif result_section == 'comments' %}С комментариями{% else %}Задания варианта{% endif %}</span><small>{{ section_answers|length }}</small></summary><ol>
@@ -32,7 +42,13 @@
         </article>{% endwith %}
     </div>
     {% else %}
-    <section class="rs-results"><header><h2>Разбор по заданиям</h2><span>{{ answers|length }}</span></header>
+    <section class="rs-results"><header><h2>{% if attempt.result_published_at %}Разбор по заданиям{% else %}Мои ответы{% endif %}</h2>
+        <nav class="result-numbers" aria-label="Перейти к заданию">
+        {% for answer in answers %}
+            <a href="#answer-{{ answer.worksheet_item_id }}" aria-label="Задание {{ answer.position }}{% if attempt.result_published_at or immediate_feedback %}, {{ answer.mark_label }}{% endif %}"{% if attempt.result_published_at or immediate_feedback %} data-mark="{{ answer.mark }}"{% endif %}>{{ answer.position }}</a>
+        {% endfor %}
+        </nav>
+    </header>
         <ol>{% for answer in answers %}<li id="answer-{{ answer.worksheet_item_id }}">
             <div class="rs-result-task"><div>
                 {% if attempt.result_published_at %}<a href="?view=result&amp;item={{ answer.worksheet_item_id }}#answer-{{ answer.worksheet_item_id }}">Задание № {{ answer.position }}</a>{% else %}<b>Задание № {{ answer.position }}</b>{% endif %}
@@ -41,7 +57,7 @@
             <div class="rs-result-mark">
                 {% if attempt.result_published_at or immediate_feedback %}{% if answer.display_score %}<b>{{ answer.display_score }}{% if answer.display_maximum %} из {{ answer.display_maximum }}{% endif %}</b><span class="rs-mark" data-mark="{{ answer.mark }}">{{ answer.mark_label }}</span>{% else %}<span>На проверке</span>{% endif %}{% else %}<span>На проверке</span>{% endif %}
             </div>
-            {% if attempt.result_published_at and answer.result.comment %}<details class="rs-inline-comment"><summary>Комментарий преподавателя</summary><p>{{ answer.result.comment|linebreaksbr }}</p></details>{% endif %}
+            {% if attempt.result_published_at and answer.result.comment %}<details class="rs-inline-comment"{% if answers|length <= 5 %} open{% endif %}><summary>Комментарий преподавателя</summary><p>{{ answer.result.comment|linebreaksbr }}</p></details>{% endif %}
         </li>{% empty %}<li>В этой попытке пока нет заданий.</li>{% endfor %}</ol>
     </section>
     {% endif %}

@@ -69,19 +69,25 @@
     </section>
     <section class="homework-surface homework-inspector" id="attempts" aria-label="Сведения о получателе">
         <header class="homework-inspector-heading">
-            <span class="homework-inspector-avatar" aria-hidden="true">{{ selected.student.name|slice:":1"|default:"У" }}</span>
-            <h2>{{ selected.student.name|default:"Ученик" }}</h2>
-            {% include "homework_status.html" with work=selected compact_status=True %}
+            {% include "profile_avatar.html" with person=selected.student %}
+            <div>
+                <h2>{{ selected.student.name|default:"Ученик" }}</h2>
+                {% include "homework_status.html" with work=selected compact_status=True %}
+            </div>
+            {% if selected.display_state == 'active' %}
+                {% include "homework_withdraw.html" with work=selected %}
+            {% endif %}
         </header>
         {% if latest_attempt %}
             <div class="homework-inspector-progress">
                 <p><strong>Попытка №{{ latest_attempt.attempt_no }}</strong> · {% if latest_attempt.status == 'draft' %}В работе{% elif latest_attempt.status == 'submitted' %}Сдана{% else %}Опубликована{% endif %}</p>
                 {% if selected.progress.total %}{% include "homework_recipient_progress.html" with work=selected %}{% endif %}
             </div>
-        {% else %}<p class="homework-no-attempt">Ученик ещё не начал работу.</p>{% endif %}
+        {% endif %}
         {% if selected.status == 'active' %}
             <form class="homework-deadline-form" method="post" action="{% url 'teacher-manage-assignment' selected.id %}{% if homework_query %}?{{ homework_query }}{% endif %}">
-                {% csrf_token %}<label>Срок сдачи<input name="due_at" type="datetime-local" value="{{ selected.deadline_input|default:'' }}"></label>
+                {% csrf_token %}<label for="recipient-due">Срок сдачи</label>
+                <input id="recipient-due" data-no-date-preview name="due_at" type="datetime-local" value="{{ selected.deadline_input|default:'' }}">
                 <button class="secondary-button" type="submit" name="action" value="deadline">Сохранить срок</button>
             </form>
         {% endif %}
@@ -95,11 +101,8 @@
             {% if selected.display_state == 'active' or selected.display_state == 'overdue' %}
                 {% include "homework_reminder.html" with work=selected inspector=True %}
             {% endif %}
-            {% if selected.display_state == 'active' %}
-                {% include "homework_withdraw.html" with work=selected %}
-            {% endif %}
         </div>
-        {% include "homework_timeline.html" %}
+        {% if homework_timeline %}{% include "homework_timeline.html" %}{% endif %}
     </section>
 </div>
 {% endif %}

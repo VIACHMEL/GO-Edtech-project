@@ -130,7 +130,15 @@
 .homework-reference .wi-local-tools{position:relative;font-size:.88rem}
 .homework-reference .wi-local-tools>summary{cursor:pointer;min-height:36px;border:1px solid var(--border-soft);border-radius:8px;display:flex;align-items:center;padding:0 12px;gap:6px;list-style:none;background:var(--surface)}
 .homework-reference .wi-local-tools>summary::after{content:"⌄";font-size:1.04em}
-.homework-reference .wi-local-tools>div{position:absolute;inset:auto 0 auto auto;z-index:4;display:grid;gap:8px;background:var(--surface);border:1px solid var(--border-soft);border-radius:9px;padding:12px;min-width:190px}
+.homework-reference .wi-local-tools>div{
+    position:absolute; inset:calc(100% + 6px) 0 auto auto; z-index:8;
+    display:grid; grid-template-columns:minmax(0,1fr); gap:10px;
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:14px; width:min(292px, calc(100vw - 48px)); box-sizing:border-box;
+    box-shadow:0 10px 24px #251c121a;
+}
+.homework-reference .wi-local-tools .homework-select,
+.homework-reference .wi-local-tools .homework-select select{width:100%; min-width:0; max-width:100%; margin:0; box-sizing:border-box}
 .homework-reference .wi-local-tools>div>span{font-size:.77rem;color:var(--text-secondary)}
 .homework-reference .wi-local-tools:not([open])>div{display:none}
 .homework-reference.homework-list-page .homework-tools{gap:7px;align-items:center}

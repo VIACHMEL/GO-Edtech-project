@@ -1,31 +1,66 @@
 {% if is_teacher %}
     {% include "homework_teacher_detail.html" %}
 {% else %}
-    <div class="study-detail work-detail-page">
+<article class="student-assignment">
     <a class="text-link" href="{{ list_url }}">← Домашние работы</a>
-    <div class="study-page-heading"><div><h1>{{ selected.worksheet_title }}</h1>{% include "homework_subject.html" with work=selected %}</div></div>
-<p class="assignment-summary">{% include "assignment_status.html" with work=selected %}</p>
-    <div class="learning-split">
-        <section class="learning-panel homework-attempt-panel">
-            <h2>{% if progress.total %}Ход решения{% else %}Ваша работа{% endif %}</h2>
-            {% if progress.total %}
-                {% include "study_progress.html" %}
-                {% if progress.positions %}<ol class="homework-position-list" aria-label="Задания">{% for position in progress_positions %}<li{% if position in progress.positions %} class="is-saved" aria-label="Задание {{ position }}, ответ сохранён"{% else %} aria-label="Задание {{ position }}, без ответа"{% endif %}>{{ position }}</li>{% endfor %}</ol>{% endif %}
-            {% else %}<p class="bank-meta">Вы ещё не сохранили ни одного ответа.</p>{% endif %}
-            {% if can_start %}
-                {% if selected.deadline_passed %}<p class="field-hint">Сдача будет отмечена как поздняя.</p>{% endif %}
-                <form method="post" action="/student/assignments/{{ selected.id }}/start/">
-                    {% csrf_token %}<button class="button" type="submit">{% if attempts %}Продолжить решение{% else %}Начать решение{% endif %}</button>
-                </form>
+    <header>
+        {% include "homework_subject.html" with work=selected %}
+        <h1>{{ selected.worksheet_title }}</h1>
+    </header>
+    <div class="sa-layout">
+        <section class="sa-panel sa-current">
+            <div class="sa-heading">
+                <h2>{% if latest_attempt %}Попытка №{{ latest_attempt.attempt_no }}{% else %}Ваша работа{% endif %}</h2>
+                <span class="sa-state">{% if latest_attempt.status == 'submitted' %}На проверке{% else %}{% include "assignment_status.html" with work=selected %}{% endif %}</span>
+            </div>
+            {% if latest_attempt.status == "reviewed" %}
+                <p>Проверка завершена. Откройте результат, чтобы посмотреть баллы и комментарии по заданиям.</p>
+            {% elif latest_attempt.status == "submitted" %}
+                <p>Работа сдана. {% if selected.feedback_mode == 'immediate' %}Можно посмотреть предварительные результаты автопроверки.{% else %}Баллы появятся после проверки преподавателем.{% endif %}</p>
+            {% elif not latest_attempt and can_start %}
+                <p>Начните решение, когда будете готовы. Ответы сохраняются автоматически.</p>
             {% endif %}
+            {% if progress.total %}
+                <div class="sa-answers">
+                    <div class="sa-heading"><strong>Заполнено заданий</strong><b>{{ progress.saved }} из {{ progress.total }}</b></div>
+                    {% if progress.positions != None %}
+                    <ol aria-label="Заполненные задания">
+                        {% for position in progress_positions %}
+                        <li{% if position in progress.positions %} class="is-saved"{% endif %} aria-label="Задание {{ position }}, {% if position in progress.positions %}ответ сохранён{% else %}без ответа{% endif %}">{{ position }}</li>
+                        {% endfor %}
+                    </ol>
+                    <small>Синим отмечены задания с ответом.</small>
+                    {% else %}<progress class="learning-meter" value="{{ progress.saved }}" max="{{ progress.total }}" aria-label="Заполнено заданий"></progress>{% endif %}
+                </div>
+            {% endif %}
+            <div class="sa-actions">
+                {% if latest_attempt and latest_attempt.status != "draft" %}
+                    <a class="button" href="{% url 'student-result' latest_attempt.id %}">{% if latest_attempt.status == "reviewed" %}Посмотреть результат{% elif selected.feedback_mode == "immediate" %}Открыть автопроверку{% else %}Посмотреть ответы{% endif %} →</a>
+                {% endif %}
+                {% if can_start %}
+                <form method="post" action="/student/assignments/{{ selected.id }}/start/">
+                    {% csrf_token %}
+                    {% if latest_attempt and latest_attempt.status != "draft" %}<button class="secondary-button" type="submit">Начать новую попытку</button>
+                    {% else %}<button class="button" type="submit">{% if latest_attempt %}Продолжить решение{% else %}Начать решение{% endif %}</button>{% endif %}
+                </form>
+                {% endif %}
+            </div>
+            {% if can_start and selected.deadline_passed %}<small>{% if latest_attempt and latest_attempt.status != "draft" %}Срок прошёл. Новая попытка будет отмечена как поздняя.{% else %}Сдача будет отмечена как поздняя.{% endif %}</small>{% endif %}
         </section>
-        <aside class="learning-panel homework-rules">
+        <aside class="sa-panel">
             <h2>Условия сдачи</h2>
-            <dl><div><dt>Срок сдачи</dt><dd>{{ selected.local_deadline|default:"Без срока" }}</dd></div>
-                <div><dt>Результат</dt><dd>{% if selected.feedback_mode == 'immediate' %}Краткие ответы проверяются после сдачи{% else %}После проверки преподавателем{% endif %}</dd></div>
-                <div><dt>Попытки</dt><dd>{{ attempts|length }} из {{ selected.max_attempts|default:1 }}</dd></div></dl>
-            {% include "homework_attempts.html" %}
+            <dl>
+                <div><dt>{% include "reference_icon.html" with icon="calendar" %} Срок сдачи</dt><dd>{{ selected.local_deadline|default:"Без срока" }}</dd></div>
+                <div><dt>{% include "reference_icon.html" with icon="layers" %} Попыток использовано</dt><dd>{{ attempts|length }} из {{ selected.max_attempts|default:1 }}</dd></div>
+                <div><dt>{% include "reference_icon.html" with icon="clipboard" %} Проверка</dt><dd>{% if selected.feedback_mode == 'immediate' %}Краткие ответы проверяются сразу после сдачи{% else %}Преподавателем{% endif %}</dd></div>
+            </dl>
         </aside>
     </div>
-    </div>
+    {% if attempts|length > 1 %}
+    <section class="sa-panel">
+        <h2>История попыток</h2>
+        {% include "homework_attempts.html" %}
+    </section>
+    {% endif %}
+</article>
 {% endif %}

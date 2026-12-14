@@ -1,0 +1,124 @@
+/* Individual recipient in the teacher's assignment register. */
+.homework-detail-layout .homework-inspector {
+    align-self: start;
+    container-type: inline-size;
+    padding: clamp(14px, 1.5vw, 22px);
+}
+.homework-inspector .homework-inspector-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.homework-inspector-heading .avatar {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--hw-gold-soft);
+    color: var(--text-primary);
+    font-size: 1.2rem;
+    font-weight: 650;
+}
+.homework-inspector-heading > div > h2 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    margin: 0 0 5px;
+}
+.homework-inspector-heading .homework-inspector-menu { align-self: start; }
+.homework-inspector .homework-deadline-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+.homework-inspector .homework-deadline-form label {
+    grid-column: 1/-1;
+    font-size: .9rem;
+    font-weight: 650;
+}
+.homework-inspector .homework-deadline-form :is(input, button) {
+    margin: 0;
+    min-height: 42px;
+    box-sizing: border-box;
+    font-size: .91rem;
+    padding: 8px 11px;
+}
+.homework-inspector .homework-inspector-actions { display: grid; gap: 8px; }
+.homework-inspector-actions .field-hint { margin: 0; line-height: 1.5; }
+.homework-inspector-actions :is(a, button) { justify-content: center; }
+@container (max-width: 360px) {
+    .homework-inspector .homework-deadline-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Assignment overview for students. Blue denotes an answer, not a grade. */
+.student-assignment {
+    --answer-ink: #6083cf;
+    --learning-meter-fill: var(--answer-ink);
+    display: grid;
+    gap: 20px;
+    max-width: 1130px;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+.student-assignment > a { justify-self: start; }
+.workspace .page #main .student-assignment h1 {
+    margin: 4px 0 0;
+    font-size: clamp(1.6rem, 2.4vw, 2.35rem);
+    line-height: 1.16;
+    letter-spacing: -.025em;
+}
+.sa-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(290px, 1fr); gap: 16px; align-items: start; }
+.sa-panel {
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 26px);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--surface);
+}
+.sa-panel :is(p, dl, dt, dd, ol, h2, form, ul) { margin: 0; }
+.sa-panel h2 { font-size: 1.23rem; line-height: 1.25; }
+.sa-panel :is(small, p, dt) { color: var(--text-secondary); }
+.sa-panel p { line-height: 1.55; }
+.sa-heading, .sa-actions, .sa-panel dt, .sa-answers ol {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.sa-heading { justify-content: space-between; }
+.sa-state { border-radius: 7px; background: var(--bg-active); padding: 6px 11px; font-size: .88rem; font-weight: 600; }
+.sa-answers { display: grid; gap: 12px; border-block: 1px solid var(--border-soft); padding-block: 16px; }
+.sa-answers ol { padding: 0; list-style: none; gap: 7px; }
+.sa-answers li {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.sa-answers .is-saved {
+    background: color-mix(in srgb, var(--answer-ink) 16%, var(--surface));
+    border-color: color-mix(in srgb, var(--answer-ink) 50%, var(--surface));
+    box-shadow: inset 0 -3px var(--answer-ink);
+}
+.sa-panel dl > div + div { border-top: 1px solid var(--border-soft); padding-top: 13px; margin-top: 13px; }
+.sa-panel dt { font-size: .86rem; gap: 7px; }
+.sa-panel dd { margin: 5px 0 0 23px; font-weight: 550; }
+.sa-panel .assignment-attempt-list { list-style: none; padding: 0; }
+.sa-panel .assignment-attempt-list li { padding: 12px 0; border-top: 1px solid var(--border-soft); }
+.sa-panel .ref-attempt-time { display: block; margin-top: 4px; }
+@media (max-width: 940px) {
+    .sa-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+    .sa-actions > *, .sa-actions button { width: 100%; justify-content: center; }
+}
