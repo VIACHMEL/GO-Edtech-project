@@ -12,7 +12,8 @@ Go управляет паролями, сессиями, правами и Post
 | GET /api/v1/me | свой ProfileDTO |
 | GET /api/v1/teacher/students | StudentListResponse |
 | GET /api/v1/teacher/groups | GroupListResponse |
-| GET /api/v1/teacher/tasks | фильтры → случайный массив задач или страница каталога при `view=catalog`. Для `subject=math&exam_type=oge` доступны `subtype`, `sort=subtype` и список `subtypes` при наличии категорий |
+| GET /api/v1/teacher/tasks | фильтры → случайный массив задач или страница каталога при `view=catalog`. Для `subject=math&exam_type=oge` доступны `subtype`, `sort=subtype` и список `subtypes` при наличии категорий. Сюжеты № 1–5 объединены по семейству (например, `1–5 · Шины`), номера типов отсортированы численно. Исходные подтипы остаются в метаданных. |
+| GET /api/v1/teacher/google-calendar/slots | Поиск окон для нового занятия по расписанию преподавателя и подключённому основному календарю. [Параметры и ответ](../google-calendar.md). |
 | POST /api/v1/teacher/tasks/pick | предмет, экзамен, условия и исключённые ID → кандидаты и нехватка в каждой группе |
 | POST /api/v1/teacher/groups | `{name,subject?}` → `{id,name,subject}`, 201 |
 | PUT /api/v1/teacher/groups/{id} | `{name,subject?}` → `{id,name,subject}` |

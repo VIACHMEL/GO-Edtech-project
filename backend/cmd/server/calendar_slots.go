@@ -57,23 +57,24 @@ func (g *googleCalendar) findSlots(ctx context.Context, teacher int64, q url.Val
 	if err != nil {
 		return result, err
 	}
-	if g.enabled() {
-		connection, err := g.store.GoogleCalendarConnection(ctx, teacher)
-		if err != nil && !errors.Is(err, db.ErrNotFound) {
+	connection, err := g.store.GoogleCalendarConnection(ctx, teacher)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return result, err
+	}
+	if connection.ID != "" {
+		if !g.enabled() {
+			return result, errGoogleUnavailable
+		}
+		access, err := g.access(ctx, teacher, connection.Credential)
+		if err != nil {
 			return result, err
 		}
-		if connection.ID != "" {
-			access, err := g.access(ctx, teacher, connection.Credential)
-			if err != nil {
-				return result, err
-			}
-			remote, err := g.busy(ctx, access, from, to, "")
-			if err != nil {
-				return result, err
-			}
-			busy = append(busy, remote...)
-			result.Google = true
+		remote, err := g.busy(ctx, access, from, to, "")
+		if err != nil {
+			return result, err
 		}
+		busy = append(busy, remote...)
+		result.Google = true
 	}
 	result.Slots = p.suggestions(time.Now(), busy)
 	return result, nil

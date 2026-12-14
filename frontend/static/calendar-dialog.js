@@ -109,6 +109,8 @@ if (lessonForm && lessonData) {
         modes.hidden = false;
         function mode(next) {
             windows.hidden = next !== "slots";
+            const submit = lessonForm.querySelector('.planner-actions button[type="submit"]');
+            if (submit) submit.disabled = next === "slots";
             for (const b of modes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.planMode === next));
             lessonForm.querySelector('[data-field="start_at"]').hidden = next === "slots";
         }

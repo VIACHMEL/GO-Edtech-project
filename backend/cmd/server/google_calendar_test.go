@@ -213,6 +213,9 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 	decoded(t, f.json("POST", "/teacher/lessons", teacher, input, 201), &lesson)
 	search := path + "/slots?from=2030-12-04&to=2030-12-05&open=09:00&close=12:00&minutes=60&gap=0"
 	f.json("GET", search, student, nil, 403)
+	google.secrets = nil
+	f.json("GET", search, teacher, nil, 503)
+	google.secrets = secrets
 	var options lessonSlots
 	decoded(t, f.json("GET", search, teacher, nil, 200), &options)
 	if !options.Google || len(options.Slots) != 1 || options.Slots[0] != "2030-12-04T11:00" {
