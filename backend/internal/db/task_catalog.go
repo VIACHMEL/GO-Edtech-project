@@ -42,15 +42,22 @@ const sourceOrdinal = `^[0-9]+([.][0-9]+)*[.)]?[[:space:]]+`
 var fipiType = regexp.MustCompile(`(?i)` + sourceTypeFields)
 var ordinal = regexp.MustCompile(sourceOrdinal)
 
-const roadPattern = `^дороги([[:space:]]*[-–]?[[:space:]]*[0-9]+)?$`
+const familySuffix = `([[:space:]]*[-–—][[:space:]]*|[[:space:]]+)[0-9]+$`
 
-var roads = regexp.MustCompile(`(?i)` + roadPattern)
+var familyNumber = regexp.MustCompile(familySuffix)
+
+const catalogFamily = `regexp_replace(regexp_replace(btrim(split_part(` + rawCatalogSubtype + `,'→',1)),'` + sourceOrdinal + `',''),'` + familySuffix + `','')`
+
+// Keep the same numeric keys in both facet lists and cursor pagination.
+func subtypeOrder(number, label string) string {
+	return `CASE WHEN ` + number + ` BETWEEN 1 AND 5 THEN 1 ELSE ` + number + ` END, COALESCE(substring(` + label + ` from 'тип ([0-9]+)')::numeric,0), ` + label
+}
 
 // The same rules are used for both SQL facets/filtering and returned card labels.
 const catalogSubtype = `CASE
     WHEN ` + rawCatalogSubtype + ` ~* '` + sourceTypeFields + `' THEN
         btrim(regexp_replace(` + rawCatalogSubtype + `, '^.*` + sourceTypeFields + `', 'Задание \1 · тип \2\3', 'i'))
-    WHEN t.task_number BETWEEN 1 AND 5 AND btrim(regexp_replace(btrim(split_part(` + rawCatalogSubtype + `,'→',1)),'` + sourceOrdinal + `','')) ~* '` + roadPattern + `' THEN '1–5 · Дороги'
+    WHEN t.task_number BETWEEN 1 AND 5 AND ` + catalogFamily + ` <> '' AND ` + rawCatalogSubtype + ` NOT ILIKE '%фипи%' THEN '1–5 · ' || ` + catalogFamily + `
     WHEN ` + rawCatalogSubtype + ` LIKE '%→%' AND ` + rawCatalogSubtype + ` ILIKE '%фипи%' THEN
         'Задание ' || t.task_number::text || ' · ' || btrim(regexp_replace(btrim(substr(` + rawCatalogSubtype + `, strpos(` + rawCatalogSubtype + `, '→') + 1)),'` + sourceOrdinal + `',''))
     ELSE ` + rawCatalogSubtype + ` END `
@@ -67,10 +74,10 @@ func OGEMathSubtype(task *Task) string {
 			if m := fipiType.FindStringSubmatch(raw); m != nil {
 				return strings.TrimSpace("Задание " + m[1] + " · тип " + m[2] + m[3])
 			}
-			if task.TaskNumber >= 1 && task.TaskNumber <= 5 {
+			if task.TaskNumber >= 1 && task.TaskNumber <= 5 && !strings.Contains(strings.ToLower(raw), "фипи") {
 				family := ordinal.ReplaceAllString(strings.TrimSpace(strings.SplitN(raw, "→", 2)[0]), "")
-				if roads.MatchString(family) {
-					return "1–5 · Дороги"
+				if family = familyNumber.ReplaceAllString(family, ""); family != "" {
+					return "1–5 · " + family
 				}
 			}
 			if _, leaf, ok := strings.Cut(raw, "→"); ok && strings.Contains(strings.ToLower(raw), "фипи") {
@@ -83,9 +90,9 @@ func OGEMathSubtype(task *Task) string {
 }
 
 func (db *DB) ListOGEMathSubtypes(ctx context.Context, number int) ([]string, error) {
-	rows, err := db.Pool.Query(ctx, `SELECT DISTINCT `+catalogSubtype+` AS subtype
+	rows, err := db.Pool.Query(ctx, `SELECT subtype FROM (SELECT `+catalogSubtype+` AS subtype,task_number
 	FROM tasks t WHERE t.subject='math' AND t.exam_type='oge' AND t.current_version_id IS NOT NULL
-	AND ($1=0 OR t.task_number=$1) AND `+catalogSubtype+`<>'' ORDER BY subtype`, number)
+	AND ($1=0 OR t.task_number=$1)) options WHERE subtype<>'' GROUP BY subtype ORDER BY `+subtypeOrder("min(task_number)", "subtype"), number)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +117,7 @@ func (db *DB) ListOGEMathSubtypeOptions(ctx context.Context) ([]OGEMathSubtypeOp
 	rows, err := db.Pool.Query(ctx, `SELECT subtype,array_agg(DISTINCT task_number ORDER BY task_number)
  FROM (SELECT `+catalogSubtype+` AS subtype,task_number FROM tasks t
  WHERE t.subject='math' AND t.exam_type='oge' AND t.current_version_id IS NOT NULL AND t.task_number>0) options
- WHERE subtype<>'' GROUP BY subtype ORDER BY subtype`)
+ WHERE subtype<>'' GROUP BY subtype ORDER BY `+subtypeOrder("min(task_number)", "subtype"))
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +159,7 @@ func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, b
 		if filter.Subject != "math" || filter.ExamType != "oge" {
 			return TaskCatalogPage{}, ErrValidation
 		}
-		key := `(` + catalogSubtype + ` = ''), ` + catalogSubtype + `, t.task_number, -t.id`
+		key := `(` + catalogSubtype + ` = ''), ` + subtypeOrder("t.task_number", catalogSubtype) + `, t.task_number, -t.id`
 		cursor = `(` + key + `) > (SELECT ` + key + ` FROM tasks t WHERE t.id = $11)`
 		order = key
 	default:
@@ -164,7 +171,7 @@ func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, b
         WHERE ($1='' OR t.subject=$1) AND ($2=0 OR t.year=$2) AND ($3=0 OR t.task_number=$3)
         AND ($4='' OR t.task_type=$4) AND ($5::bigint=0 OR t.id=$5)
         AND ($6='' OR t.exam_type=$6) AND ($7='' OR ` + taskDifficultySQL + `=$7)
-        AND ($8='' OR ` + catalogSubtype + `=$8)
+        AND ($8='' OR ` + catalogSubtype + `=$8 OR (t.task_number BETWEEN 1 AND 5 AND ` + rawCatalogSubtype + `=$8))
         AND ($9='' OR strpos(lower(v.content_text),lower($9))>0 OR t.task_number::text=$9
              OR strpos(lower(` + rawCatalogSubtype + `),lower($9))>0
              OR (t.subject||':'||t.exam_type||':'||t.task_number::text)=ANY($10::text[])

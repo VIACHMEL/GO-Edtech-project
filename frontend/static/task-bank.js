@@ -50,13 +50,14 @@
         if (!number.value && options.length) {
             const groups=new Map();
             for(const item of options){
-                const label=item.numbers.length===1?"Задание "+item.numbers[0]:item.numbers.length?"Номера "+item.numbers.join(", "):"Другие подтипы";
+                const label = item.name.startsWith("1–5 · ") ? "Задания 1–5" :
+                    item.numbers.length===1?"Задание "+item.numbers[0]:item.numbers.length?"Номера "+item.numbers.join(", "):"Другие подтипы";
                 if(!groups.has(label))groups.set(label,[]);
                 groups.get(label).push(item);
             }
             for(const [label,items] of [...groups].sort((a,b)=>a[1][0].numbers[0]-b[1][0].numbers[0])){
                 const group=document.createElement("optgroup");group.label=label;
-                group.append(...items.map(item=>new Option(item.name,item.name)));subtype.append(group);
+                group.append(...items.map(item=>new Option(item.name.replace(/^1–5 · /, ""),item.name)));subtype.append(group);
             }
         } else subtype.append(...options.map(item=>new Option(item.name,item.name)));
         subtype.value = options.some(option => option.name === selected) ? selected : "";

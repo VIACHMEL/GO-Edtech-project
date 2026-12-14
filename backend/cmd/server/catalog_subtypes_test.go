@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
@@ -43,6 +44,10 @@ func TestOGEMathAllNumbersBankAndDraftHTTP(t *testing.T) {
 	}
 	for n := 1; n <= 5; n++ {
 		add(n, map[string]any{"subtype": fmt.Sprintf("01 Дороги → 01.01 Дороги-%d", n)})
+		add(n, map[string]any{"subtype": fmt.Sprintf("Шины → Шины-%d", n+9)})
+	}
+	for _, k := range []int{1, 10, 2, 9} {
+		add(14, map[string]any{"subtype": fmt.Sprintf("ФИПИ → №14. Тип %d", k)})
 	}
 	for n := 6; n <= 25; n++ {
 		for _, suffix := range []string{"А", "Б"} {
@@ -51,8 +56,15 @@ func TestOGEMathAllNumbersBankAndDraftHTTP(t *testing.T) {
 	}
 	add(25, map[string]any{"section_title": "ФИПИ №25 → 01.01 Раздел → А"})
 	opts := map[string][]int{}
+	var types []string
 	for _, o := range get("view=oge-subtypes").Options {
+		if strings.HasPrefix(o.Name, "Задание 14 · тип ") {
+			types = append(types, o.Name)
+		}
 		opts[o.Name] = o.Numbers
+	}
+	if !slices.Equal(opts["1–5 · Шины"], []int{1, 2, 3, 4, 5}) || !slices.Equal(types, []string{"Задание 14 · тип 1", "Задание 14 · тип 2", "Задание 14 · тип 9", "Задание 14 · тип 10"}) {
+		t.Fatalf("incorrect families or type order: %v %v", opts, types)
 	}
 	if !slices.Equal(opts["1–5 · Дороги"], []int{1, 2, 3, 4, 5}) {
 		t.Fatal(opts)
