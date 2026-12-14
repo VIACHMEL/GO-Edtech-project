@@ -6,7 +6,8 @@ const photos = document.getElementById("solve-photos");
 const solveStatus = document.getElementById("solve-status");
 const previousButton = document.getElementById("solve-previous");
 const nextButton = document.getElementById("solve-next");
-const saveAnswersButton = document.getElementById("solve-save");
+let saveTimer;
+let pendingAnswer = null;
 const finishButton = document.getElementById("solve-finish");
 const finishDialog = document.getElementById("finish-dialog");
 const boardContainer = document.getElementById("solve-board");
@@ -112,7 +113,7 @@ divider.addEventListener("keydown", event => {
     resizeReader(widths[event.key]);
 });
 window.addEventListener("beforeunload", event => {
-    if (!submitted && (unsavedAnswers() || busy || boardContainer.dataset.pending === "true")) {
+    if (!submitted && (unsavedAnswers() || pendingAnswer || busy || boardContainer.dataset.pending === "true")) {
         event.preventDefault(); event.returnValue = "";
     }
 });
@@ -286,7 +287,7 @@ async function navigateToTask(index) {
     if (busy) return;
     const fromAnswer = compactLayout.matches && focusedMode === "answer" && index !== currentIndex;
     const task = variant.tasks[currentIndex];
-    if (index !== currentIndex && variant.lesson_id && canAnswer && answers[task.id] !== savedAnswers.get(task.id)) {
+    if (index !== currentIndex && canAnswer && (pendingAnswer || answers[task.id] !== savedAnswers.get(task.id))) {
         const trigger = document.activeElement;
         let failed = false;
         busy = true;
@@ -321,8 +322,10 @@ async function navigateToTask(index) {
 
 answerInput?.addEventListener("input", function () {
     answers[variant.tasks[currentIndex].id] = answerInput.value;
-    const dirty = unsavedAnswers();
-    answerStatus(dirty ? (variant.lesson_id ? "Сохранится при переходе" : "Не сохранено") : "Изменений нет", dirty ? "pending" : "quiet");
+    const dirty = unsavedAnswers() || pendingAnswer;
+    answerStatus(dirty ? (variant.lesson_id ? "Сохранится при переходе" : "Сохраняем…") : "Изменений нет", dirty ? "pending" : "quiet");
+    clearTimeout(saveTimer);
+    if (dirty && !variant.lesson_id && canAnswer) saveTimer = setTimeout(autosave, 550);
     updateNavigator();
 });
 for (const button of document.querySelectorAll("[data-task-index]")) {
@@ -365,7 +368,7 @@ async function attemptRequest(path, body, query = "") {
     return response.json();
 }
 
-async function saveTaskAnswer(task) {
+async function writeAnswer(task) {
     const text = answers[task.id];
     if (text === savedAnswers.get(task.id)) return;
     const saved = await attemptRequest("/answer/" + task.id, {
@@ -373,6 +376,31 @@ async function saveTaskAnswer(task) {
     });
     revisions.set(task.id, saved.answer_revision);
     savedAnswers.set(task.id, saved.answer_text ?? text);
+}
+
+// A photo, navigation or submission must wait for the previous revision.
+async function saveTaskAnswer(task) {
+    clearTimeout(saveTimer);
+    while (pendingAnswer) await pendingAnswer;
+    if (answers[task.id] === savedAnswers.get(task.id)) return;
+    pendingAnswer = writeAnswer(task);
+    try {
+        await pendingAnswer;
+    } finally {
+        pendingAnswer = null;
+    }
+}
+
+async function autosave() {
+    if (busy || !canAnswer) return;
+    const task = variant.tasks[currentIndex];
+    try {
+        await saveTaskAnswer(task);
+        if (!busy && !unsavedAnswers()) answerStatus("Ответ сохранён", "saved");
+    } catch (error) {
+        if (!busy) answerStatus(error instanceof TypeError ? "Нет связи. Ответ не сохранён." : error.message, "error");
+    }
+    updateNavigator();
 }
 
 async function saveAttemptAnswers() {
@@ -385,7 +413,6 @@ function updateControls() {
         answerInput.disabled = busy;
     }
     if (photoInput) photoInput.disabled = !canAnswer || busy;
-    if (saveAnswersButton) saveAnswersButton.disabled = !canAnswer || busy;
     previousButton.disabled = busy || currentIndex === 0;
     nextButton.disabled = busy || (currentIndex === variant.tasks.length - 1 && !canAnswer);
     for (const button of document.querySelectorAll("[data-task-index]")) button.disabled = busy;
@@ -419,22 +446,6 @@ photoInput?.addEventListener("change", async function () {
         answerStatus(error.message, "error");
     } finally {
         photoInput.value = "";
-        busy = false;
-        updateNavigator();
-        updateControls();
-    }
-});
-
-saveAnswersButton?.addEventListener("click", async function () {
-    if (busy || !canAnswer) return;
-    busy = true;
-    updateControls();
-    try {
-        await saveAttemptAnswers();
-        answerStatus(unsavedAnswers() ? "Есть несохранённые ответы" : "Ответы сохранены", unsavedAnswers() ? "pending" : "saved");
-    } catch (error) {
-        answerStatus(error.message, "error");
-    } finally {
         busy = false;
         updateNavigator();
         updateControls();

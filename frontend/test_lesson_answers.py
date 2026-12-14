@@ -65,7 +65,7 @@ class LessonAnswerTests(SimpleTestCase):
         self.assertEqual(self.client.get(self.url).status_code, 404)
         api.assert_called_once()
 
-    def test_only_live_lesson_removes_manual_save_and_only_teacher_receives_poll_url(self):
+    def test_no_manual_save_and_only_lesson_teacher_receives_poll_url(self):
         for lesson, teacher in [(29, True), (29, False), (None, False), (None, True)]:
             with self.subTest(lesson=lesson, teacher=teacher):
                 variant = {"id": 13, "title": "Вариант", "lesson_id": lesson, "is_teacher": teacher,
@@ -73,7 +73,7 @@ class LessonAnswerTests(SimpleTestCase):
                 with patch("backend_client.get_json", side_effect=[variant, []]):
                     page = self.client.get("/solve/?attempt=13")
                 self.assertEqual(page.status_code, 200)
-                self.assertEqual('id="solve-save"' in page.content.decode(), not lesson and not teacher)
+                self.assertNotContains(page, 'id="solve-save"')
                 self.assertEqual('data-live-url=' in page.content.decode(), bool(teacher and lesson))
 
                 self.assertEqual('id="lesson-summary"' in page.content.decode(), bool(teacher and lesson))

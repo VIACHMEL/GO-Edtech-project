@@ -22,7 +22,8 @@ ORIGIN = "http://127.0.0.1:8089"
 
 
 class Lesson:
-    def __init__(self):
+    def __init__(self, lesson_id=29):
+        self.lesson_id = lesson_id
         self.texts = {31: "", 32: "", 33: ""}
         self.revisions = dict.fromkeys(self.texts, 0)
         self.writes = []
@@ -34,7 +35,7 @@ class Lesson:
         path = urlsplit(route.request.url).path
         if path == "/solve/":
             variant = {
-                "id": 13, "lesson_id": 29, "title": "Урок", "can_answer": not teacher, "is_teacher": teacher,
+                "id": 13, "lesson_id": self.lesson_id, "title": "Урок", "can_answer": not teacher, "is_teacher": teacher,
                 "tasks": [{"id": item, "title": str(item), "answer_text": text, "answer_revision": self.revisions[item]}
                           for item, text in self.texts.items()],
             }
@@ -169,9 +170,35 @@ def compact_error(browser):
     assert fixture.texts[31] == "draft"
 
 
+def homework_autosave(browser):
+    fixture = Lesson(lesson_id=None)
+    page = browser.new_page()
+    page.route(ORIGIN + "/**", lambda route: fixture.serve(route, False))
+    page.goto(ORIGIN + "/solve/?attempt=13")
+    expect(page.locator("#solve-save")).to_have_count(0)
+    answer = page.locator("#solve-answer")
+    answer.fill("12")
+    expect(page.locator("#solve-status")).to_have_attribute("data-tone", "saved")
+    page.reload()
+    expect(answer).to_have_value("12")
+    fixture.fail_next = True
+    answer.fill("34")
+    expect(page.locator("#solve-status")).to_have_attribute("data-tone", "error")
+    expect(answer).to_have_value("34")
+    page.locator("#solve-next").click()
+    expect(page.locator('[data-task-index="1"]')).to_have_attribute("aria-current", "step")
+    assert fixture.texts[31] == "34" and fixture.revisions[31] == 2
+    answer.fill("56")
+    page.locator("#solve-previous").click()
+    expect(answer).to_have_value("34")
+    assert fixture.texts[32] == "56"
+    page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("BROWSER_EXECUTABLE"))
         run(browser)
         compact_error(browser)
-        print("PASS: live lesson navigation, role isolation, retry, edit, clear, submit")
+        homework_autosave(browser)
+        print("PASS: live lesson navigation, role isolation, retry, edit, clear, submit, homework autosave")

@@ -221,10 +221,15 @@
 .solve-back-chevron { font: 1.6rem/1 var(--cabinet-font); }
 .solve-toolbar { background: var(--bg-main); }
 .solve-progress { font-size: .8125rem; }
-.task-nav-button.answered:not(.current) { color: var(--text-primary); border-bottom: 3px solid var(--learning-meter-fill); }
+.solve-page { --answer-ink: #6083cf; }
+.solve-page .learning-meter { --learning-meter-fill: var(--answer-ink); }
+.task-nav-button.answered:not(.current):not([data-verdict]) {
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--answer-ink) 16%, var(--surface));
+    border-bottom: 3px solid var(--answer-ink);
+}
+.solve-answer-heading .save-status[data-tone="error"] { color: var(--danger); }
 .task-nav-button.current { box-shadow: inset 0 -3px 0 var(--focus); }
-/* The underline alone means "answered", never "correct" in a student's lesson. */
-.lesson-task-navigator .task-nav-button.answered:not(.current):not([data-verdict]) { border-bottom-color: var(--text-muted); }
 .lesson-task-navigator .task-nav-button[data-verdict] {
     color: var(--verdict-ink);
     background: var(--verdict-bg);
@@ -312,8 +317,7 @@
     .solve-answer { min-height: 6rem; }
     .solve-attachments { display: grid; justify-items: start; }
     .solve-controls { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px; border-top: 1px solid var(--border-soft); padding-top: 12px; }
-    .solve-controls #solve-next { grid-column: 1/-1; margin: 0; }
-    .solve-controls:not(:has(#solve-save)) #solve-next { grid-column: auto; }
+    .solve-controls #solve-next { margin: 0; }
     .solve-workspace[data-view="board"] { flex: 1; }
 }
 @media (max-width:360px) {
