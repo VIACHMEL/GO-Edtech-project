@@ -81,12 +81,11 @@ def label_tasks(tasks):
         task["difficulty_label"] = DIFFICULTIES.get(task.get("difficulty"), DIFFICULTIES["unknown"])
         task["exam_label"] = EXAMS.get(task.get("exam_type"), "")
         task["topic_label"] = task_topic(subject, task.get("exam_type"), task.get("task_number"))
-        linked_range = {
-            ("informatics", "ege"): range(19, 22),
-            ("math", "oge"): range(1, 6),
-        }.get((subject, task.get("exam_type")))
-        if linked_range and task.get("task_number") in linked_range:
-            task["linked_numbers"] = f"{linked_range.start}–{linked_range.stop - 1}"
+        block = task.get("related_block") or {}
+        numbers = sorted({item["task_number"] for item in block.get("tasks", [])})
+        if len(numbers) > 1 and task.get("task_number") in numbers:
+            task["linked_numbers"] = (f"{numbers[0]}–{numbers[-1]}" if numbers[-1] - numbers[0] + 1 == len(numbers)
+                                      else ", ".join(map(str, numbers)))
 
 
 def teacher_profile(token):

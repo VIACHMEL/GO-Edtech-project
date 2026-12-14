@@ -14,12 +14,7 @@ if (mode) {
     mode.addEventListener("click", () => {
         const open = index.classList.toggle("rs-selecting");
         mode.setAttribute("aria-pressed", String(open));
-        mode.textContent = open ? "Завершить выбор" : "Выбрать для автопроверки";
-    });
-    index.querySelector("[data-review-pending]").addEventListener("click", () => {
-        const inputs = index.querySelectorAll("input[name=item]:not(:disabled)");
-        for (const input of inputs) input.checked = input.dataset.pending === "1";
-        inputs[0]?.dispatchEvent(new Event("change"));
+        mode.textContent = open ? "Завершить выбор" : "Выбрать ответы для автопроверки";
     });
 }
 // Keep the current review workspace in place between server-rendered items.

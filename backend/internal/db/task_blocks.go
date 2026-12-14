@@ -89,11 +89,16 @@ func (db *DB) TaskRelatedBlocks(ctx context.Context, tasks []*Task) (map[int64]R
 	if err != nil {
 		return nil, err
 	}
+	return verifiedBlocks(tasks, candidates), nil
+}
+
+func verifiedBlocks(tasks, candidates []*Task) map[int64]RelatedTaskBlock {
+	result := make(map[int64]RelatedTaskBlock)
 	blocks := make(map[taskBlockKey]RelatedTaskBlock)
 	invalid := make(map[taskBlockKey]bool)
 	for _, task := range candidates {
 		key, common, ok := taskBlock(task)
-		if !ok || !keys[key] {
+		if !ok {
 			continue
 		}
 		block := blocks[key]
@@ -120,5 +125,5 @@ func (db *DB) TaskRelatedBlocks(ctx context.Context, tasks []*Task) (map[int64]R
 		sort.Slice(block.Tasks, func(i, j int) bool { return block.Tasks[i].TaskNumber < block.Tasks[j].TaskNumber })
 		result[task.ID] = block
 	}
-	return result, nil
+	return result
 }

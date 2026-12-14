@@ -39,11 +39,10 @@ const upsertTaskQuery = `
             ut.id, $9, $10, $11, $12,
             COALESCE((SELECT MAX(version_number) FROM task_versions
                       WHERE task_id = ut.id), 0) + 1,
-            CASE WHEN $2 = 'kompege.ru' THEN COALESCE($8::jsonb->>'content_html', '') ELSE '' END
+            CASE WHEN $2 IN ('kompege.ru','3.shkolkovo.online') THEN COALESCE($8::jsonb->>'content_html', '') ELSE '' END
         FROM upserted_task ut
         ON CONFLICT (task_id, content_hash) DO UPDATE SET
-            answer = EXCLUDED.answer,
-            solution = EXCLUDED.solution
+            content_hash = EXCLUDED.content_hash
         RETURNING task_id, id, version_number, (xmax = 0) AS was_created
     )
     SELECT task_id, id, version_number, was_created FROM inserted_version;

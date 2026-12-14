@@ -1,6 +1,10 @@
 const builderData = JSON.parse(document.getElementById("builder-data").textContent);
 const bankTasks = new Map(builderData.tasks.map(task => [String(task.id), task]));
 const replacementMarks = new Set();
+const removeMarked = document.getElementById("builder-remove");
+const markAll = document.getElementById("builder-all");
+const removedNotice = document.getElementById("builder-removed");
+let lastRemoval = null;
 const titleInput = document.getElementById("variant-title");
 const selectedList = document.getElementById("selected-tasks");
 const builderStatus = document.getElementById("builder-status");
@@ -84,7 +88,17 @@ function titleOf(task) {
     return "№ " + task.task_number + (task.topic_label ? " · " + task.topic_label : "");
 }
 function syncAutoButton() {
-    autoOpen.disabled = busy || replacementMarks.size === 0;
+    const count = replacementMarks.size;
+    markAll.disabled = busy || !selected.length;
+    markAll.indeterminate = count > 0 && count < selected.length;
+    markAll.checked = count > 0 && count === selected.length;
+    removeMarked.disabled = autoOpen.disabled = busy || !count;
+    removeMarked.textContent = "Удалить выбранные" + (count ? " · " + count : "");
+    removedNotice.hidden = !lastRemoval || busy;
+    if (lastRemoval && lastRemoval.after !== snapshot()) {
+        lastRemoval = null;
+        removedNotice.hidden = true;
+    }
     autoOpen.textContent = "Заменить выбранные" + (replacementMarks.size ? " · " + replacementMarks.size : "");
 }
 function autoPositions() {
@@ -252,7 +266,7 @@ function renderSelectedTasks() {
         mark.dataset.replacementMark = "";
         mark.checked = replacementMarks.has(mark.value);
         mark.disabled = busy;
-        mark.setAttribute("aria-label", "Выбрать для замены · " + titleOf(task));
+        mark.setAttribute("aria-label", "Выбрать задание · " + titleOf(task));
         const details = document.createElement("details");
         details.className = "builder-task-condition";
         details.open = previousRows[index]?.querySelector(".builder-task-condition").open ?? index === 0;
@@ -284,6 +298,38 @@ function renderSelectedTasks() {
     maxAttempts.disabled = busy;
     publishForm.querySelector("button").disabled = busy || !selected.length;
 }
+markAll.addEventListener("change", () => {
+    if (busy) return;
+    replacementMarks.clear();
+    if (markAll.checked) selected.forEach(task => replacementMarks.add(String(task.id)));
+    selectedList.querySelectorAll("[data-replacement-mark]").forEach(mark => { mark.checked = markAll.checked; });
+    syncAutoButton();
+});
+removeMarked.addEventListener("click", () => {
+    if (busy || !replacementMarks.size) return;
+    const before = selected;
+    const undo = new Map(undoReplacements);
+    selected = selected.filter(task => !replacementMarks.has(String(task.id)));
+    for (const id of replacementMarks) undoReplacements.delete(id);
+    replacementMarks.clear();
+    replacementIndex = lookedUpTask = autoIndex = null;
+    lastRemoval = {before, undo, after: snapshot()};
+    removedNotice.querySelector("span").textContent = "Удалено из варианта: " + (before.length - selected.length);
+    renderSelectedTasks();
+    changed();
+    removedNotice.querySelector("button").focus();
+});
+removedNotice.querySelector("button").addEventListener("click", () => {
+    if (!lastRemoval || busy) return;
+    selected = lastRemoval.before;
+    undoReplacements.clear();
+    lastRemoval.undo.forEach((value, key) => undoReplacements.set(key, value));
+    replacementMarks.clear();
+    lastRemoval = null;
+    renderSelectedTasks();
+    changed();
+    markAll.focus();
+});
 function replacePosition(index, task) {
     const previous = selected[index];
     undoReplacements.set(String(task.id),structuredClone(previous));
@@ -333,7 +379,8 @@ async function saveDraft(publish) {
         worksheetId = saved.id;
         revision = saved.revision;
         titleInput.value = saved.title;
-        savedSnapshot = snapshot(); undoReplacements.clear();
+        lastRemoval = null;
+        savedSnapshot = snapshot(); lastRemoval = null; undoReplacements.clear();
         if (importedLegacy) {
             try { localStorage.removeItem(draftKey); } catch { /* The database save succeeded. */ }
             importedLegacy = false;
@@ -550,7 +597,8 @@ resetButton.addEventListener("click", () => {
     const saved = JSON.parse(savedSnapshot);
     titleInput.value = saved.title;
     maxAttempts.value = saved.attempts;
-    selected = saved.selected; undoReplacements.clear();
+    lastRemoval = null;
+    selected = saved.selected; lastRemoval = null; undoReplacements.clear();
     replacementMarks.clear();
     replacementIndex = null;
     importedLegacy = false;

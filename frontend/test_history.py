@@ -15,7 +15,7 @@ class HistoryTests(SimpleTestCase):
     def test_student_history_keeps_period_totals_on_the_next_page(self, api):
         data = {
             "/api/v1/me": {"id": 5, "role": "student"},
-            "/api/v1/results/summary?from=2026-11-29&to=2026-11-29&cursor=older": {
+            "/api/v1/results/summary?from=2026-11-29&to=2026-11-29&cursor=older&tz=Europe%2FMoscow": {
                 "summary": {"count": 52, "score": "76.00", "maximum": "100.00", "percent": 76},
                 "history": [{"id": 11, "title": "Работа с давним назначением", "attempt_no": 1,
                              "submitted_at": "2026-11-28T22:00:00Z", "score": "0.50",
@@ -53,7 +53,7 @@ class HistoryTests(SimpleTestCase):
         data = {
             "/api/v1/me": {"id": 2, "role": "teacher"},
             "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Анна"}]},
-            "/api/v1/results/summary?student_id=5": {
+            "/api/v1/results/summary?student_id=5&tz=Europe%2FMoscow": {
                 "summary": {"count": 0, "score": "0.00", "maximum": "0.00", "percent": None},
                 "history": [], "recent": [], "by_student": [], "by_task_number": [], "next_cursor": "",
             },
@@ -66,7 +66,7 @@ class HistoryTests(SimpleTestCase):
 
     @patch("backend_client.get_json")
     def test_statistics_task_breakdown_keeps_scope_and_shows_late_attempts(self, api):
-        date_scope = "/api/v1/results/summary?from=2026-11-29&to=2026-12-03"
+        date_scope = "/api/v1/results/summary?from=2026-11-29&to=2026-12-03&tz=Europe%2FMoscow"
         responses = {
             "/api/v1/me": {"id": 2, "role": "teacher"},
             "/api/v1/teacher/students?q=&status=all": {"students": [{"id": 5, "name": "Анна"}]},
@@ -127,17 +127,9 @@ class HistoryTests(SimpleTestCase):
     def test_student_comments_link_only_published_feedback_to_the_original_position(self, api):
         data = {
             "/api/v1/me": {"id": 5, "role": "student"},
-            "/api/v1/student/assignments?limit=11&before_id=50": [
-                {"id": 8, "worksheet_id": 3, "student_id": 5, "worksheet_title": "Уравнения"},
-            ],
-            "/api/v1/assignments/8/attempts": [
-                {"id": 11, "status": "reviewed", "attempt_no": 1, "submitted_at": "2026-11-29T09:00:00Z",
-                 "result_published_at": "2026-11-29T11:00:00Z"},
-                {"id": 12, "status": "submitted", "attempt_no": 2, "submitted_at": "2026-11-29T12:00:00Z"},
-            ],
-            "/api/v1/attempts/11/answers": [
-                {"worksheet_item_id": 41, "position": 1, "result": {"comment": "Проверь знак < 0"}},
-                {"worksheet_item_id": 42, "position": 2, "result": {"comment": ""}},
+            "/api/v1/student/comments?from=2026-11-29&tz=Europe%2FMoscow&before_id=50": [
+                {"id": 11, "title": "Уравнения", "attempt_no": 1, "submitted_at": "2026-11-29T09:00:00Z",
+                 "comments": [{"item_id": 41, "position": 1, "text": "Проверь знак < 0"}]},
             ],
         }
         api.side_effect = lambda path, token: data[path]
@@ -148,7 +140,7 @@ class HistoryTests(SimpleTestCase):
         self.assertNotContains(response, "#answer-42")
         self.assertNotContains(response, "/student/attempts/12/result/")
         self.assertEqual(response["Cache-Control"], "no-store")
-        api.assert_any_call("/api/v1/student/assignments?limit=11&before_id=50", "session")
+        api.assert_any_call("/api/v1/student/comments?from=2026-11-29&tz=Europe%2FMoscow&before_id=50", "session")
 
     @patch("backend_client.get_json", side_effect=[{"id": 5, "role": "student"}, []])
     def test_empty_comments_offer_reset_only_if_dates_are_set(self, api):

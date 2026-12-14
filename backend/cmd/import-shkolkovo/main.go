@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
@@ -62,25 +63,24 @@ func importFile(ctx context.Context, file string, store *db.DB, report *db.Impor
 	if len(records) == 0 {
 		return fmt.Errorf("нет заданий для импорта")
 	}
-	tasks := make([]*db.Task, 0, len(records))
+	tasks := make([]db.TaskImport, 0, len(records))
 	for i, r := range records {
 		u, err := url.Parse(r.SourceURL)
 		if err != nil || u.Scheme != "https" || u.Hostname() != "3.shkolkovo.online" || r.SourceSite != "3.shkolkovo.online" || r.Subject != "math" || (r.ExamType != "oge" && r.ExamType != "ege") || r.TaskNumber < 1 || r.TaskNumber > 25 || strings.TrimSpace(r.ContentText) == "" || strings.TrimSpace(r.Answer) == "" {
 			return invalidRecord(report, i+1, "Запись не соответствует контракту Школково")
 		}
-		if _, hasLocal := r.Metadata["local_images"]; hasLocal && store != nil {
-			return invalidRecord(report, i+1, "Сначала загрузите изображения условия в доступное хранилище")
+		assets, err := prepareImages(&r, filepath.Dir(file), os.Getenv("DATA_ROOT"), store != nil)
+		if err != nil {
+			return invalidRecord(report, i+1, err.Error())
 		}
-		if _, hasLocal := r.Metadata["solution_local_images"]; hasLocal && store != nil {
-			return invalidRecord(report, i+1, "Сначала загрузите изображения решения в доступное хранилище")
-		}
-		tasks = append(tasks, &db.Task{SourceURL: r.SourceURL, SourceSite: r.SourceSite, Subject: r.Subject, ExamType: r.ExamType, TaskNumber: r.TaskNumber, TaskType: r.TaskType, ContentText: r.ContentText, Answer: r.Answer, Solution: r.Solution, Metadata: r.Metadata})
+		task := &db.Task{SourceURL: r.SourceURL, SourceSite: r.SourceSite, Subject: r.Subject, ExamType: r.ExamType, TaskNumber: r.TaskNumber, TaskType: r.TaskType, ContentText: r.ContentText, Answer: r.Answer, Solution: r.Solution, Metadata: r.Metadata}
+		tasks = append(tasks, db.TaskImport{Task: task, Artifacts: assets})
 	}
 	if store == nil {
 		fmt.Printf("Проверено заданий: %d. В БД ничего не записано.\n", len(tasks))
 		return nil
 	}
-	results, err := store.AddTasksWithResults(ctx, tasks)
+	results, err := store.ImportTasks(ctx, tasks)
 	if err != nil {
 		return fmt.Errorf("сохранение заданий: %w", err)
 	}

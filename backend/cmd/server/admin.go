@@ -27,7 +27,7 @@ func createAdmin(ctx context.Context, store *db.DB, email string, input io.Reade
 
 func registerAdmin(mux *http.ServeMux, store *db.DB) {
 	// Administrator tokens are resolved exclusively by the administrator routes.
-	adminSessions := &sessions{values: make(map[string]session)}
+	adminSessions := &sessions{store: store, admin: true}
 	mux.HandleFunc("POST /api/v1/admin/login", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		loginForRole(w, r, store, adminSessions, true)
@@ -51,10 +51,7 @@ func registerAdmin(mux *http.ServeMux, store *db.DB) {
 		return protectedActor(func(w http.ResponseWriter, r *http.Request, _ *db.User) { handler(w, r) })
 	}
 	mux.HandleFunc("POST /api/v1/admin/logout", protected(func(w http.ResponseWriter, r *http.Request) {
-		adminSessions.mu.Lock()
-		delete(adminSessions.values, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-		adminSessions.mu.Unlock()
-		sendJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		logout(w, r, adminSessions)
 	}))
 	mux.HandleFunc("GET /api/v1/admin/overview", protected(func(w http.ResponseWriter, r *http.Request) {
 		counts, active, err := store.AdminUserCounts(r.Context())

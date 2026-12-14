@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/boardhttp"
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
@@ -58,7 +59,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	sessionStore := &sessions{values: make(map[string]session)}
+	sessionStore := &sessions{store: store}
 	registerAdmin(mux, store)
 	account := &accountAPI{
 		store: store, sessions: sessionStore, telegram: loadTelegram(), mail: loadResetMailer(),
@@ -71,7 +72,7 @@ func main() {
 	if uploadRoot == "" {
 		uploadRoot = "../data/uploads"
 	}
-	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("GET /health", health(store))
 	mux.HandleFunc("POST /api/v1/register", func(w http.ResponseWriter, r *http.Request) {
 		register(w, r, store)
 	})
@@ -84,6 +85,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/teacher/overview", func(w http.ResponseWriter, r *http.Request) {
 		teacherOverview(w, r, store, sessionStore)
 	})
+	mux.HandleFunc("GET /api/v1/student/comments", func(w http.ResponseWriter, r *http.Request) { resultSummary(w, r, store, sessionStore) })
 	mux.HandleFunc("GET /api/v1/results/summary", func(w http.ResponseWriter, r *http.Request) {
 		resultSummary(w, r, store, sessionStore)
 	})
@@ -282,7 +284,15 @@ func main() {
 	}
 }
 
-func health(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status":"ok"}`))
+func health(store *db.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if _, err := store.Pool.Exec(ctx, "SELECT s.user_id,v.search_text FROM login_sessions s,task_versions v LIMIT 0"); err != nil {
+			sendJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"status":"ok"}`))
+	}
 }

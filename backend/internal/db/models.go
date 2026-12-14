@@ -3,8 +3,9 @@ package db
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
-	"fmt"
+
 	"time"
 )
 
@@ -58,8 +59,10 @@ type Task struct {
 
 // Внутренняя функция для вычисления хэша
 func generateHash(t *Task) string {
-	data := fmt.Sprintf("%s:%d:%s", t.Subject, t.TaskNumber, t.ContentText)
-	hash := sha256.Sum256([]byte(data))
+	html, _ := t.Metadata["content_html"].(string)
+	solutionHTML, _ := t.Metadata["solution_html"].(string)
+	data, _ := json.Marshal([]any{t.Subject, t.TaskNumber, t.ContentText, html, t.Answer, t.Solution, solutionHTML})
+	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
 }
 

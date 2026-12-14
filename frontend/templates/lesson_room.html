@@ -19,7 +19,7 @@
     <section class="room-wait">
         <span class="room-icon">{% include "reference_icon.html" with icon="calendar" %}</span><div>
         <h2>Занятие запланировано</h2>
-        {% if teacher %}<p>Подготовьте материалы ниже. Ученик получит их только после нажатия «Начать занятие».</p>
+        {% if teacher %}<p>Добавьте вариант или отдельные задания. Ученик увидит их, когда вы нажмёте «Начать занятие».</p>
         {% else %}<p>Задания появятся, когда преподаватель начнёт занятие.</p><a class="secondary-button" href="{{ room_url }}">Обновить</a>{% endif %}
     </div></section>
 {% endif %}
@@ -28,9 +28,9 @@
     <section class="room-pane room-assignments" aria-labelledby="lesson-activities-title">
         <header class="room-section-heading"><h2 id="lesson-activities-title">Задания{% if selected_student %}: {{ selected_student.name }}{% else %} на занятии{% endif %}</h2>{% if activities %}<span class="room-count" aria-label="Количество материалов">{{ activities|length }}</span>{% endif %}</header>
         {% if not room.started_at %}
-        <div class="room-preparation"><h3>План занятия</h3>
+        <div class="room-preparation"><h3>Материалы к уроку</h3>
         {% if prepared %}<ul class="room-materials">{% for material in prepared %}<li><strong>{{ material.title }}</strong>
-        <form method="post">{% csrf_token %}<input type="hidden" name="remove" value="{{ material.id }}">{% if selected_student %}<input type="hidden" name="student_id" value="{{ selected_student.id }}">{% endif %}<button class="text-link" name="action" value="remove_prepared" aria-label="Убрать из плана: {{ material.title }}">Убрать</button></form></li>{% endfor %}</ul>
+        <form method="post">{% csrf_token %}<input type="hidden" name="remove" value="{{ material.id }}">{% if selected_student %}<input type="hidden" name="student_id" value="{{ selected_student.id }}">{% endif %}<button class="text-link" name="action" value="remove_prepared" aria-label="Убрать из урока: {{ material.title }}">Убрать</button></form></li>{% endfor %}</ul>
         {% else %}<p>Список пока пуст. Выберите готовый вариант или задачу в банке.</p>{% endif %}</div>
         {% elif activities %}
         <ul class="room-materials">
@@ -66,7 +66,7 @@
                 <option value="">Выберите вариант</option>
                 {% for variant in variants %}<option value="{{ variant.id }}">{{ variant.title }}</option>{% endfor %}
             </select></div>
-            <button type="submit" class="button" name="action" value="{% if not room.started_at %}prepare_{% endif %}worksheet_id">{% if room.started_at %}Добавить вариант{% else %}В план занятия{% endif %}</button>
+            <button type="submit" class="button" name="action" value="{% if not room.started_at %}prepare_{% endif %}worksheet_id">{% if room.started_at %}Выдать вариант{% else %}Добавить вариант к уроку{% endif %}</button>
         </form>
         {% elif sheet_search %}<p class="room-history-note">По этому названию вариантов не найдено. Измените запрос или выберите задачу в банке.</p>{% endif %}
         <section class="room-bank-picker" id="bank-picker">
@@ -88,7 +88,7 @@
                 {% for task in tasks %}
                 <li><div><strong>№ {{ task.task_number }} · ID {{ task.id }}</strong>
                     <details class="room-condition"><summary>Условие задачи</summary>{% include "task_condition.html" with task=task %}</details></div>
-                    <form method="post">{% csrf_token %}{% if selected_student %}<input type="hidden" name="student_id" value="{{ selected_student.id }}">{% endif %}<input type="hidden" name="task_id" value="{{ task.id }}"><button class="secondary-button" type="submit" name="action" value="{% if not room.started_at %}prepare_{% endif %}task_id">{% if room.started_at %}Добавить{% else %}В план{% endif %}</button></form>
+                    <form method="post">{% csrf_token %}{% if selected_student %}<input type="hidden" name="student_id" value="{{ selected_student.id }}">{% endif %}<input type="hidden" name="task_id" value="{{ task.id }}"><button class="secondary-button" type="submit" name="action" value="{% if not room.started_at %}prepare_{% endif %}task_id">{% if room.started_at %}Выдать задание{% else %}Добавить задание к уроку{% endif %}</button></form>
                 </li>
                 {% empty %}<li>Задания не найдены.</li>{% endfor %}
             </ul>
@@ -99,7 +99,7 @@
         <form method="post" class="room-form">
             {% csrf_token %}{% if selected_student %}<input type="hidden" name="student_id" value="{{ selected_student.id }}">{% endif %}
             <div class="room-field"><label for="room-task_id">ID задачи</label><input id="room-task_id" class="text-input" placeholder="Например, 125" name="task_id" inputmode="numeric" pattern="[1-9][0-9]{0,18}" required></div>
-            <button type="submit" class="secondary-button" name="action" value="{% if not room.started_at %}prepare_{% endif %}task_id">{% if room.started_at %}Добавить{% else %}В план{% endif %} задачу</button>
+            <button type="submit" class="secondary-button" name="action" value="{% if not room.started_at %}prepare_{% endif %}task_id">{% if room.started_at %}Выдать задание{% else %}Добавить задание к уроку{% endif %}</button>
         </form>
         </details>
     </section>

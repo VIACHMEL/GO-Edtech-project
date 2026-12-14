@@ -18,7 +18,19 @@ func resultSummary(w http.ResponseWriter, r *http.Request, store *db.DB, session
 		return
 	}
 	query := r.URL.Query()
-	options := db.ResultSummaryOptions{Limit: db.DefaultResultHistoryLimit}
+	zone := query.Get("tz")
+	if zone == "" {
+		zone = "Europe/Moscow"
+	}
+	if len(zone) > 90 || zone == "Local" || strings.HasPrefix(zone, "posix/") || strings.HasPrefix(zone, "right/") {
+		sendError(w, db.ErrValidation)
+		return
+	}
+	if _, err := time.LoadLocation(zone); err != nil {
+		sendError(w, db.ErrValidation)
+		return
+	}
+	options := db.ResultSummaryOptions{Limit: db.DefaultResultHistoryLimit, Zone: zone}
 	for _, key := range []string{"from", "to"} {
 		if raw := query.Get(key); raw != "" {
 			day, err := time.Parse(time.DateOnly, raw)
@@ -35,6 +47,26 @@ func resultSummary(w http.ResponseWriter, r *http.Request, store *db.DB, session
 	}
 	if options.From != nil && options.To != nil && options.From.After(*options.To) {
 		sendError(w, db.ErrValidation)
+		return
+	}
+	if r.URL.Path == "/api/v1/student/comments" {
+		if user.Role != "student" {
+			sendJSON(w, http.StatusForbidden, map[string]string{"error": "Требуется роль ученика"})
+			return
+		}
+		if raw := query.Get("before_id"); raw != "" {
+			options.BeforeID, err = strconv.ParseInt(raw, 10, 64)
+			if err != nil || options.BeforeID <= 0 {
+				sendError(w, db.ErrValidation)
+				return
+			}
+		}
+		comments, err := store.PublishedComments(r.Context(), user.ID, options)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, http.StatusOK, comments)
 		return
 	}
 	if raw := query.Get("student_id"); raw != "" {

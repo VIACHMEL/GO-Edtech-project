@@ -109,14 +109,26 @@ func TestPublishedResultSummaryIntegration(t *testing.T) {
 	tieSecond := attempt(teacher.ID, student.ID, "2026-11-28T21:00:00Z", true, true)
 	attempt(teacher.ID, student.ID, "2026-11-28T20:59:59.999999Z", true, true)
 	attempt(teacher.ID, student.ID, "2026-11-29T21:00:00Z", true, true)
-	attempt(teacher.ID, student.ID, "2026-11-29T10:00:00Z", false, true)
-	attempt(teacher.ID, peer.ID, "2026-11-29T11:00:00Z", true, false)
+	unpublished := attempt(teacher.ID, student.ID, "2026-11-29T10:00:00Z", false, true)
+	peerAttempt := attempt(teacher.ID, peer.ID, "2026-11-29T11:00:00Z", true, false)
 	foreign := attempt(otherTeacher.ID, student.ID, "2026-11-29T12:00:00Z", true, false)
 	for range 11 {
 		assign(teacher.ID, student.ID)
 	}
 
 	day := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	for _, id := range []int64{latest, tieFirst, unpublished, peerAttempt} {
+		_, e := f.pool.Exec(f.ctx, "UPDATE attempt_answers SET teacher_comment='review' WHERE attempt_id=$1", id)
+		must(e)
+	}
+	for zone, want := range map[string]int{"Europe/Moscow": 2, "UTC": 1} {
+		comments, e := f.db.PublishedComments(f.ctx, student.ID, ResultSummaryOptions{Zone: zone, From: &day, To: &day})
+		must(e)
+		if len(comments) != want {
+			t.Fatalf("%s comments=%s", zone, comments)
+		}
+	}
+
 	options := ResultSummaryOptions{From: &day, To: &day, Limit: 1}
 	result, err := f.db.GetResultSummary(f.ctx, teacher.ID, "teacher", options)
 	must(err)

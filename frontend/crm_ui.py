@@ -15,7 +15,7 @@ from django.utils.timezone import get_current_timezone
 import backend_client as backend
 from crm_dashboard import (
     MONTHS, categories_for, chart_for, day_label, four_week_view, full_date_label, metric, month_bounds,
-    percentage, previous_period, sparkline,
+    percentage, previous_period,
 )
 from crm_forms import (
     BILLING, EXPENSE_CATEGORIES, KINDS, LESSON_STATUSES, RETIRED_EXPENSE_CATEGORIES, STATUSES,
@@ -148,16 +148,14 @@ def dashboard(ctx, summary, before, today, month_mode):
     }
     ctx["metrics"] = [metric(label, summary, before if key != "active_students" else {}, key, formatter, icon, tone, *options)
                       for label, key, formatter, icon, tone, *options in cards[tab]]
-    spark_keys = {"income_minor": "income", "net_minor": "net", "held_lessons": "held", "planned_lessons": "planned",
-                  "planned_minor": "planned_minor", "expense_minor": "expense", "weekly_expense": "expense"}
     for card, (_, key, *_rest) in zip(ctx["metrics"], cards[tab]):
         card["note"] = ctx.get("comparison_label", "") if card["trend"] else ""
-        card["spark"] = sparkline([
-            week["income"] - week["expense"] if key == "net_minor" else week.get(spark_keys[key], 0)
-            for week in summary.get("weeks", []) if date.fromisoformat(week["from"]) <= today
-        ]) if key in spark_keys else ""
+        if key == "active_students":
+            card["period_scope"] = "Сейчас"
+        elif not card["note"]:
+            card["period_scope"] = f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"
     if tab == "summary":
-        ctx["metrics"][-1]["period_scope"] = "Только проведённые записи CRM"
+        ctx["metrics"][-1]["period_scope"] = f"Только проведённые записи CRM · {start:%d.%m} – {end:%d.%m}"
     if tab == "payments":
         for i, card in enumerate(ctx["metrics"]):
             card["period_scope"] = (

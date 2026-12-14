@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
+	"github.com/jackc/pgx/v5"
 )
 
 const sessionLifetime = 24 * time.Hour
@@ -30,6 +32,9 @@ type session struct {
 }
 
 type sessions struct {
+	store *db.DB
+	admin bool
+	// In-memory fixtures are only used by handler tests.
 	mu     sync.Mutex
 	values map[string]session
 }
@@ -127,6 +132,17 @@ func (sessions *sessions) issue(userID, authVersion int64) (string, error) {
 		return "", err
 	}
 	now := time.Now()
+	if sessions.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		digest := sha256.Sum256([]byte(token))
+		_, err = sessions.store.Pool.Exec(ctx, `WITH expired AS (DELETE FROM login_sessions WHERE expires_at<=now() OR (user_id=$2 AND auth_version<$3))
+ INSERT INTO login_sessions(token_hash,user_id,auth_version,admin,expires_at) VALUES($1,$2,$3,$4,$5)`, digest[:], userID, authVersion, sessions.admin, now.Add(sessionLifetime))
+		if err != nil {
+			return "", err
+		}
+		return token, nil
+	}
 	sessions.mu.Lock()
 	defer sessions.mu.Unlock()
 	for key, value := range sessions.values {
@@ -153,21 +169,28 @@ func currentUser(r *http.Request, store *db.DB, sessions *sessions) (*db.User, e
 		return nil, errUnauthorized
 	}
 	token := strings.TrimPrefix(header, "Bearer ")
-	sessions.mu.Lock()
-	value, found := sessions.values[token]
-	if found && !time.Now().Before(value.expires) {
-		delete(sessions.values, token)
-		found = false
-	}
-	sessions.mu.Unlock()
-	if !found {
-		return nil, errUnauthorized
+	var value session
+	if sessions.store != nil {
+		digest := sha256.Sum256([]byte(token))
+		err := sessions.store.Pool.QueryRow(r.Context(), `SELECT user_id,auth_version FROM login_sessions
+ WHERE token_hash=$1 AND admin=$2 AND expires_at>now()`, digest[:], sessions.admin).Scan(&value.userID, &value.authVersion)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errUnauthorized
+		}
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		sessions.mu.Lock()
+		value = sessions.values[token]
+		sessions.mu.Unlock()
+		if !time.Now().Before(value.expires) {
+			return nil, errUnauthorized
+		}
 	}
 	user, err := store.GetUser(r.Context(), value.userID)
 	if errors.Is(err, db.ErrNotFound) || (err == nil && (user.Status != "active" || user.AuthVersion != value.authVersion)) {
-		sessions.mu.Lock()
-		delete(sessions.values, token)
-		sessions.mu.Unlock()
+		_ = sessions.revoke(r.Context(), token)
 		return nil, errUnauthorized
 	}
 	return user, err
@@ -195,10 +218,22 @@ func boardActor(store *db.DB, sessions *sessions) func(*http.Request) (int64, bo
 
 func logout(w http.ResponseWriter, r *http.Request, sessions *sessions) {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if err := sessions.revoke(r.Context(), token); err != nil {
+		sendError(w, err)
+		return
+	}
+	sendJSON(w, 200, map[string]bool{"ok": true})
+}
+func (sessions *sessions) revoke(ctx context.Context, token string) error {
+	if sessions.store != nil {
+		digest := sha256.Sum256([]byte(token))
+		_, err := sessions.store.Pool.Exec(ctx, "DELETE FROM login_sessions WHERE token_hash=$1 AND admin=$2", digest[:], sessions.admin)
+		return err
+	}
 	sessions.mu.Lock()
 	delete(sessions.values, token)
 	sessions.mu.Unlock()
-	sendJSON(w, 200, map[string]bool{"ok": true})
+	return nil
 }
 
 func sendJSON(w http.ResponseWriter, status int, data any) {

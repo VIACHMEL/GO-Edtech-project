@@ -70,7 +70,8 @@ def attempt_context(request, attempt_id, role, *, selected_item=None):
             answer["mark"], answer["mark_label"] = "pending", "Без ответа" if answer.get("live_state") == -1 else "В работе"
         else:
             answer["mark"], answer["mark_label"] = "pending", "Не проверено"
-        answer["can_select_auto_grade"] = bool(is_teacher and answer.get("can_auto_grade") and answer.get("grade_status") != "manual")
+        answer["can_select_auto_grade"] = bool(is_teacher and attempt["status"] == "submitted" and value is None
+                                                and answer.get("can_auto_grade") and answer.get("grade_status") not in {"auto", "manual"})
     selected_item = request.GET.get("item", "") if selected_item is None else str(selected_item)
     active = next((answer for answer in answers if str(answer.get("worksheet_item_id")) == selected_item), None)
     return {
@@ -138,6 +139,7 @@ def render_teacher_review(request, attempt_id, error=None, *, context=None, sele
     incorrect_answers = [answer for answer in context["answers"] if answer.get("is_correct") is False]
     title = context["assignment"].get("worksheet_title") or "Проверка работы"
     context.update({
+        "has_pending_auto": any(a["can_select_auto_grade"] for a in context["answers"]),
         "review_title": title,
         "can_create_correction": status == "reviewed"
         and bool(context["attempt"].get("result_published_at"))

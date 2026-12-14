@@ -55,7 +55,7 @@ def metric(label, current, previous, key, formatter, icon, tone, invert=False, n
     return {
         "label": label, "value": formatter(value), "icon": icon, "tone": tone, "trend": trend,
         "down": before is not None and value < before, "bad": bool(trend) and ((value > before) if invert else value < before),
-        "note": note, "spark": trend,
+        "note": note,
     }
 
 
@@ -79,17 +79,6 @@ def categories_for(summary):
         offset += item["amount"]
         item.update(color=color, percent=percentage(item["amount"], total), end=offset * 100 / total)
     return slices
-
-
-def sparkline(values):
-    if len(values) < 2:
-        return ""
-    low, high = min(values), max(values)
-    if low == high:
-        return ""
-    points = [(2 + index * 64 / (len(values) - 1), 27 - (value - low) * 23 / (high - low))
-              for index, value in enumerate(values)]
-    return " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
 
 
 def four_week_view(weeks):

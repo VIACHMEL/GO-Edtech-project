@@ -175,7 +175,7 @@ func (db *DB) ListTaskCatalog(ctx context.Context, filter TaskFilter, exactID, b
         AND ($9='' OR strpos(lower(v.content_text),lower($9))>0 OR t.task_number::text=$9
              OR strpos(lower(` + rawCatalogSubtype + `),lower($9))>0
              OR (t.subject||':'||t.exam_type||':'||t.task_number::text)=ANY($10::text[])
-             OR strpos(lower(regexp_replace(v.condition_html,'<[^>]+>',' ','g')),lower($9))>0)`
+             OR strpos(v.search_text,lower($9))>0)`
 	args := []any{filter.Subject, filter.Year, filter.TaskNumber, filter.TaskType, exactID, filter.ExamType, filter.Difficulty, filter.Subtype, filter.Search, filter.TopicKeys}
 	var total int
 	if err := db.Pool.QueryRow(ctx, `SELECT count(*)`+conditions, args...).Scan(&total); err != nil {

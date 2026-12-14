@@ -194,3 +194,11 @@
 .worksheet-library .worksheets-table .data-table.ref-list-view tr[data-updated]>td:last-child{justify-self:end;align-self:end;}
 .worksheet-library .ref-list-view .worksheet-mobile-label {display:block;font-size:.75rem;line-height:1.2;}
 .catalog-builder .catalog-section-head {position:sticky;top:0;z-index:2;background:var(--surface);padding-bottom:8px;}
+
+.catalog-builder .builder-select-all { display:flex; flex-direction:row; gap:7px; align-items:center; min-height:38px; cursor:pointer; }
+.catalog-builder :is(#builder-all,[data-replacement-mark]) { width:17px; height:17px; min-height:0; accent-color:var(--focus); cursor:pointer; }
+.catalog-builder #builder-remove:enabled { color:var(--danger); }
+.catalog-builder .builder-removed:not([hidden]) { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px var(--catalog-pad); background:var(--bg-active); }
+.catalog-builder .builder-removed button { border:0; background:none; cursor:pointer; font:inherit; }
+.catalog-builder .selected-task:has([data-replacement-mark]:checked) { background:var(--bg-active); }
+.catalog-builder .task-controls details[open] .review-actions { margin-top:6px; }

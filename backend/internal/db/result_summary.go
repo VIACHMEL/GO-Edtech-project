@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -11,7 +12,8 @@ const (
 )
 
 type ResultSummaryOptions struct {
-	// From and To are inclusive calendar dates in Europe/Moscow.
+	// From and To are inclusive calendar dates in the requested zone.
+	Zone      string
 	From      *time.Time
 	To        *time.Time
 	StudentID *int64
@@ -99,6 +101,9 @@ func (db *DB) GetResultSummary(ctx context.Context, actor int64, role string, op
 		return ResultSummary{}, ErrValidation
 	}
 
+	if options.Zone == "" {
+		options.Zone = "Europe/Moscow"
+	}
 	const query = `
 WITH actor AS (
 	SELECT id, role, name
@@ -125,8 +130,8 @@ WITH actor AS (
 	JOIN attempts at ON at.assignment_id = sa.id
 	JOIN worksheets w ON w.id = at.worksheet_id
 	WHERE at.status = 'reviewed' AND at.result_published_at IS NOT NULL
-	  AND ($4::date IS NULL OR at.submitted_at >= ($4::date::timestamp AT TIME ZONE 'Europe/Moscow'))
-	  AND ($5::date IS NULL OR at.submitted_at < (($5::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
+	  AND ($4::date IS NULL OR at.submitted_at >= ($4::date::timestamp AT TIME ZONE $9::text))
+	  AND ($5::date IS NULL OR at.submitted_at < (($5::date + 1)::timestamp AT TIME ZONE $9::text))
 ), positions AS (
 	SELECT p.id AS attempt_id, aa.score, aa.is_correct, wi.max_score AS maximum,
 		(COALESCE(aa.answer_text, '') <> '' OR (aa.answer_data IS NOT NULL AND aa.answer_data <> 'null'::jsonb)) AS answered,
@@ -187,18 +192,18 @@ WITH actor AS (
 	FROM rollups
 	WHERE student_id IS NULL
 ), plotted_days AS (
-	SELECT DISTINCT (submitted_at AT TIME ZONE 'Europe/Moscow')::date AS day
+	SELECT DISTINCT (submitted_at AT TIME ZONE $9::text)::date AS day
 	FROM attempt_metrics WHERE maximum > 0 ORDER BY day DESC LIMIT 30
 ), daily AS (
 	SELECT d.day, a.subject, ROUND(100 * SUM(a.score) / SUM(a.maximum))::int AS percent
-	FROM attempt_metrics a JOIN plotted_days d ON d.day=(a.submitted_at AT TIME ZONE 'Europe/Moscow')::date
+	FROM attempt_metrics a JOIN plotted_days d ON d.day=(a.submitted_at AT TIME ZONE $9::text)::date
 	WHERE a.maximum > 0 GROUP BY d.day, a.subject
 ), weekly AS (
-	SELECT date_trunc('week', submitted_at AT TIME ZONE 'Europe/Moscow')::date AS week,
+	SELECT date_trunc('week', submitted_at AT TIME ZONE $9::text)::date AS week,
 		COUNT(*) FILTER (WHERE NOT is_late) AS on_time, COUNT(*) FILTER (WHERE is_late) AS late
 	FROM eligible WHERE had_deadline IS TRUE GROUP BY 1 ORDER BY week DESC LIMIT 8
 ), activity AS (
-	SELECT (e.submitted_at AT TIME ZONE 'Europe/Moscow')::date AS day, COUNT(*) AS count
+	SELECT (e.submitted_at AT TIME ZONE $9::text)::date AS day, COUNT(*) AS count
 	FROM eligible e JOIN positions p ON p.attempt_id = e.id AND p.answered
 	GROUP BY 1 ORDER BY day DESC LIMIT 93
 )
@@ -222,6 +227,36 @@ WHERE $3 IS NULL OR EXISTS (SELECT 1 FROM linked)`
 
 	var result ResultSummary
 	err := db.Pool.QueryRow(ctx, query, actor, role, options.StudentID, options.From, options.To,
-		options.Before, options.BeforeID, options.Limit+1).Scan(&result)
+		options.Before, options.BeforeID, options.Limit+1, options.Zone).Scan(&result)
 	return result, worksheetError(err)
+}
+
+// PublishedComments pages over attempts with feedback, never over assignments.
+func (db *DB) PublishedComments(ctx context.Context, studentID int64, options ResultSummaryOptions) ([]json.RawMessage, error) {
+	rows, err := db.Pool.Query(ctx, `WITH feedback AS (
+ SELECT at.id,at.submitted_at,at.attempt_no,w.title,
+ json_agg(json_build_object('item_id',wi.id,'position',wi.position,'text',aa.teacher_comment) ORDER BY wi.position) AS comments
+ FROM assignments a JOIN attempts at ON at.assignment_id=a.id JOIN worksheets w ON w.id=at.worksheet_id
+ JOIN attempt_answers aa ON aa.attempt_id=at.id JOIN worksheet_items wi ON wi.id=aa.worksheet_item_id
+ WHERE a.student_id=$1 AND a.lesson_id IS NULL AND at.status='reviewed' AND at.result_published_at IS NOT NULL
+ AND aa.score IS NOT NULL AND aa.teacher_comment ~ '[^[:space:]]'
+ AND ($2::date IS NULL OR at.submitted_at>=($2::date::timestamp AT TIME ZONE $4::text))
+ AND ($3::date IS NULL OR at.submitted_at<(($3::date+1)::timestamp AT TIME ZONE $4::text))
+ GROUP BY at.id,w.title)
+ SELECT row_to_json(f) FROM feedback f WHERE $5::bigint=0 OR (f.submitted_at,f.id)<
+ (SELECT submitted_at,id FROM feedback WHERE id=$5)
+ ORDER BY submitted_at DESC,id DESC LIMIT 31`, studentID, options.From, options.To, options.Zone, options.BeforeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []json.RawMessage{}
+	for rows.Next() {
+		var row json.RawMessage
+		if err := rows.Scan(&row); err != nil {
+			return nil, err
+		}
+		result = append(result, row)
+	}
+	return result, rows.Err()
 }

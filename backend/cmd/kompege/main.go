@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,7 +66,9 @@ func difficultyName(level int) string {
 func getTask(client *http.Client, id int) (KompegeTask, error) {
 	var task KompegeTask
 	err := getSourceJSON(client, fmt.Sprintf("task/%d", id), &task)
-	task.ID = id
+	if err == nil && task.ID != id && (task.ID != 0 || task.Number != 0) {
+		return task, &taskDecodeError{Err: fmt.Errorf("ожидался ID %d, получен %d", id, task.ID)}
+	}
 	return task, err
 }
 
@@ -112,7 +116,7 @@ func run(args []string) error {
 		},
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("укажи ID, --range START END, --select CANDIDATES или --select-variants KIMS")
+		return fmt.Errorf("укажи ID, --catalog [--include-archive] [--refs=FILE] [--write], --range START END, --select CANDIDATES или --select-variants KIMS")
 	}
 	ctx := context.Background()
 	root := os.Getenv("DATA_ROOT")
@@ -123,6 +127,35 @@ func run(args []string) error {
 		return selectBank(ctx, client, root, args[1], args[0] == "--select-variants")
 	}
 
+	var refs catalogRefs
+	if args[0] == "--catalog" {
+		archive, write := false, false
+		for _, arg := range args[1:] {
+			switch {
+			case strings.HasPrefix(arg, "--refs="):
+				if refs != nil {
+					return fmt.Errorf("задайте один список --refs")
+				}
+				var err error
+				refs, err = loadCatalogRefs(strings.TrimPrefix(arg, "--refs="))
+				if err != nil {
+					return err
+				}
+			case arg == "--include-archive":
+				archive = true
+			case arg == "--write":
+				write = true
+			default:
+				return fmt.Errorf("неизвестный параметр %s", arg)
+			}
+		}
+		if !write {
+			return catalog(ctx, client, nil, root, archive, refs, &db.ImportReport{})
+		}
+		if !filepath.IsAbs(root) {
+			return fmt.Errorf("для записи каталога нужен DATA_ROOT")
+		}
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return fmt.Errorf("не задан DATABASE_URL")
@@ -134,6 +167,9 @@ func run(args []string) error {
 	}
 	defer store.Close()
 	return store.TrackImport(ctx, "kompege.ru", func(report *db.ImportReport) error {
+		if args[0] == "--catalog" {
+			return catalog(ctx, client, store, root, slices.Contains(args, "--include-archive"), refs, report)
+		}
 		return runImport(ctx, store, client, root, args, report)
 	})
 }
@@ -176,12 +212,12 @@ func runImport(ctx context.Context, store *db.DB, client *http.Client, root stri
 		}
 		task, missing, err := fetchWithRetry(client, id)
 		if err != nil {
-			report.Issue(strconv.Itoa(id), "Не удалось получить задание из КЕГЭ")
+			report.Issue(args[i], "Не удалось получить задание из КЕГЭ")
 			return fmt.Errorf("импорт остановлен на ID %d: %w", id, err)
 		}
 		if missing || task.Number < 1 || task.Number > 27 {
 			fmt.Printf("ID %d: отсутствует или вне ЕГЭ №1–27\n", id)
-			report.Issue(strconv.Itoa(id), "Задание отсутствует или вне ЕГЭ №1–27")
+			report.Issue(args[i], "Задание отсутствует или вне ЕГЭ №1–27")
 			rejected++
 			continue
 		}
@@ -192,12 +228,12 @@ func runImport(ctx context.Context, store *db.DB, client *http.Client, root stri
 		prepared, err := prepareExamTask(task, part)
 		if err != nil {
 			fmt.Printf("ID %d: ошибка подготовки: %v\n", id, err)
-			report.Issue(strconv.Itoa(id), "Не удалось подготовить задание")
+			report.Issue(args[i], "Не удалось подготовить задание")
 			rejected++
 			continue
 		}
-		if err := importTask(ctx, store, client, root, id, prepared, report); err != nil {
-			report.Issue(strconv.Itoa(id), "Не удалось полностью сохранить задание и материалы")
+		if err := importBlock(ctx, store, client, root, id, []*db.Task{prepared}, report); err != nil {
+			report.Issue(args[i], "Не удалось полностью сохранить задание и материалы")
 			return fmt.Errorf("импорт остановлен на ID %d: %w", id, err)
 		}
 	}

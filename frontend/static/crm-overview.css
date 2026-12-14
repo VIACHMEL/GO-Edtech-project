@@ -81,11 +81,6 @@
 .crm-summary .crm-finance dl > div { min-width:0; }
 .crm-summary .crm-finance > div > .ref-icon { flex: 0 0 36px; width: 36px; height: 36px; padding: 8px; }
 .crm-summary .crm-metrics :is(dt,dd) { overflow-wrap: anywhere; }
-.ref-crm-shell .crm-summary .crm-metrics > div:has(.crm-spark) {
-    grid-template-columns: 19px minmax(0,1fr) minmax(24px, 2.8vw); column-gap: 6px;
-    grid-template-areas: "icon label label" "icon value spark" ". scope scope" ". trend trend";
-}
-.crm-summary .crm-metrics .crm-spark { position: static; grid-area:spark; width:100%; align-self:center; height:22px; }
 @media (min-width: 1100px) and (max-height: 800px) {
     .ref-crm-shell.ref-shell:has(.crm-summary) { padding-bottom: 14px; }
     .ref-crm-shell.ref-shell .crm-summary { --crm-gap: 8px; }
@@ -104,10 +99,6 @@
     .crm-summary .crm-overview-list summary { min-height: 40px; }
     .crm-summary .crm-overview-operations .crm-panel-action { min-height: 40px; }
     .crm-summary .crm-finance dl > div { padding-inline: 5px; }
-    .ref-crm-shell .crm-summary .crm-metrics > div:has(.crm-spark) {
-        grid-template-columns: 19px minmax(0, 1fr);
-        grid-template-areas:"icon label" "icon value" ". scope" ". trend";
-    }
 }
 
 /* On short laptops the page title, tabs and report period share one toolbar.

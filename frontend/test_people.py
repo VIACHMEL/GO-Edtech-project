@@ -49,7 +49,7 @@ class TeacherPeopleTests(SimpleTestCase):
         self.assertContains(response, 'href="?tab=statistics" aria-current="page">Статистика')
         self.assertNotContains(response, "Прогресс")
         self.assertContains(response, "?from=2026-12-01&amp;tab=statistics&amp;stat_view=works&amp;cursor=older")
-        api.assert_called_with("/api/v1/results/summary?from=2026-12-01&student_id=4", "session")
+        api.assert_called_with("/api/v1/results/summary?from=2026-12-01&student_id=4&tz=UTC", "session")
 
     @patch("backend_client.get_json")
     def test_edit_link_renders_real_input_and_post_saves_only_contact_fields(self, api):

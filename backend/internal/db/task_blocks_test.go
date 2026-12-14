@@ -64,3 +64,34 @@ func TestOGEMathRepeatImportPreservesVerifiedBlockForSameVersion(t *testing.T) {
 		t.Fatalf("unverified condition inherited the previous block: %+v", saved)
 	}
 }
+
+func TestPickUsesOnlyOneVerifiedScenarioPerRound(t *testing.T) {
+	f := newBlock1Fixture(t)
+	prefix := fmt.Sprintf("https://example.test/linked/%d/", f.stamp)
+	t.Cleanup(func() {
+		if _, err := f.pool.Exec(context.Background(), "DELETE FROM tasks WHERE source_url LIKE $1", prefix+"%"); err != nil {
+			t.Error(err)
+		}
+	})
+	for i := range 2 {
+		for _, n := range []int{19, 20, 21} {
+			if i == 1 && n == 20 {
+				continue
+			}
+			key := fmt.Sprintf("%s%d", prefix, i)
+			_, err := f.db.AddTask(f.ctx, &Task{SourceURL: fmt.Sprintf("%s/%d", key, n), SourceSite: "test", Subject: "informatics", ExamType: "ege", TaskNumber: n, ContentText: "Test", Answer: "1", Metadata: map[string]any{"related_block_id": key, "related_block_common_text": "Game", "difficulty": "high"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	groups, err := f.db.PickTaskGroups(f.ctx, TaskPickRequest{Subject: "informatics", ExamType: "ege", Requirements: []TaskRequirement{{19, "high", 2}, {20, "high", 2}, {21, "high", 2}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range groups {
+		if g.Missing != 1 || len(g.Tasks) != 1 || g.Tasks[0].Metadata["related_block_id"] != prefix+"0" {
+			t.Fatalf("mixed or incomplete block: %+v", g)
+		}
+	}
+}

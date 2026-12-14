@@ -87,9 +87,6 @@
 .ref-crm-shell .crm .crm-metrics > [data-tone="amber"] > .ref-icon { color: #786026; }
 .ref-crm-shell .crm .crm-metrics > [data-tone="rose"] > .ref-icon { color: #b31b16; }
 .crm-metric-note { grid-area: trend; font-size: clamp(10px, .75vw, 13px); align-self: end; }
-.crm-spark { position: absolute; right: 12px; bottom: 30%; width: clamp(29px, 4.2vw, 71px); height: 27px; color: #769658; pointer-events: none; }
-.crm-metrics [data-tone="amber"] .crm-spark { color: #8c733c; }
-.crm-metrics [data-tone="rose"] .crm-spark { color: #bd4737; }
 .crm-metric-note strong, .crm-money { color: var(--crm-green); font-weight: 750; }
 .crm-metric-note strong .ref-icon { width: 1.05em; height: 1.05em; margin-inline-end: 2px; }
 .crm .crm-negative { color: #b52716; }
@@ -223,11 +220,8 @@
 .crm-finance dl > div { border-left: 1px solid #b5c29f; padding-inline: clamp(8px,2vw,32px); }
 .crm-finance dd { margin: 5px 0 0; font-size: clamp(17px,1.56vw,26px); font-weight: 750; color: var(--crm-green); }
 
-:is([data-theme="midnight"], [data-theme="graphite"]) .crm-metrics [data-tone="green"] .crm-spark { color: var(--success); }
-:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-metrics > [data-tone="amber"] > .ref-icon,
-:is([data-theme="midnight"], [data-theme="graphite"]) .crm-metrics [data-tone="amber"] .crm-spark { color: var(--attention); }
-:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-metrics > [data-tone="rose"] > .ref-icon,
-:is([data-theme="midnight"], [data-theme="graphite"]) .crm-metrics [data-tone="rose"] .crm-spark { color: var(--danger); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-metrics > [data-tone="amber"] > .ref-icon { color: var(--attention); }
+:is([data-theme="midnight"], [data-theme="graphite"]) .ref-crm-shell .crm-metrics > [data-tone="rose"] > .ref-icon { color: var(--danger); }
 :is([data-theme="midnight"], [data-theme="graphite"]) .crm :is(.crm-error, .errorlist, .crm-negative) { color: var(--danger); }
 :is([data-theme="midnight"], [data-theme="graphite"]) .crm :focus-visible,
 :is([data-theme="midnight"], [data-theme="graphite"]) .crm-search:focus-within { outline-color: var(--focus); }
@@ -353,7 +347,6 @@
     .ref-crm-shell .crm .crm-metrics > div { min-height: 82px; padding: 8px; gap: 2px 6px; }
     .ref-crm-shell .crm .crm-metrics dt { font-size: 11px; }
     .ref-crm-shell .crm .crm-metrics dd { font-size: 18px; }
-    .crm-spark { display: none; }
     .crm-overview-grid, .crm-students-grid, .crm-expenses-grid, .crm-payments-grid { grid-template-columns: minmax(0,1fr); }
     .crm-overview-side { grid-column: auto; grid-row: auto; grid-template-columns: minmax(0,1fr); }
     .crm-overview-side .crm-panel-action { margin-top: 6px; }
@@ -492,11 +485,6 @@
 .crm-register .crm-table { font-size:clamp(14px,1vw,16px); }
 .crm-register .crm-table .crm-detail, .crm-register .crm-person small { font-size:max(.86em,12px); }
 @media (min-width:761px) {
-    .ref-crm-shell .crm-payments .crm-metrics > div:has(.crm-spark) {
-        grid-template-columns:clamp(21px,2.1vw,35px) minmax(0,1fr) clamp(28px,3vw,48px);
-        grid-template-areas:"icon label label" "icon value value" ". scope spark" ". trend trend";
-    }
-    .crm-payments .crm-metrics .crm-spark { grid-area:spark; position:static; width:100%; height:1rem; }
 }
 
 .crm-event-list { container-type:inline-size; }
@@ -548,7 +536,6 @@
 .ref-crm-shell .crm-summary .crm-metrics > div:has(.crm-metric-scope) { grid-template-areas:"icon label" "icon value" ". scope" ". trend" }
 @media(max-width:600px) {
     .crm-period summary { gap:4px; padding-inline:6px }
-    .crm-summary .crm-spark { display:none }
     .crm-overview-side .crm-pill { white-space:normal }
 }
 
@@ -613,24 +600,8 @@
     }
 }
 /* Give decorative trends a real track rather than drawing over the amount. */
-.ref-crm-shell .crm:not(.crm-summary) .crm-metrics > div:has(.crm-spark) {
-    grid-template-columns: auto minmax(0, 1fr) 2.8rem;
-    grid-template-areas: "icon label label" "icon value spark" ". scope scope" ". trend trend";
-}
-.crm:not(.crm-summary) .crm-metrics .crm-spark {
-    grid-area: spark;
-    position: static;
-    width: 100%;
-    height: 1.15rem;
-    align-self: center;
-}
 @media (max-width: 1150px) {
     .ref-crm-shell .crm:not(.crm-summary) .crm-metrics > div,
-    .ref-crm-shell .crm:not(.crm-summary) .crm-metrics > div:has(.crm-spark) {
-        grid-template-columns: 1.15rem minmax(0, 1fr);
-        grid-template-areas: "icon label" "value value" "scope scope" "trend trend";
-    }
-    .crm:not(.crm-summary) .crm-metrics .crm-spark { display: none; }
 }
 
 /* Imported categories and free-form notes may contain a long unbroken word. */

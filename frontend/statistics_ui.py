@@ -15,7 +15,6 @@ from reviews_ui import render_private, score_text
 from task_bank import EXAMS, SUBJECTS, task_topic
 
 
-ASSIGNMENTS_PER_PAGE = 10
 ATTEMPTS_PER_PAGE = 30
 MONTHS = ("Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
           "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
@@ -31,48 +30,22 @@ def result_period(params):
     return start, end
 
 
-def read_published_comments(assignments, start, end, token):
-    candidates = []
-    for assignment in assignments:
-        attempts = backend.get_json(f"/api/v1/assignments/{assignment['id']}/attempts", token)
-        for attempt in attempts:
-            if attempt["status"] != "reviewed" or not attempt.get("result_published_at"):
-                continue
-            submitted = parse_datetime(attempt["submitted_at"] or attempt["result_published_at"]).astimezone(get_current_timezone())
-            if (start and submitted.date() < start) or (end and submitted.date() > end):
-                continue
-            candidates.append((submitted, attempt["id"], assignment, attempt["attempt_no"]))
-    candidates.sort(key=lambda candidate: candidate[:2], reverse=True)
-    rows = []
-    for submitted, attempt_id, assignment, number in candidates[:ATTEMPTS_PER_PAGE]:
-        answers = backend.get_json(f"/api/v1/attempts/{attempt_id}/answers", token)
-        comments = [
-            {"item_id": answer["worksheet_item_id"], "position": answer["position"], "text": result["comment"]}
-            for answer in answers
-            if (result := answer.get("result")) and result.get("comment", "").strip()
-        ]
-        if comments:
-            rows.append({
-                "title": assignment["worksheet_title"], "number": number, "submitted": submitted,
-                "url": reverse("student-result", args=[attempt_id]), "comments": comments,
-            })
-    return rows, len(candidates) > ATTEMPTS_PER_PAGE
-
-
 def comments_context(params, period, token, navigation):
     before = homework_navigation({"before_id": params.get("before_id", "")}).get("before_id")
-    query = {"limit": ASSIGNMENTS_PER_PAGE + 1}
+    query = {**navigation, "tz": str(get_current_timezone())}
     if before:
         query["before_id"] = before
-    assignments = backend.get_json("/api/v1/student/assignments?" + urlencode(query), token)
-    page = assignments[:ASSIGNMENTS_PER_PAGE]
-    rows, truncated = read_published_comments(page, *period, token)
+    attempts = backend.get_json("/api/v1/student/comments?" + urlencode(query), token)
+    rows = [
+        {**entry, "number": entry["attempt_no"], "submitted": parse_datetime(entry["submitted_at"]),
+         "url": reverse("student-result", args=[entry["id"]])}
+        for entry in attempts[:ATTEMPTS_PER_PAGE]
+    ]
     first_query = reverse("student-comments") + ("?" + urlencode(navigation) if navigation else "")
     return {
-        "rows": rows, "truncated": truncated, "attempt_limit": ATTEMPTS_PER_PAGE,
-        "first_query": first_query if before else "",
-        "next_query": "?" + urlencode({**navigation, "before_id": page[-1]["id"]})
-        if len(assignments) > ASSIGNMENTS_PER_PAGE else "",
+        "rows": rows, "first_query": first_query if before else "",
+        "next_query": "?" + urlencode({**navigation, "before_id": rows[-1]["id"]})
+        if len(attempts) > ATTEMPTS_PER_PAGE else "",
     }
 
 
@@ -100,6 +73,7 @@ def summary_context(params, role, token, navigation, *, student_id=None):
     cursor = params.get("cursor")
     if cursor:
         query["cursor"] = cursor
+    query["tz"] = str(get_current_timezone())
     path = "/api/v1/results/summary"
     data = backend.get_json(path + ("?" + urlencode(query) if query else ""), token)
     students = {student["id"]: student["name"] for student in backend.get_teacher_students(token=token)["students"]} if teacher and student_id is None else {}
@@ -242,7 +216,7 @@ def chart_activity(params, token, student_id, navigation, content, today):
 
 def statistics_range_query(student_id, start, end):
     query = {"student_id": student_id} if student_id is not None else {}
-    return urlencode({**query, "from": start.isoformat(), "to": end.isoformat(), "limit": 1})
+    return urlencode({**query, "from": start.isoformat(), "to": end.isoformat(), "limit": 1, "tz": str(get_current_timezone())})
 
 
 def card_statistics(params, token, student_id=None):

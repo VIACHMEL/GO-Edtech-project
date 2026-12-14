@@ -98,7 +98,7 @@ h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.032em; }
 .dashboard-actions { position: relative; }
 .dashboard-actions summary { list-style: none; cursor: pointer; }
 .dashboard-actions summary::-webkit-details-marker { display: none; }
-.dashboard-actions > div { position: absolute; z-index: 4; top: calc(100% + 6px); right: 0; min-width: min(15rem,80vw); padding: 6px; box-shadow: 0 12px 24px #0002; }
+.dashboard-actions > div { position: absolute; z-index: 4; top: calc(100% + 6px); right: 0; width: min(20rem,80vw); padding: 6px; box-shadow: 0 12px 24px #0002; }
 .dashboard-actions a { display: block; padding: 8px 10px; border-radius: 7px; }
 .dashboard-actions a:hover { background: var(--bg-hover); }
 .dashboard-metrics { gap: 14px; margin: 0 0 20px; }

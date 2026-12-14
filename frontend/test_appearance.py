@@ -57,7 +57,7 @@ class AppearanceTests(SimpleTestCase):
 
     def test_cabinet_overview_offers_actual_actions_for_each_role(self):
         for role, action, href in (
-            ("teacher", "Собрать вручную", "/teacher/builder/"),
+            ("teacher", "Собрать вариант вручную", "/teacher/builder/"),
             ("student", "Все работы", "/student/assignments/"),
         ):
             with self.subTest(role=role):

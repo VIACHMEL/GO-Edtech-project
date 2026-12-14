@@ -1,6 +1,6 @@
 {% extends "teacher_base.html" %}
 {% load static tz %}
-{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% endblock %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="people-page roster-page">
     <div class="page-heading people-heading">
@@ -8,7 +8,7 @@
         <a class="button" href="{% url 'teacher-invite' %}"><span aria-hidden="true">＋</span> Пригласить ученика</a>
     </div>
     <form class="people-filters" method="get" action="{% url 'teacher-students' %}" role="search" data-people-filters>
-        {% if group_id %}{% if not selected_student %}<input type="hidden" name="group" value="{{ group_id }}">{% endif %}{% endif %}
+        {% if group_id %}<input type="hidden" name="group" value="{{ group_id }}">{% endif %}
         <div class="people-search">
             <button type="submit" aria-label="Найти"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></svg></button>
             <input type="search" name="q" value="{{ query }}" placeholder="Имя, логин или Telegram" aria-label="Имя, логин или Telegram">
@@ -19,12 +19,10 @@
         <select name="status" class="people-filter-select" aria-label="Статус">
             <option value="">Статус · все</option><option value="active"{% if status %} selected{% endif %}>Активные</option>
         </select>
-        {% if selected_student %}<label class="roster-field">Группа<select name="group" class="people-filter-select"><option value="">Все ученики</option>{% for group in groups %}<option value="{{ group.id }}"{% if group.id == group_id %} selected{% endif %}>{{ group.name }}</option>{% endfor %}</select></label>{% endif %}
         <label class="roster-field">На странице<select name="size" class="people-filter-select">{% for value in sizes %}<option value="{{ value }}"{% if value == size %} selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
         <noscript><button type="submit" class="secondary-button">Применить</button></noscript>
     </form>
     <div class="people-roster{% if selected_student %} with-person{% endif %}">
-        {% if not selected_student %}
         <aside class="people-card people-group-filter" aria-labelledby="people-group-filter-title">
             <details class="roster-group-picker" data-group-picker open>
             <summary><span id="people-group-filter-title">Фильтр по группе</span><span class="roster-current-group">{% if group_id %}{% for group in groups %}{% if group.id == group_id %}{{ group.name }}{% endif %}{% endfor %}{% else %}Все ученики{% endif %}</span></summary>
@@ -37,14 +35,12 @@
                 </a>{% endfor %}
             </nav></details>
         </aside>
-        {% endif %}
         <section class="people-roster-list" aria-label="Список учеников">
             <div class="people-card people-table-frame">
                 <table class="people-table roster-table">
                     <thead><tr><th scope="col">Ученик</th>
                         {% if show_contacts %}<th scope="col" class="people-login">Логин / Telegram</th>{% endif %}
-                        {% if selected_student %}<th scope="col" class="people-group">Группа</th><th scope="col" class="people-grade">Класс</th>
-                        {% else %}<th scope="col" class="people-grade">Класс</th><th scope="col" class="people-group">Группа</th>{% endif %}
+                        <th scope="col" class="people-grade">Класс</th><th scope="col" class="people-group">Группа</th>
                         <th scope="col" class="people-state">Статус</th>
                     </tr></thead>
                     <tbody>
@@ -52,8 +48,7 @@
                         <tr data-people-row{% if student.id == selected_student.id %} class="people-selected"{% endif %}>
                             <td>{% include "people_identity.html" with student=student url=student.url %}</td>
                             {% if show_contacts %}<td class="people-login"><span>{{ student.username }}</span><small>{{ student.telegram }}</small>{% if not student.username and not student.telegram %}—{% endif %}</td>{% endif %}
-                            {% if selected_student %}<td class="people-group">{{ student.group_label|default:"Без группы" }}</td><td class="people-grade">{{ student.grade_label|default:"—" }}</td>
-                            {% else %}<td class="people-grade">{{ student.grade_label|default:"—" }}</td><td class="people-group">{{ student.group_label|default:"Без группы" }}</td>{% endif %}
+                            <td class="people-grade">{{ student.grade_label|default:"—" }}</td><td class="people-group">{{ student.group_label|default:"Без группы" }}</td>
                             <td class="people-state">{% include "people_status.html" with student=student %}</td>
                         </tr>
                     {% empty %}

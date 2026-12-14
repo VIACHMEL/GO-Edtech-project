@@ -262,21 +262,52 @@ func selectBank(ctx context.Context, client *http.Client, root, filename string,
 	return fmt.Errorf("кандидаты закончились до заполнения всех квот")
 }
 
-func importTask(ctx context.Context, store *db.DB, client *http.Client, root string, id int, task *db.Task, report *db.ImportReport) error {
-	materials, err := saveTaskMaterials(ctx, client, root, id, task)
+func prepareBlock(source KompegeTask) ([]*db.Task, error) {
+	numbers := []int{source.Number}
+	seen := map[int]bool{}
+	if source.Number == 19 {
+		for _, part := range source.SubTasks {
+			if part.Number == 20 || part.Number == 21 {
+				if seen[part.Number] {
+					return nil, fmt.Errorf("повтор части %d", part.Number)
+				}
+				seen[part.Number] = true
+				numbers = append(numbers, part.Number)
+			}
+		}
+	}
+	var tasks []*db.Task
+	for _, n := range numbers {
+		task, err := prepareExamTask(source, n)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, task)
+	}
+	return tasks, nil
+}
+
+func importBlock(ctx context.Context, store *db.DB, client *http.Client, root string, id int, tasks []*db.Task, report *db.ImportReport) error {
+	var entries []db.TaskImport
+	for _, task := range tasks {
+		materials, err := saveTaskMaterials(ctx, client, root, id, task)
+		if err != nil {
+			return err
+		}
+		entry := db.TaskImport{Task: task}
+		for _, m := range materials {
+			entry.Artifacts = append(entry.Artifacts, db.TaskArtifact{Type: m.kind, ArtifactKey: m.key, ExternalURL: m.source, OriginalFilename: m.name, FilePath: m.filePath, MimeType: m.mime, FileSize: m.size, Checksum: m.checksum})
+		}
+		entries = append(entries, entry)
+	}
+	results, err := store.ImportTasks(ctx, entries)
 	if err != nil {
 		return err
 	}
-	saved, err := store.AddTask(ctx, task)
-	if err != nil {
-		return err
+	for i, saved := range results {
+		report.Saved(saved)
+		fmt.Printf("КЕГЭ %d → БД %d, №%d, версия %d, материалов %d\n", id, saved.TaskID, tasks[i].TaskNumber, saved.VersionID, len(entries[i].Artifacts))
 	}
-	report.Saved(*saved)
-	if err := storeTaskMaterials(ctx, store, saved.VersionID, materials); err != nil {
-		return fmt.Errorf("версия %d записана, повторите ID %d для сохранения артефактов: %w", saved.VersionID, id, err)
-	}
-	fmt.Printf("Сохранено: КЕГЭ %d -> БД %d, №%d, версия %d, материалов %d\n",
-		id, saved.TaskID, task.TaskNumber, saved.VersionID, len(materials))
 	return nil
 }
 
@@ -285,8 +316,9 @@ func importRange(ctx context.Context, store *db.DB, client *http.Client, root st
 		return fmt.Errorf("неверный диапазон %d-%d", start, end)
 	}
 
-	progressFile := fmt.Sprintf("kompege-progress-%d-%d.txt", start, end)
-	problemFile := fmt.Sprintf("kompege-problem-%d-%d.txt", start, end)
+	scope := sha256.Sum256([]byte(os.Getenv("DATABASE_URL") + "\n" + root))
+	progressFile := fmt.Sprintf("kompege-progress-%x-%d-%d.txt", scope[:8], start, end)
+	problemFile := fmt.Sprintf("kompege-problem-%x-%d-%d.txt", scope[:8], start, end)
 	loggedProblems, err := loadProblemIDs(problemFile)
 	if err != nil {
 		return err
@@ -345,23 +377,19 @@ func importRange(ctx context.Context, store *db.DB, client *http.Client, root st
 				return err
 			}
 		} else {
-			prepared, err := prepareDBTask(id, task)
+			prepared, err := prepareBlock(task)
 			if err != nil {
 				// Проблема данных одного задания не останавливает весь импорт.
 				if logErr := recordProblem(id, "подготовка: "+err.Error()); logErr != nil {
 					return logErr
 				}
-			} else if reason := taskQualityProblem(task, prepared); reason != "" {
-				if err := recordProblem(id, reason); err != nil {
-					return err
-				}
 			} else {
-				if err := importTask(ctx, store, client, root, id, prepared, report); err != nil {
+				if err := importBlock(ctx, store, client, root, id, prepared, report); err != nil {
 					// Ошибка БД — критическая, прогресс не продвигаем.
 					report.Issue(strconv.Itoa(id), "Не удалось полностью сохранить задание и материалы")
 					return fmt.Errorf("сохранение ID %d: %w", id, err)
 				}
-				savedCount++
+				savedCount += len(prepared)
 			}
 		}
 

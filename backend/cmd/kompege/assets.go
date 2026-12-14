@@ -196,15 +196,3 @@ func writeMaterial(name string, data []byte) error {
 	}
 	return os.Rename(tmp.Name(), name)
 }
-
-func storeTaskMaterials(ctx context.Context, store *db.DB, versionID int64, materials []taskMaterial) error {
-	for _, m := range materials {
-		if err := store.CreatePendingArtifact(ctx, versionID, m.kind, m.key, m.source, m.name); err != nil {
-			return err
-		}
-		if err := store.CompleteArtifact(ctx, versionID, m.kind, m.key, m.filePath, m.mime, m.size, m.checksum); err != nil {
-			return err
-		}
-	}
-	return nil
-}

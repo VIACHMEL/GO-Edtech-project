@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
 )
 
 type testTransport func(*http.Request) (*http.Response, error)
@@ -184,5 +186,52 @@ func TestMissingAnswerRejected(t *testing.T) {
 	}
 	if taskQualityProblem(task, prepared) == "" {
 		t.Fatal("пустой ответ нельзя считать нормальным")
+	}
+}
+
+func TestPreparePublicBlock(t *testing.T) {
+	source := KompegeTask{ID: 91, Number: 19, Text: "Rules", Key: "1", SubTasks: []SubTask{{Number: 20, Text: "Part A", Key: "2"}, {Number: 21, Text: "Part B", Key: "3"}}}
+	tasks, err := prepareBlock(source)
+	if err != nil || len(tasks) != 3 || tasks[1].Answer != "2" || !strings.HasSuffix(tasks[2].SourceURL, "/91#21") {
+		t.Fatalf("incomplete block: %v %v", tasks, err)
+	}
+	source.Hidden = true
+	if _, err := prepareBlock(source); err == nil {
+		t.Fatal("hidden block accepted")
+	}
+}
+
+func TestCatalogSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "refs.txt")
+	write := func(data string) {
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []string{"", "32:20", "10\n10", "32:22", "0", "12:", "32:21:20"} {
+		write(bad)
+		if _, err := loadCatalogRefs(path); err == nil {
+			t.Fatalf("invalid snapshot accepted: %q", bad)
+		}
+	}
+	write("\ufeff91\r\n91:20\r\n91:21\r\n")
+	refs, err := loadCatalogRefs(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`[{"taskId":91,"number":19,"key":"1","text":"Game","subTask":[{"number":20,"key":"2","text":"part 20"},{"number":21,"key":"3","text":"part 21"}]},{"taskId":92,"number":19,"text":"not selected","key":""}]`))}, nil
+	})}
+	check := func(refs catalogRefs) error {
+		return readCatalog(context.Background(), client, nil, "", []int{19}, refs, &db.ImportReport{})
+	}
+	if err := check(refs); err != nil {
+		t.Fatal(err)
+	}
+	if check(catalogRefs{91: {0: true, 20: true}}) == nil {
+		t.Fatal("changed block accepted")
+	}
+	if check(catalogRefs{93: {0: true}}) == nil {
+		t.Fatal("missing ID ignored")
 	}
 }

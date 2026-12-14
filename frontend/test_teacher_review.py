@@ -55,7 +55,7 @@ class TeacherReviewTests(SimpleTestCase):
         response = self.client.get("/teacher/reviews/13/")
         self.assertContains(response, "Задания варианта")
         self.assertContains(response, '?item=8&amp;tab=review')
-        self.assertContains(response, "Сохранить проверку")
+        self.assertContains(response, "Сохранить оценку и комментарий")
 
     @patch("backend_client.get_json")
     def test_grade_error_preserves_selected_task_and_unsaved_form(self, api):
@@ -130,6 +130,18 @@ class TeacherReviewTests(SimpleTestCase):
         self.assertEqual(response.context["next_error"]["worksheet_item_id"],8)
         self.assertContains(response, "<strong>Анна</strong>", html=True)
         self.assertContains(response, "Комментариев к заданиям")
-        self.assertContains(response, "Следующая ошибка")
+        self.assertContains(response, "Задание 2 →")
+        self.assertNotContains(response, "Следующая ошибка")
         self.assertContains(response, "ОГЭ № 21")
         self.assertNotContains(response, "condition-preview.js")
+
+    @patch("backend_client.get_json")
+    def test_auto_checked_work_has_no_repeat_grading_controls(self, api):
+        for a in (self.first, self.second):
+            a.update(score="0", grade_status="auto", is_correct=False, can_auto_grade=True)
+        api.side_effect = self.view_context()
+        result = self.client.get("/teacher/reviews/13/")
+        self.assertNotContains(result, "data-review-mode")
+        self.assertNotContains(result, "Проверить автоматически")
+        self.assertContains(result, "Опубликовать результат")
+        self.assertContains(result, "Автопроверка")

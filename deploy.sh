@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Запуск с компьютера разработчика, не из каталога приложения на VPS.
 usage() {
-    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34|35|36|37|38|39 --schema-sha256 HASH]'
+    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34|35|36|37|38|39|40 --schema-sha256 HASH]'
     echo 'По умолчанию: текущий локальный HEAD. --plan проверяет коммит без сети; --yes подтверждает выкладку.'
 }
 fail() { echo "STOP: $*" >&2; exit 1; }
@@ -13,7 +13,7 @@ while (($#)); do
         --sha) (($# >= 2)) || fail 'Нужен полный SHA'; requested="$2"; shift ;;
         --yes) yes=true ;;
         --plan) plan=true ;;
-        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24, 25 или 32–39'; migrate_from="$2"; shift ;;
+        --migrate-from) (($# >= 2)) || fail 'Укажите исходную миграцию 19, 24, 25 или 32–40'; migrate_from="$2"; shift ;;
         --schema-sha256) (($# >= 2)) || fail 'Укажите SHA-256 схемы'; schema_digest="$2"; shift ;;
         --help|-h) usage; exit 0 ;;
         *) usage; fail "Неизвестный аргумент: $1" ;;
@@ -33,11 +33,11 @@ sha="${requested:-$(git rev-parse HEAD)}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail 'Нужен полный SHA'
 [[ "$(git cat-file -t "$sha" 2>/dev/null)" == commit ]] || fail 'Коммит с указанным SHA отсутствует в локальном репозитории'
 if [[ "$migrate_from" != 0 ]]; then
-    [[ "$migrate_from" =~ ^(19|24|25|3[2-9])$ ]] || fail 'Поддерживается подтверждённая схема 19, 24, 25 или 32–39'
+    [[ "$migrate_from" =~ ^(19|24|25|3[2-9]|40)$ ]] || fail 'Поддерживается подтверждённая схема 19, 24, 25 или 32–40'
     [[ "$schema_digest" =~ ^[0-9a-f]{64}$ ]] || fail 'Нужен проверенный --schema-sha256'
     last_migration="$(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E '^[0-9]{6}_.*[.]up[.]sql$' | tail -n 1)"
-    [[ "$last_migration" == 000040_avatars.up.sql ]] || fail 'План рассчитан на целевую миграцию 40'
-    for ((version = migrate_from + 1; version <= 40; version++)); do
+    [[ "$last_migration" == 000041_sessions_search.up.sql ]] || fail 'План рассчитан на целевую миграцию 41'
+    for ((version = migrate_from + 1; version <= 41; version++)); do
         prefix="$(printf '%06d_' "$version")"
         mapfile -t files < <(git ls-tree --name-only "$sha:backend/internal/db/migrations" | grep -E "^$prefix.*[.]up[.]sql$")
         ((${#files[@]} == 1)) || fail "В коммите нужна ровно одна up-миграция $prefix"
@@ -73,7 +73,7 @@ cd /tmp
 sha="$1"; archive="$2"; digest="$3"
 migrate_from="$4"; schema_digest="$5"
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
-[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25|3[2-9])$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
+[[ "$migrate_from" == 0 || ( "$migrate_from" =~ ^(19|24|25|3[2-9]|40)$ && "$schema_digest" =~ ^[0-9a-f]{64}$ ) ]]
 [[ "$archive" =~ ^/root/edtech-[0-9a-f]{40}-[0-9]+-[0-9]+-[0-9]+\.tar\.gz$ ]]
 app=/opt/go-edtech-stage
 release="$app/releases/$sha"
@@ -186,11 +186,19 @@ if [[ "$migrate_from" != 0 ]]; then
       (to_regclass('public.knowledge_material_files') IS NOT NULL)::int + (
         SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='knowledge_videos'
         AND column_name IN ('exam_type','subject','task_number')),
-      EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='users'
-        AND column_name IN ('avatar','avatar_image'));")"
-    [[ "$markers" == *'|f' ]] || fail 'Схема уже содержит часть миграции 40 или всю миграцию'
+      (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='users'
+        AND column_name IN ('avatar','avatar_image')),
+      to_regclass('public.login_sessions') IS NOT NULL OR EXISTS(SELECT FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='task_versions' AND column_name='search_text');")"
+    [[ "$markers" == *'|f' ]] || fail 'Обнаружены элементы миграции 41'
     markers="${markers%|f}"
-    if [[ "$migrate_from" == 39 ]]; then
+    if ((migrate_from == 40)); then
+        [[ "$markers" == *'|2' ]] || fail 'Нет обеих колонок миграции 40'
+    else
+        [[ "$markers" == *'|0' ]] || fail 'Обнаружены элементы миграции 40'
+    fi
+    markers="${markers%|*}"
+    if ((migrate_from >= 39)); then
         [[ "$markers" == *'|4' ]] || fail 'В схеме отсутствует часть миграции 39'
     else
         [[ "$markers" == *'|0' ]] || fail 'Схема уже содержит часть миграции 39 или всю миграцию'
@@ -204,7 +212,7 @@ if [[ "$migrate_from" != 0 ]]; then
     markers="${markers%|*}"
     case "$migrate_from:$markers" in
         '19:t|f|f|f|f|f|f|f|f|f|f|f|f|f'|'24:t|t|t|t|t|t|f|f|f|f|f|f|f|f'|'25:t|t|t|t|t|t|t|f|f|f|f|f|f|f'|'32:t|t|t|t|t|t|t|t|t|f|f|f|f|f'|'33:t|t|t|t|t|t|t|t|t|t|f|f|f|f'|'34:t|t|t|t|t|t|t|t|t|t|t|f|f|f') ;;
-        '35:t|t|t|t|t|t|t|t|t|t|t|t|f|f'|'36:t|t|t|t|t|t|t|t|t|t|t|t|t|f'|'37:t|t|t|t|t|t|t|t|t|t|t|t|t|t'|'3'[89]':t|t|t|t|t|t|t|t|t|t|t|t|t|t') ;;
+        '35:t|t|t|t|t|t|t|t|t|t|t|t|f|f'|'36:t|t|t|t|t|t|t|t|t|t|t|t|t|f'|'37:t|t|t|t|t|t|t|t|t|t|t|t|t|t'|'40:t|t|t|t|t|t|t|t|t|t|t|t|t|t'|'3'[89]':t|t|t|t|t|t|t|t|t|t|t|t|t|t') ;;
         *) fail 'Таблицы и колонки не соответствуют указанной исходной миграции' ;;
     esac
 fi
@@ -277,14 +285,15 @@ test -s "$backup/files.list"
 if [[ "$migrate_from" != 0 ]]; then
     phase=migration
     migrations=()
-    for ((version = migrate_from + 1; version <= 40; version++)); do
+    for ((version = migrate_from + 1; version <= 41; version++)); do
         prefix="$(printf '%06d_' "$version")"
         files=("$release/backend/internal/db/migrations/$prefix"*.up.sql)
         ((${#files[@]} == 1)) && [[ -f "${files[0]}" ]] || fail "Нет однозначной миграции $prefix"
         printf '%s\n' "${files[0]##*/}" >> "$backup/migrations.txt"
         migrations+=(-f "${files[0]}")
     done
-    grants='GRANT SELECT, INSERT, UPDATE, DELETE ON task_import_runs, journal_covers TO edtech_stage_app;
+    grants='GRANT SELECT, INSERT, DELETE ON login_sessions TO edtech_stage_app;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON task_import_runs, journal_covers TO edtech_stage_app;
             GRANT USAGE ON SEQUENCE task_import_runs_id_seq TO edtech_stage_app;
             GRANT SELECT, INSERT, DELETE ON lesson_preparation TO edtech_stage_app;
             GRANT USAGE ON SEQUENCE lesson_preparation_id_seq TO edtech_stage_app;

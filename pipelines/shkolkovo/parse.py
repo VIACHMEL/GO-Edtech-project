@@ -27,7 +27,7 @@ class TasksParser(HTMLParser):
         classes = attrs.get("class", "").split()
         if tag == "div" and any(c.startswith("ExerciseStyles_exercise__") for c in classes):
             if self.card is None and not any("__main" in c or "__text" in c for c in classes):
-                self.card = {"depth": len(self.stack), "text": [], "images": [], "local_images": [], "answer": [], "url": "", "solution": [], "solution_images": [], "solution_local_images": []}
+                self.card = {"depth": len(self.stack), "text": [], "condition_parts": [], "images": [], "local_images": [], "answer": [], "url": "", "solution": [], "solution_images": [], "solution_local_images": []}
         if self.card is not None:
             href = urljoin(self.base_url, attrs.get("href", ""))
             parsed_href = urlparse(href)
@@ -46,11 +46,13 @@ class TasksParser(HTMLParser):
                         self.card["images"].append(urljoin(self.base_url, src))
                     else:
                         self.card["local_images"].append(src)
+                        self.card["condition_parts"].append(None)
                 alt = attrs.get("alt", "").strip()
                 if alt:
                     self.card["text"].append(" " + alt + " ")
             if self.question_depth is not None and tag in ("p", "div", "br", "li"):
                 self.card["text"].append(" ")
+                self.card["condition_parts"].append(" ")
             if self.solution_depth is not None and tag == "img":
                 src = attrs.get("src", "").strip()
                 if src:
@@ -92,6 +94,7 @@ class TasksParser(HTMLParser):
             return
         if self.question_depth is not None:
             self.card["text"].append(text)
+            self.card["condition_parts"].append(text)
         if self.answer_depth is not None:
             self.card["answer"].append(text)
         if self.solution_depth is not None:
@@ -109,7 +112,8 @@ class TasksParser(HTMLParser):
                 continue
             metadata = {"images": list(dict.fromkeys(card["images"]))} if card["images"] else {}
             if card["local_images"]:
-                metadata["local_images"] = list(dict.fromkeys(card["local_images"]))
+                metadata["local_images"] = card["local_images"]
+                metadata["condition_parts"] = card["condition_parts"]
             if card["solution_images"]:
                 metadata["solution_images"] = list(dict.fromkeys(card["solution_images"]))
             if card["solution_local_images"]:

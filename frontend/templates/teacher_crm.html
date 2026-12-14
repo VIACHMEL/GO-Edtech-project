@@ -1,7 +1,7 @@
 {% extends "teacher_base.html" %}
 {% load static l10n %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'crm.css' %}?v=12">{% endblock %}
-{% block reference_head %}{% if tab == "summary" %}<link rel="stylesheet" href="{% static 'crm-overview.css' %}?v=1">{% endif %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'crm.css' %}?v=13">{% endblock %}
+{% block reference_head %}{% if tab == "summary" %}<link rel="stylesheet" href="{% static 'crm-overview.css' %}?v=2">{% endif %}{% endblock %}
 {% block content %}
 <div class="crm crm-{{ tab }}">
     <header class="crm-header">
@@ -35,7 +35,6 @@
         <div data-tone="{{ card.tone }}">
             {% include "crm_icon.html" with icon=card.icon %}
             <dt>{{ card.label }}</dt><dd>{{ card.value }}</dd>
-            {% if card.spark %}<svg class="crm-spark" viewBox="0 0 68 31" aria-hidden="true"><polyline points="{{ card.spark }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif %}
             {% if card.period_scope %}<span class="crm-metric-scope">{{ card.period_scope }}</span>{% endif %}
             {% if card.note %}
             <span class="crm-metric-note">

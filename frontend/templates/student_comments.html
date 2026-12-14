@@ -12,9 +12,6 @@
         <div class="feedback-actions"><button class="secondary-button" type="submit">Показать</button>
             {% if start or end %}<a class="text-link" href="{% url 'student-comments' %}">Сбросить</a>{% endif %}</div>
     </form>
-    {% if truncated %}
-    <p class="field-hint">Показаны комментарии к {{ attempt_limit }} последним опубликованным попыткам. Другие попытки можно открыть в карточке работы.</p>
-    {% endif %}
     <div class="feedback-list">
     {% for row in rows %}
         <article class="feedback-work">

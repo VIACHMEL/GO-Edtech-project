@@ -61,7 +61,7 @@ class LessonListTests(SimpleTestCase):
         api.side_effect = [{"role":"teacher"},room,{"worksheets":[]}]
         r=self.client.get("/teacher/lessons/4/")
         self.assertContains(r,"Закрытая подготовка")
-        self.assertContains(r,"Убрать из плана")
+        self.assertContains(r,"Убрать из урока")
         api.side_effect=[{"role":"student"},room]
         r=self.client.get("/student/lessons/4/")
         self.assertNotContains(r,"Закрытая подготовка")
