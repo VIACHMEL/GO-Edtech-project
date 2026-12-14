@@ -31,6 +31,7 @@
     <form class="auth-telegram" method="post" action="{% url 'telegram-login' %}" data-telegram-launch>
         {% csrf_token %}<input type="hidden" name="action" value="start">
         <button class="secondary-button" type="submit">Войти через Telegram</button>
+        <p class="auth-subtitle">Первый вход через бота? Войдите по паролю, подключите Telegram в уведомлениях и подтвердите вход паролем от Lentium в разделе «Настройки → Безопасность».</p>
     </form>
     <script src="{% static 'telegram-login.js' %}" defer></script>
 {% endblock %}

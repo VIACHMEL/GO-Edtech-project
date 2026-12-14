@@ -1,0 +1,100 @@
+.workspace .page #main .settings-heading h1 {
+    font-size: clamp(1.7rem,2.4vw,2.25rem);
+    letter-spacing: -.025em;
+}
+.account-workspace.settings-layout {
+    gap: 20px;
+    align-items: start;
+    max-width: 1080px;
+}
+.account-workspace .settings-nav {
+    display: grid;
+    gap: 5px;
+    padding: 8px;
+}
+.account-workspace .settings-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.account-workspace .settings-nav svg { width: 18px; height: 18px; flex: none; }
+.account-workspace .settings-nav [aria-current] { box-shadow: inset 3px 0 var(--focus); }
+.account-workspace .settings-panel { min-width: 0; overflow-wrap: anywhere; }
+.account-workspace .settings-panel > h2 {
+    margin: 0 0 20px;
+    font-size: 1.42rem;
+    letter-spacing: -.02em;
+}
+.account-workspace .settings-panel h3 { font-size: 1.08rem; margin: 0 0 8px; }
+.account-workspace .settings-panel p { margin: 8px 0 14px; line-height: 1.55; }
+.account-workspace .settings-panel :is(input, select, button, .secondary-button) {
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+}
+.account-workspace .settings-form :is(small, .form-notice) { grid-column: 1/-1; }
+.account-workspace .settings-form small { color: var(--text-secondary); }
+.account-workspace .settings-form small.field-error { color: var(--danger); }
+.account-workspace .settings-form > label { font-weight: 550; font-size: .94rem; }
+.account-workspace .settings-form > label > input { font-weight: 400; }
+.account-workspace .settings-panel .account-section { margin-top: 24px; padding-top: 22px; }
+.account-workspace .settings-panel .account-telegram {
+    border: 1px solid var(--border-soft);
+    background: color-mix(in srgb, var(--bg-active) 35%, var(--surface));
+    padding: clamp(14px, 2vw, 22px);
+    border-radius: 12px;
+    margin: 0;
+    scroll-margin-top: 20px;
+}
+.account-workspace .account-telegram .settings-form,
+.account-workspace .settings-form.account-password {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 14px 0 0;
+}
+.account-workspace .password-field { max-width: 32rem; }
+.account-workspace .account-telegram .settings-form > button,
+.account-workspace .account-password > div:last-child { justify-self: start; margin-top: 6px; }
+.account-workspace .account-password label:not(:first-of-type) { margin-top: 8px; }
+.account-workspace .tg-steps { padding: 0; margin: 14px 0 0; list-style: none; counter-reset: step; }
+.account-workspace .tg-steps li {
+    position: relative; padding-inline-start: 36px; line-height: 1.55;
+}
+.account-workspace .tg-steps li + li { margin-top: 12px; }
+.account-workspace .tg-steps li::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; inset: 0 auto auto 0;
+    display: grid; place-items: center; width: 25px; height: 25px;
+    background: var(--bg-active); border-radius: 50%; font-weight: 650; font-size: .88rem;
+}
+.account-workspace .settings-form:has(input[name=username]) > div { grid-row: 1; grid-column: 2; }
+.account-workspace .settings-form:has(input[name=username]) > label { grid-column: 1; }
+.account-workspace .settings-form:has(input[name=username]) > .form-notice { grid-row: 3; }
+.account-workspace .settings-identity { border-bottom: 1px solid var(--border-soft); }
+.account-workspace .settings-identity strong { font-size: 1.12rem; }
+.account-workspace .settings-identity small { display: block; color: var(--text-secondary); }
+.account-workspace .settings-themes { grid-template-columns: repeat(2, minmax(0,1fr)); margin: 14px 0 24px; }
+.account-workspace .settings-themes button { position: relative; padding: 12px; font-size: .94rem; font-weight: 600; }
+.account-workspace .theme-swatch { height: 64px; margin-bottom: 12px; border: 1px solid var(--border); }
+.account-workspace .settings-themes button[aria-pressed=true]::after { content: "✓"; float: right; }
+.account-workspace .settings-font select { width: min(100%, 21rem); }
+@media (max-width: 900px) {
+    .account-workspace.settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .account-workspace .settings-nav { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .account-workspace .settings-nav a { font-size: .88rem; padding: 8px; gap: 6px; }
+}
+@media (max-width: 640px) {
+    .account-workspace .settings-form:has(input[name=username]) > :is(div,.form-notice) { grid-area: auto; }
+    .account-workspace .settings-form:not(.account-password) { grid-template-columns: minmax(0,1fr); }
+    .account-workspace .settings-panel { padding: 16px; }
+    .account-workspace .settings-nav a { justify-content: center; }
+}
+@media (max-width: 410px) {
+    .account-workspace .settings-nav svg { display: none; }
+}

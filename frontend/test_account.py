@@ -49,6 +49,18 @@ class AccountPagesTests(SimpleTestCase):
         api.assert_not_called()
 
     @patch("backend_client.get_json")
+    def test_linked_telegram_needs_explicit_lentium_password_until_enabled(self, api):
+        for enabled in (False, True):
+            api.side_effect = [{"role": "teacher"}, {"telegram_linked": True, "telegram_login_enabled": enabled}]
+            page = self.client.get("/settings/?section=security")
+            if enabled:
+                self.assertNotContains(page, 'id="tg-password"')
+                self.assertContains(page, "Отключить вход через Telegram")
+            else:
+                self.assertContains(page, "один раз введите текущий пароль от Lentium")
+                self.assertContains(page, 'id="tg-password" aria-describedby="tg-help"')
+
+    @patch("backend_client.get_json")
     def test_setting_requires_explicit_account_owner_action(self, api):
         self.client.cookies["go_session"] = "student-session"
         api.side_effect = [{"role": "student"}, {"token": "rotated"}]

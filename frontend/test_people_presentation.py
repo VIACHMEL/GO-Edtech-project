@@ -22,7 +22,8 @@ class PeoplePresentationTests(SimpleTestCase):
     def test_password_has_its_own_sized_form(self):
         html = self.settings_page("security")
         self.assertIn("account-password", html)
-        self.assertLess(html.index("Новый пароль"), html.index("Вход через Telegram"))
+        self.assertLess(html.index("Вход через Telegram"), html.index("Новый пароль"))
+        self.assertIn("текущий пароль от Lentium", html)
 
     def test_student_detail_does_not_claim_limited_account_is_connected(self):
         html = render_to_string("teacher_student_detail.html", {

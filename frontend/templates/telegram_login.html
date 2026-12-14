@@ -20,7 +20,7 @@
         <a class="text-link" href="{% url 'telegram-login' %}" data-telegram-restart hidden>Начать заново</a>
     {% else %}
         {% if error %}<p class="form-notice is-error" role="alert">{{ error }}</p>{% endif %}
-        <p class="auth-subtitle">Для первого подключения войдите по паролю, привяжите свой Telegram и разрешите вход в разделе «Настройки → Безопасность».</p>
+        <p class="auth-subtitle">Войдите по паролю и подключите Telegram в уведомлениях. В разделе «Настройки → Безопасность» один раз введите текущий пароль от Lentium и нажмите «Разрешить вход через Telegram».</p>
         <form class="auth-form" action="{% url 'telegram-login' %}" method="post" data-telegram-launch>
             {% csrf_token %}<input type="hidden" name="action" value="start">
             <button type="submit" class="secondary-button">Начать вход через бота</button>

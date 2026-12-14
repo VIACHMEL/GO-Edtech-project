@@ -1,11 +1,11 @@
 {% extends base_template %}
 {% load static %}
-{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% endblock %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1"><link rel="stylesheet" href="{% static 'account-settings.css' %}">{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>Настройки</h1><p class="page-subtitle">Личный кабинет и предпочтения</p></div></div>
-<div class="settings-layout account-workspace">
+<div class="page-heading settings-heading"><div><h1>Настройки</h1></div></div>
+<div class="settings-layout account-workspace" data-section="{{ section }}">
     <nav class="bank-card settings-nav" aria-label="Настройки аккаунта">
-        {% for key,label in sections.items %}<a href="?section={{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+        {% for key,label in sections.items %}<a href="?section={{ key }}"{% if section == key %} aria-current="page"{% endif %}>{% if key == 'profile' %}{% include "reference_icon.html" with icon="person" %}{% elif key == 'notifications' %}{% include "homework_icon.html" with icon="bell" %}{% elif key == 'security' %}{% include "reference_icon.html" with icon="lock" %}{% else %}{% include "reference_icon.html" with icon="grid" %}{% endif %}{{ label }}</a>{% endfor %}
     </nav>
     <section class="bank-card settings-panel" aria-labelledby="settings-title">
         <h2 id="settings-title">{% for key,label in sections.items %}{% if section == key %}{{ label }}{% endif %}{% endfor %}</h2>
@@ -41,7 +41,7 @@
             </div>
         {% elif section == 'notifications' %}
             <h3>Напоминания в Telegram</h3>
-            <p class="page-subtitle">Бот напоминает о занятиях и сроках домашних работ. <a class="text-link" href="?section=security">Вход через Telegram</a> включается отдельно.</p>
+            <p class="page-subtitle">Бот напоминает о занятиях и сроках домашних работ.</p>
             {% include "account_form_feedback.html" with form_id="telegram-link" %}
             {% include "account_form_feedback.html" with form_id="telegram-unlink" success="Telegram отключён." %}
             {% if account.telegram_linked %}
@@ -65,8 +65,38 @@
             <form method="post" class="settings-form">{% csrf_token %}<button class="button" name="action" value="telegram-link" type="submit">Подключить Telegram</button></form>
             {% elif telegram_config_unavailable %}<p class="account-unavailable-note">Не удалось проверить подключение. <a class="text-link" href="?section=notifications">Попробовать ещё раз</a></p>
             {% else %}<p class="account-unavailable-note">Бот пока не настроен на этой платформе. Расписание и сроки работ по-прежнему доступны в кабинете.</p>{% endif %}
+            {% if account.telegram_linked or telegram_link or telegram_config.enabled %}
+            <div class="account-section">
+                <h3>Вход через Telegram</h3>
+                {% if account.telegram_login_enabled %}<p>Вход через бота разрешён. <a class="text-link" href="?section=security#telegram-login">Управлять входом</a></p>
+                {% else %}<p>После привязки бота подтвердите вход паролем от Lentium в разделе «Безопасность». Это нужно сделать один раз.</p>
+                <a class="secondary-button" href="?section=security#telegram-login">Настроить вход через Telegram →</a>{% endif %}
+            </div>
+            {% endif %}
         {% elif section == 'security' %}
-            <div class="account-section"><h3>Пароль</h3>
+            <div class="account-section account-telegram" id="telegram-login">
+            <h3>Вход через Telegram</h3>
+            {% include "account_form_feedback.html" with form_id="telegram-login-setting" success="Способ входа обновлён." %}
+            {% if account.telegram_linked %}
+            <form method="post" class="settings-form">
+                {% csrf_token %}<input type="hidden" name="action" value="telegram-login-setting">
+                {% if account.telegram_login_enabled %}
+                <p>Вход разрешён. При отключении завершатся остальные сеансы аккаунта.</p>
+                <button class="secondary-button" type="submit" name="enabled" value="no">Отключить вход через Telegram</button>
+                {% else %}
+                <p id="tg-help">Telegram{% if account.telegram_username %} @{{ account.telegram_username }}{% endif %} подключён. Чтобы включить вход через бота, <strong>один раз введите текущий пароль от Lentium</strong> и нажмите «Разрешить вход через Telegram». В следующий раз достаточно подтвердить вход в боте.</p>
+                <label for="tg-password">Пароль от Lentium</label><div class="password-field"><input class="text-input" id="tg-password" aria-describedby="tg-help" name="current_password" type="password" autocomplete="current-password" maxlength="128" required><button type="button" data-password-toggle aria-controls="tg-password" hidden>Показать</button></div>
+                <button class="button" type="submit" name="enabled" value="yes">Разрешить вход через Telegram</button>
+                {% endif %}
+            </form>
+            {% else %}
+            <ol class="tg-steps">
+                <li><a class="text-link" href="?section=notifications">Подключите свой Telegram</a> в уведомлениях и нажмите «Старт» в боте.</li>
+                <li>Вернитесь сюда и один раз введите <strong>текущий пароль от Lentium</strong>, чтобы разрешить вход через бота.</li>
+            </ol>
+            {% endif %}
+</div>
+            <div class="account-section"><h3>Смена пароля</h3>
             <form method="post" class="settings-form account-password">
                 {% csrf_token %}<input type="hidden" name="action" value="password">
                 {% if saved == 'password' %}<p class="form-notice" role="status">Пароль изменён.</p>{% endif %}
@@ -83,26 +113,9 @@
                 <div><button class="button" type="submit">Изменить пароль</button></div>
             </form>
 </div>
-            <div class="account-section account-telegram"><h3>Вход через Telegram</h3>
-            {% include "account_form_feedback.html" with form_id="telegram-login-setting" success="Способ входа обновлён." %}
-            {% if account.telegram_linked %}
-            <form method="post" class="settings-form">
-                {% csrf_token %}<input type="hidden" name="action" value="telegram-login-setting">
-                {% if account.telegram_login_enabled %}
-                <p>Вход разрешён. При отключении завершатся остальные сеансы аккаунта.</p>
-                <button class="secondary-button" type="submit" name="enabled" value="no">Отключить вход через Telegram</button>
-                {% else %}
-                <p>Разрешайте вход только для своего Telegram{% if account.telegram_username %} (@{{ account.telegram_username }}){% endif %}. Напоминания настраиваются отдельно.</p>
-                <label for="tg-password">Текущий пароль</label><div class="password-field"><input class="text-input" id="tg-password" name="current_password" type="password" autocomplete="current-password" maxlength="128" required><button type="button" data-password-toggle aria-controls="tg-password" hidden>Показать</button></div>
-                <button class="secondary-button" type="submit" name="enabled" value="yes">Разрешить вход через Telegram</button>
-                {% endif %}
-            </form>
-            {% else %}
-            <p><a class="text-link" href="?section=notifications">Подключите свой Telegram</a>, затем вернитесь сюда, чтобы разрешить вход.</p>
-            {% endif %}
-</div>
         {% else %}
             <p class="page-subtitle">Тема и шрифт сохраняются в этом браузере.</p>
+            <h3>Цветовая тема</h3>
             <div class="settings-themes" role="group" aria-label="Темы оформления">
                 <button type="button" data-theme-choice="amber"><span class="theme-swatch amber" aria-hidden="true"></span>Янтарь</button>
                 <button type="button" data-theme-choice="cobalt"><span class="theme-swatch cobalt" aria-hidden="true"></span>Кобальт</button>
@@ -111,7 +124,7 @@
             </div>
             <label class="appearance-picker settings-font" hidden>
                 Шрифт сайта
-                <select data-font-picker>
+                <select class="text-input" data-font-picker>
                     <option value="default">По умолчанию</option>
                     <option value="arial">Arial</option>
                     <option value="georgia">Georgia</option>
