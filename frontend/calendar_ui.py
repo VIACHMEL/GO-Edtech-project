@@ -234,6 +234,18 @@ def calendar_page(request, role):
                 if not 0 < (finish - begin).days <= 62: raise ValueError
             except (OverflowError, ValueError):
                 return JsonResponse({"error": "Укажите период до 62 дней."}, status=400)
+            if request.GET.get("slots") == "1":
+                params = {name: request.GET.get(name, "") for name in ("open", "close", "gap", "minutes")}
+                params.update({"from": begin.isoformat(), "to": finish.isoformat(), "timezone": str(get_current_timezone())})
+                try:
+                    result = backend.get_json("/api/v1/teacher/google-calendar/slots?" + urlencode(params), token)
+                    response = JsonResponse(result)
+                except backend.BackendError as error:
+                    message = error.message if error.code in {"google_setup", "google_reconnect"} else (
+                        "Не удалось проверить расписание. Повторите поиск или проверьте подключение Google Календаря.")
+                    response = JsonResponse({"error": message}, status=error.status)
+                response["Cache-Control"] = "no-store"
+                return response
             busy = lesson_events(role, token, begin, finish)
             response = JsonResponse({"busy": [{"id": e["id"], "title": e["title"], "start": e["start"].strftime("%Y-%m-%dT%H:%M"),
                                                "end": e["end"].strftime("%Y-%m-%dT%H:%M")} for e in busy]})

@@ -34,7 +34,7 @@
         </div>
     {% if not edit_id %}<section class="calendar-free-windows" hidden>
         <h3>Свободное время</h3><div class="planner-availability">
-        <p class="field-hint">Выберите промежуток. Покажем время без других занятий в этом календаре.</p>
+        <p class="field-hint">Учитываем занятия в Lentium и занятые интервалы основного Google Календаря, если он подключён. Время указано для зоны {{ timezone_name }}.</p>
         <div class="calendar-free-fields"><label>С даты<input class="text-input" type="date" data-window-from></label><label>По дату<input class="text-input" type="date" data-window-to></label><label>Не раньше<input class="text-input" type="time" value="16:00" data-window-start></label><label>Не позже<input class="text-input" type="time" value="20:00" data-window-end></label><label>Перерыв между уроками, мин<input class="text-input" type="number" min="0" max="120" value="15" data-window-break></label></div>
         <button type="button" class="secondary-button" data-find-windows>Найти свободное время</button>
         <p class="field-hint" data-windows-status role="status"></p><div class="calendar-window-list" data-windows-list></div>

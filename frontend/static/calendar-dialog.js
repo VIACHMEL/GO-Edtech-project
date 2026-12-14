@@ -124,7 +124,17 @@ if (lessonForm && lessonData) {
         to.value = data.last;
         const list = windows.querySelector("[data-windows-list]");
         const note = windows.querySelector("[data-windows-status]");
-        windows.querySelector("[data-find-windows]").addEventListener("click", () => {
+        let search = 0;
+        function invalidateSlots() {
+            search++;
+            list.replaceChildren();
+            note.textContent = "";
+        }
+        for (const field of [windows, recipient, lengthInput, start, modes]) {
+            field.addEventListener(field === modes ? "click" : "input", invalidateSlots);
+        }
+        windows.querySelector("[data-find-windows]").addEventListener("click", async () => {
+            const revision = ++search;
             list.replaceChildren();
             const opening = windows.querySelector("[data-window-start]").value;
             const closing = windows.querySelector("[data-window-end]").value;
@@ -136,33 +146,38 @@ if (lessonForm && lessonData) {
                     opening >= closing || !opening || !closing ? "Конец рабочего дня должен быть позже начала." : "Перерыв должен быть от 0 до 120 минут.";
                 return;
             }
-            const padding = Number(breakField.value) * minute;
-            const length = duration() * minute;
-            if (!length) { note.textContent = "Укажите длительность занятия в минутах."; return; }
-            const slots = [];
-            // Slot values are local wall-clock times encoded without an offset.
-            const parts = new Intl.DateTimeFormat("en-GB", {timeZone: lessonForm.dataset.timezone || undefined,
-                year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-            }).formatToParts(new Date());
-            const local = Object.fromEntries(parts.map(({type, value}) => [type, value]));
-            const now = read(`${local.year}-${local.month}-${local.day}T${local.hour}:${local.minute}`);
-            for (let day = read(from.value + "T00:00"); day <= read(to.value + "T00:00") && slots.length < 6; day += 1440 * minute) {
-                const date = format(day).slice(0, 10);
-                const finish = read(date + "T" + closing);
-                for (let candidate = read(date + "T" + opening); candidate + length <= finish && slots.length < 6; candidate += 15 * minute) {
-                    if (candidate <= now || data.busy.some(item => candidate < read(item.end) + padding && candidate + length > read(item.start) - padding)) continue;
-                    slots.push(candidate);
-                    candidate += length - 15 * minute;
-                }
+            const minutes = duration();
+            if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+                note.textContent = "Укажите длительность от 1 до 1440 минут.";
+                return;
             }
-            note.textContent = slots.length ? "Выберите подходящее окно, затем сохраните занятие." : "В этом периоде нет подходящих окон.";
+            const query = new URLSearchParams({
+                slots: "1", availability: from.value, until: to.value, open: opening, close: closing,
+                minutes: String(minutes), gap: breakField.value || "0"
+            });
+            note.textContent = "Проверяем расписание…";
+            let result;
+            try {
+                const response = await fetch(location.pathname + "?" + query);
+                result = await response.json();
+                if (revision !== search) return;
+                if (!response.ok || !Array.isArray(result.slots)) {
+                    note.textContent = result.error || "Не удалось проверить расписание. Повторите поиск.";
+                    return;
+                }
+            } catch {
+                if (revision === search) note.textContent = "Не удалось проверить расписание. Повторите поиск.";
+                return;
+            }
+            const source = result.google ? "Проверены Lentium и основной Google Календарь." : "Проверено расписание Lentium. Google Календарь не подключён.";
+            note.textContent = source + (result.slots.length ? " Выберите время занятия." : " Подходящих окон нет.");
             const label = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-            for (const candidate of slots) {
+            for (const candidate of result.slots) {
                 const button = document.createElement("button");
                 button.type = "button";
                 button.className = "secondary-button";
-                button.textContent = label.format(candidate);
-                button.addEventListener("click", () => { start.value = format(candidate); mode("manual"); refresh(); start.focus(); });
+                button.textContent = label.format(read(candidate)) + " – " + format(read(candidate) + minutes * minute).slice(11);
+                button.addEventListener("click", () => { changedLength = true; lengthInput.value = String(minutes); start.value = candidate; mode("manual"); refresh(); start.focus(); });
                 list.append(button);
             }
         });

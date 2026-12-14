@@ -21,6 +21,7 @@ var errGoogleBusy = errors.New("Выбранное время занято в Go
 func (g *googleCalendar) register(mux *http.ServeMux) {
 	for _, route := range []string{
 		"GET " + googleCalendarAPI,
+		"GET " + googleCalendarAPI + "/slots",
 		"POST " + googleCalendarAPI + "/connect",
 		"POST " + googleCalendarAPI + "/callback",
 		"POST " + googleCalendarAPI + "/disconnect",
@@ -75,6 +76,15 @@ func (g *googleCalendar) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), googleFlowTimeout)
 	defer cancel()
+	if r.Pattern == "GET "+googleCalendarAPI+"/slots" {
+		result, err := g.findSlots(ctx, user.ID, r.URL.Query())
+		if err != nil {
+			googleCalendarError(w, err)
+			return
+		}
+		sendJSON(w, http.StatusOK, result)
+		return
+	}
 	if r.Pattern == "POST "+googleCalendarAPI+"/disconnect" {
 		if err := g.store.DisconnectGoogleCalendar(ctx, user.ID); err != nil {
 			sendError(w, err)

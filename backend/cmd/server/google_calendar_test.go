@@ -21,6 +21,27 @@ import (
 	"github.com/VIACHMEL/GO-Edtech-project/backend/internal/db"
 )
 
+func TestSlotsRespectEveningTravelAndBreak(t *testing.T) {
+	q, _ := url.ParseQuery("from=2026-12-14&to=2026-12-15&open=16:00&close=20:00&minutes=60&gap=10&timezone=Europe/Moscow")
+	p, err := parseSlotQuery(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 14, h, m, 0, 0, p.from.Location()) }
+	busy := []db.CalendarInterval{{Start: at(15, 15), End: at(16, 30)}, {Start: at(16, 30), End: at(18, 0)}, {Start: at(18, 0), End: at(19, 30)}}
+	if slots := p.suggestions(at(9, 0), busy); len(slots) != 0 {
+		t.Fatalf("suggested busy slots %v", slots)
+	}
+	q.Set("close", "20:45")
+	p, err = parseSlotQuery(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slots := p.suggestions(at(9, 0), []db.CalendarInterval{{Start: at(15, 15), End: at(19, 30)}}); len(slots) != 1 || slots[0] != "2026-12-14T19:45" {
+		t.Fatalf("wrong break: %v", slots)
+	}
+}
+
 func TestGoogleCalendarFindsBusyIntervalsAndUpdatesTheSameEvent(t *testing.T) {
 	from := time.Date(2026, 12, 4, 9, 0, 0, 0, lessonLocation)
 	end := from.Add(3 * time.Hour)
@@ -190,6 +211,17 @@ func TestGoogleCalendarTeacherConnectionAndLessonSyncHTTP(t *testing.T) {
 	input := db.LessonInput{Title: "Локальный урок Google", StudentID: &f.student.ID, StartAt: from, EndAt: from.Add(time.Hour)}
 	var lesson db.Lesson
 	decoded(t, f.json("POST", "/teacher/lessons", teacher, input, 201), &lesson)
+	search := path + "/slots?from=2030-12-04&to=2030-12-05&open=09:00&close=12:00&minutes=60&gap=0"
+	f.json("GET", search, student, nil, 403)
+	var options lessonSlots
+	decoded(t, f.json("GET", search, teacher, nil, 200), &options)
+	if !options.Google || len(options.Slots) != 1 || options.Slots[0] != "2030-12-04T11:00" {
+		t.Fatalf("local and Google events must both block suggestions: %+v", options)
+	}
+	decoded(t, f.json("GET", search, other, nil, 200), &options)
+	if options.Google || len(options.Slots) != 3 {
+		t.Fatalf("unconnected teacher: %+v", options)
+	}
 	export := fmt.Sprintf("%s/lessons/%d/sync", path, lesson.ID)
 	// One click performs a token exchange, an event lookup/update, and (on first export) an insert.
 	simulateRemoteLatency = true

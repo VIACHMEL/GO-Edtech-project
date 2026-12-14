@@ -168,6 +168,20 @@ class CalendarLessonTests(SimpleTestCase):
         self.assertEqual(res.json()["busy"],[{"id":12,"title":"Разбор пробника","start":"2026-11-30T01:15","end":"2026-11-30T02:00"}])
 
     @patch("backend_client.get_json")
+    def test_planner_queries_go_in_local_timezone_and_never_falls_back_on_failure(self, api):
+        path = "/teacher/calendar/?availability=2026-12-14&until=2026-12-14&slots=1&open=16:00&close=20:00&gap=10&minutes=60"
+        api.side_effect = [TEACHER, {"google": True, "slots": []}]
+        response = self.client.get(path)
+        self.assertEqual(response.json(), {"google": True, "slots": []})
+        self.assertIn("/google-calendar/slots?", api.call_args.args[0])
+        self.assertIn("to=2026-12-15&timezone=Europe%2FMoscow", api.call_args.args[0])
+        api.side_effect = [TEACHER, backend_client.BackendError(503, "internal")]
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("slots", response.json())
+        self.assertNotContains(response, "internal", status_code=503)
+
+    @patch("backend_client.get_json")
     def test_google_window_builds_form_with_exact_wall_time_and_length(self, api):
         api.side_effect = [TEACHER,{"students":[{"id":5,"name":"Лев"}]},{"groups":[]},[],[]]
         r=self.client.get("/teacher/calendar/?view=month&day=2030-12-04&new=1&slot=09%3A15&minutes=35")
