@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+if [[ ${1:-} == --team8 ]]; then
+    shift
+    exec bash "$(dirname "$0")/ops/team8/deploy.sh" "$@"
+fi
+
 # Запуск с компьютера разработчика, не из каталога приложения на VPS.
 usage() {
-    echo 'Использование: bash deploy.sh [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34|35|36|37|38|39|40 --schema-sha256 HASH]'
+    echo 'Контейнер team8: bash deploy.sh --team8 [--plan] --sha FULL_SHA'
+    echo 'Использование: bash deploy.sh [--host HOST] [--sha SHA] [--yes | --plan] [--migrate-from 19|24|25|32|33|34|35|36|37|38|39|40 --schema-sha256 HASH]'
     echo 'По умолчанию: текущий локальный HEAD. --plan проверяет коммит без сети; --yes подтверждает выкладку.'
 }
 fail() { echo "STOP: $*" >&2; exit 1; }
 requested=; yes=false; plan=false; migrate_from=0; schema_digest=
+host=${EDTECH_VPS_HOST:-edtech.promodetector.top}
 while (($#)); do
     case "$1" in
+        --host) (($# >= 2)) || fail 'Нужен адрес VPS'; host="$2"; shift ;;
         --sha) (($# >= 2)) || fail 'Нужен полный SHA'; requested="$2"; shift ;;
         --yes) yes=true ;;
         --plan) plan=true ;;
@@ -20,6 +28,7 @@ while (($#)); do
     esac
     shift
 done
+[[ "$host" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || fail 'Укажите IPv4, имя сервера или SSH-алиас без root@'
 cd "$(git rev-parse --show-toplevel)"
 case "$PWD/" in /opt/go-edtech-stage/*|/opt/go-edtech/*) fail 'Запускайте deploy.sh с компьютера разработчика' ;; esac
 case "$(git remote get-url origin)" in
@@ -47,7 +56,7 @@ else
     [[ -z "$schema_digest" ]] || fail 'Хеш схемы применяется вместе с --migrate-from'
 fi
 git log -1 --oneline "$sha"
-echo "Цель: root@201.8.94.39, SHA=$sha (локальные изменения не входят в архив)"
+echo "Цель: root@$host, SHA=$sha (локальные изменения не входят в архив)"
 $plan && exit 0
 if ! $yes; then
     read -rp 'Ревью, тесты, совместимость данных и окно обслуживания согласованы? Введите YES: ' answer
@@ -63,8 +72,8 @@ gzip -t "$archive"
 digest="$(sha256sum "$archive" | cut -d' ' -f1)"
 # Уникальное имя исключает перезапись архива параллельным оператором.
 remote="/root/edtech-$sha-$$-$RANDOM-$RANDOM.tar.gz"
-scp "$archive" "root@201.8.94.39:$remote"
-ssh -T root@201.8.94.39 "bash -s -- '$sha' '$remote' '$digest' '$migrate_from' '$schema_digest'" <<'REMOTE'
+scp -o StrictHostKeyChecking=yes "$archive" "root@$host:$remote"
+ssh -T -o StrictHostKeyChecking=yes "root@$host" "bash -s -- '$sha' '$remote' '$digest' '$migrate_from' '$schema_digest'" <<'REMOTE'
 set -Eeuo pipefail
 umask 022
 export SYSTEMD_PAGER=cat
@@ -102,6 +111,8 @@ on_exit() {
 trap on_exit EXIT
 exec 9>/run/lock/edtech-stage-deploy.lock
 flock -n 9 || fail 'Другая выкладка уже идёт'
+[[ ! -e /var/backups/edtech-stage/move-frozen ]] || fail 'VPS остановлен для переноса'
+if systemctl is-active --quiet edtech-kompege.service; then fail 'Идёт импорт КЕГЭ'; fi
 [[ $EUID == 0 ]] || fail 'Нужен уполномоченный root-оператор'
 for service in "$go_service" "$django_service"; do
     systemctl is-active --quiet "$service"
