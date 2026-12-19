@@ -1,7 +1,7 @@
 {% extends "teacher_base.html" %}
 {% load static tz %}
 {% block extra_head %}{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'statistics.css' %}">{% endif %}{% endblock %}
-{% block reference_head %}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=1">{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'student-statistics-reference.css' %}?v=4">{% endif %}{% endblock %}
+{% block reference_head %}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=6">{% if embedded_statistics %}<link rel="stylesheet" href="{% static 'student-statistics-reference.css' %}?v=4">{% endif %}{% endblock %}
 {% block content %}
 {% include "student_card_header.html" %}
 {% if embedded_statistics %}
@@ -23,6 +23,7 @@
                 <header><h2 id="student-access-heading">Доступ к кабинету</h2></header>
                 {% include "people_status.html" with student=student %}
                 {% if student.username %}<p>Логин: <strong>{{ student.username }}</strong></p>{% endif %}
+                {% include "student_unlink.html" %}
             </section>
             <section class="person-sheet person-directory" aria-labelledby="student-directory-heading">
                 <header><h2 id="student-directory-heading">Контакты и обучение</h2>

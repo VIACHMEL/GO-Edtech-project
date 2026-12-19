@@ -165,6 +165,7 @@ def teacher_students(request):
         item["url"] = query_url(**filters, student=item["id"])
     return render_private(request, "teacher_students.html", {
         "profile": profile, "page_title": "Ученики", "active_page": "students",
+        "unlinked": request.GET.get("unlinked") == "1",
         "students": visible, "total": data["total"], "matched": len(students), "first": start + 1, "last": start + len(visible), "size": size, "sizes": ROSTER_PAGE_SIZES,
         "show_contacts": not selected and any(row.get("username") or row.get("telegram") for row in visible),
         "query": query, "status": status, "group_id": group_id, "subject": subject, "subjects": subjects,
@@ -198,6 +199,11 @@ def teacher_student_detail(request, student_id):
         student = present_student(model)
         extra = {}
         if request.method == "POST":
+            if request.POST.get("action") == "unlink":
+                if request.POST.get("confirm") != str(student_id):
+                    raise backend.BackendError(400, "Подтвердите открепление ученика.")
+                backend.get_json(detail_path, token, "DELETE")
+                return private(redirect(query_url(reverse("teacher-students"), unlinked=1)))
             actions = {"note": ("note",), "contacts": ("phone", "telegram", "program", "avatar_color")}
             fields = actions.get(request.POST.get("action"))
             if not fields:

@@ -29,6 +29,18 @@ class TeacherPeopleTests(SimpleTestCase):
         response = self.client.get("/teacher/students/?student=4")
         self.assertContains(response, "Полный профиль")
         self.assertContains(response, 'href="/teacher/students/4/"')
+        self.assertContains(response, 'Открепить ученика')
+
+    @patch("backend_client.get_json")
+    def test_unlink_requires_explicit_confirmation_for_this_student(self, api):
+        for value in ("", "5"):
+            api.side_effect = [self.profile, {"students": [self.student]}]
+            result = self.client.post("/teacher/students/4/", {"action": "unlink", "confirm": value})
+            self.assertEqual(result.status_code, 400)
+        api.side_effect = [self.profile, {"students": [self.student]}, {"unlinked": True}]
+        result = self.client.post("/teacher/students/4/", {"action": "unlink", "confirm": "4"})
+        api.assert_called_with("/api/v1/teacher/students/4", "session", "DELETE")
+        self.assertRedirects(result, "/teacher/students/?unlinked=1", fetch_redirect_response=False)
 
     @patch("backend_client.get_json")
     def test_student_notes_forward_only_fields_in_active_form(self, api):

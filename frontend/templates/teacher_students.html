@@ -1,12 +1,13 @@
 {% extends "teacher_base.html" %}
 {% load static tz %}
-{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=2">{% endblock %}
+{% block reference_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'people-workspace.css' %}?v=6">{% endblock %}
 {% block content %}
 <div class="people-page roster-page">
     <div class="page-heading people-heading">
         <h1>Ученики <span class="people-count">{{ total }}</span></h1>
         <a class="button" href="{% url 'teacher-invite' %}"><span aria-hidden="true">＋</span> Пригласить ученика</a>
     </div>
+    {% if unlinked %}<p class="form-notice" role="status">Ученик откреплён. Аккаунт и история сохранены.</p>{% endif %}
     <form class="people-filters" method="get" action="{% url 'teacher-students' %}" role="search" data-people-filters>
         {% if group_id %}<input type="hidden" name="group" value="{{ group_id }}">{% endif %}
         <div class="people-search">
@@ -91,6 +92,7 @@
                 {% include "people_icon.html" with icon="person-card" %} Полный профиль
             </a>
             </div>
+            {% include "student_unlink.html" with student=selected_student cancel_url=close_url %}
         </aside>
         {% endif %}
     </div>

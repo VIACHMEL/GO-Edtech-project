@@ -21,6 +21,14 @@ func studentSettings(w http.ResponseWriter, r *http.Request, store *db.DB, sessi
 	if !ok {
 		return
 	}
+	if r.Method == http.MethodDelete {
+		if err := store.UnlinkTeacherStudent(r.Context(), user.ID, id); err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, http.StatusOK, map[string]bool{"unlinked": true})
+		return
+	}
 	var card db.StudentCardSettings
 	if r.Method == http.MethodPut {
 		var patch db.StudentCardPatch

@@ -89,7 +89,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/results/summary", func(w http.ResponseWriter, r *http.Request) {
 		resultSummary(w, r, store, sessionStore)
 	})
-	for _, pattern := range []string{"GET /api/v1/teacher/students/{id}/settings", "PUT /api/v1/teacher/students/{id}/settings"} {
+	for _, pattern := range []string{"GET /api/v1/teacher/students/{id}/settings", "PUT /api/v1/teacher/students/{id}/settings", "DELETE /api/v1/teacher/students/{id}"} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			studentSettings(w, r, store, sessionStore)
 		})

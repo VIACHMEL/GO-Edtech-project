@@ -1,0 +1,13 @@
+<details class="student-unlink">
+    <summary>Открепить ученика</summary>
+    <form method="post" action="{% url 'teacher-student-detail' student.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="unlink">
+        <p><strong>{{ student.name }}</strong> исчезнет из вашего списка и всех ваших групп. Аккаунт, история и связи с другими преподавателями сохранятся.</p>
+        <p>Чтобы вернуть ученика, пригласите его заново.</p>
+        <div class="roster-inspector-actions">
+            <a class="secondary-button" href="{% if cancel_url %}{{ cancel_url }}{% else %}{% url 'teacher-student-detail' student.id %}{% endif %}">Отмена</a>
+            <button type="submit" class="button" name="confirm" value="{{ student.id }}">Открепить</button>
+        </div>
+    </form>
+</details>

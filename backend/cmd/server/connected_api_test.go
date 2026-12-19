@@ -108,6 +108,7 @@ func connectedFixture(t *testing.T) *apiFixture {
 		"GET /api/v1/results/summary":                       resultSummary,
 		"GET /api/v1/teacher/students/{id}/settings":        studentSettings,
 		"PUT /api/v1/teacher/students/{id}/settings":        studentSettings,
+		"DELETE /api/v1/teacher/students/{id}":              studentSettings,
 		"POST /api/v1/teacher/students/credentials":         studentCredentials,
 		"GET /api/v1/teacher/students/{id}/boards":          teacherResources,
 		"GET /api/v1/teacher/groups/{id}/boards":            teacherResources,
@@ -147,6 +148,22 @@ func (f *apiFixture) raw(method, path, token, contentType string, body []byte, s
 		f.t.Fatalf("invalid private response headers: %v", response.Header())
 	}
 	return response
+}
+
+func TestUnlinkOnlyCurrentTeacher(t *testing.T) {
+	f := connectedFixture(t)
+	path := fmt.Sprintf("/teacher/students/%d", f.student.ID)
+	teacher, other := f.tokens[f.teacher.ID], f.tokens[f.other.ID]
+	f.json("DELETE", path, "", nil, 401)
+	f.json("DELETE", path, f.tokens[f.student.ID], nil, 403)
+	f.json("DELETE", fmt.Sprintf("/teacher/students/%d", f.peer.ID), other, nil, 404)
+	f.json("DELETE", path, teacher, nil, 200)
+	f.json("DELETE", path, teacher, nil, 404)
+	f.json("GET", path+"/settings", teacher, nil, 404)
+	f.json("GET", path+"/settings", other, nil, 200)
+	if user, err := f.store.GetUser(context.Background(), f.student.ID); err != nil || user.Status != "active" {
+		t.Fatal("student account must remain active", err)
+	}
 }
 
 func (f *apiFixture) json(method, path, token string, body any, status int) *httptest.ResponseRecorder {

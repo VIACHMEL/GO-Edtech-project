@@ -22,6 +22,11 @@
 .person-access .people-status {font-size:.8rem}
 .person-access p {line-height:1.5;margin:8px 0 0;overflow-wrap:anywhere}
 .person-access p strong {color:var(--text-primary);font-weight:550}
+.student-unlink {margin-top:16px;border-top:1px solid var(--border);padding-top:12px;overflow-wrap:anywhere}
+.student-unlink summary {cursor:pointer;color:#ab2935;font-size:.9rem;font-weight:550;width:fit-content;padding:6px 0}
+.student-unlink form p {font-size:.875rem;line-height:1.55;margin:8px 0;color:var(--text-secondary)}
+.student-unlink .roster-inspector-actions button.button {background:#af2936;border-color:#af2936;color:white}
+.student-unlink .roster-inspector-actions button.button:hover {background:#92202c}
 .person-directory {grid-column:1/-1}
 .person-directory-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
 .person-directory-list>div {border-top:1px solid var(--border);padding-top:10px}
