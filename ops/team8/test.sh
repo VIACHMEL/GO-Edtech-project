@@ -6,6 +6,7 @@ for script in deploy.sh ops/*.sh ops/team8/*.sh ops/team8/lentium/*.sh; do
     bash -n "$script"
 done
 sha=$(cat ops/team8/lentium/config/release)
+if bash ops/team8/check-edge.sh invalid; then exit 1; fi
 bash deploy.sh --team8 --plan --sha "$sha"
 for bad in HEAD 0123456 --yes; do
     if bash deploy.sh --team8 --plan --sha "$bad"; then exit 1; fi
