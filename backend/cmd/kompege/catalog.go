@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,7 +15,7 @@ import (
 )
 
 // Use the public bank lists. Do not probe gaps in source identifiers.
-func catalog(ctx context.Context, client *http.Client, store *db.DB, root string, archive bool, refs catalogRefs, report *db.ImportReport) error {
+func catalog(ctx context.Context, client *http.Client, store blockStore, root string, archive bool, refs catalogRefs, report *db.ImportReport) error {
 	var numbers []int
 	for n := 1; n <= 27; n++ {
 		if n != 20 && n != 21 {
@@ -85,9 +86,10 @@ func (refs catalogRefs) checkBlock(id int, tasks []*db.Task) error {
 	return nil
 }
 
-func readCatalog(ctx context.Context, client *http.Client, store *db.DB, root string, numbers []int, refs catalogRefs, report *db.ImportReport) error {
+func readCatalog(ctx context.Context, client *http.Client, store blockStore, root string, numbers []int, refs catalogRefs, report *db.ImportReport) error {
 	seen := map[int]bool{}
 	parts, valid, hidden := 0, 0, 0
+	skippedMaterials := 0
 	for i, n := range numbers {
 		if i > 0 {
 			time.Sleep(2 * time.Second)
@@ -125,6 +127,13 @@ func readCatalog(ctx context.Context, client *http.Client, store *db.DB, root st
 			}
 			if store != nil {
 				if err := importBlock(ctx, store, client, root, source.ID, tasks, report); err != nil {
+					var invalid *invalidMaterial
+					if errors.As(err, &invalid) {
+						report.Issue(ref, invalid.reason)
+						fmt.Printf("Пропуск блока %s: %s\n", ref, invalid.reason)
+						skippedMaterials++
+						continue
+					}
 					report.Issue(ref, "Ошибка записи блока или скачивания материалов")
 					return fmt.Errorf("ID %d: %w", source.ID, err)
 				}
@@ -146,7 +155,9 @@ func readCatalog(ctx context.Context, client *http.Client, store *db.DB, root st
 		fmt.Printf("Отсутствует ID %d\n", id)
 	}
 	fmt.Printf("Отобрано открытых ID %d, принято %d (включая %d частей), скрытых %d, ошибок %d, запись в БД %t\n", len(seen), valid, parts, hidden, report.Errors, store != nil)
-	if report.Errors != 0 && (store == nil || refs != nil) {
+	// A completed pass with rejected materials is completed_with_errors.
+	// Keep strict checks for missing IDs and changed snapshot blocks.
+	if report.Errors > skippedMaterials && (store == nil || refs != nil) {
 		return fmt.Errorf("каталог обработан с пропусками: %d", report.Errors)
 	}
 	return nil

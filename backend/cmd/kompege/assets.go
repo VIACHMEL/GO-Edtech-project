@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -22,6 +23,12 @@ import (
 )
 
 const maxMaterialBytes = 32 << 20
+
+// Only deterministic defects of a source file can be skipped. Never classify
+// a storage failure, a transport error or a rate limit as a bad attachment.
+type invalidMaterial struct{ reason string }
+
+func (e *invalidMaterial) Error() string { return e.reason }
 
 type taskMaterial struct {
 	key, kind, source, name, filePath, mime, checksum string
@@ -44,13 +51,13 @@ func materialData(ctx context.Context, client *http.Client, source string) ([]by
 	bounded := *client
 	bounded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 3 || !allowedMaterialURL(req.URL) {
-			return fmt.Errorf("недопустимое перенаправление материала")
+			return &invalidMaterial{"недопустимое перенаправление материала"}
 		}
 		return nil
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
 	if err != nil || !allowedMaterialURL(req.URL) {
-		return nil, fmt.Errorf("материал за пределами разрешённого источника")
+		return nil, &invalidMaterial{"материал за пределами разрешённого источника"}
 	}
 	resp, err := bounded.Do(req)
 	if err != nil {
@@ -58,14 +65,28 @@ func materialData(ctx context.Context, client *http.Client, source string) ([]by
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+			return nil, &invalidMaterial{fmt.Sprintf("HTTP %d", resp.StatusCode)}
+		}
 		return nil, &taskHTTPError{Code: resp.StatusCode}
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxMaterialBytes+1))
+	return readMaterial(resp.Body, resp.ContentLength, maxMaterialBytes)
+}
+
+func readMaterial(body io.Reader, declared, limit int64) ([]byte, error) {
+	if declared > limit {
+		return nil, &invalidMaterial{fmt.Sprintf("заявленный размер %d байт превышает лимит %d байт", declared, limit)}
+	}
+	// Content-Length may be missing or unreliable. Keep the stream bounded.
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) == 0 || len(data) > maxMaterialBytes {
-		return nil, fmt.Errorf("недопустимый размер материала: %d", len(data))
+	if len(data) == 0 {
+		return nil, &invalidMaterial{"пустой файл"}
+	}
+	if int64(len(data)) > limit {
+		return nil, &invalidMaterial{fmt.Sprintf("размер файла превышает лимит %d байт", limit)}
 	}
 	return data, nil
 }
@@ -149,11 +170,16 @@ func saveTaskMaterials(ctx context.Context, client *http.Client, root string, so
 		}
 		data, err := materialData(ctx, client, m.source)
 		if err != nil {
+			var invalid *invalidMaterial
+			if errors.As(err, &invalid) {
+				// Do not include URLs from redirect errors in the import report.
+				return nil, &invalidMaterial{m.key + ": " + invalid.reason}
+			}
 			return nil, fmt.Errorf("%s: %w", m.key, err)
 		}
 		ext, err := materialFormat(m, data)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", m.key, err)
+			return nil, &invalidMaterial{m.key + ": " + err.Error()}
 		}
 		hash := fmt.Sprintf("%x", sha256.Sum256(data))
 		m.checksum, m.size = "sha256:"+hash, int64(len(data))

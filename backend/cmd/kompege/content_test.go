@@ -235,3 +235,122 @@ func TestCatalogSnapshot(t *testing.T) {
 		t.Fatal("missing ID ignored")
 	}
 }
+
+type catalogTestStore struct {
+	saved []string
+	err   error
+}
+
+func (s *catalogTestStore) ImportTasks(_ context.Context, batch []db.TaskImport) ([]db.AddTaskResult, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	results := make([]db.AddTaskResult, len(batch))
+	for i, entry := range batch {
+		s.saved = append(s.saved, entry.Task.SourceURL)
+		results[i] = db.AddTaskResult{WasCreated: true, VersionNum: 1}
+	}
+	return results, nil
+}
+
+func TestCatalogMaterialFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name, filename, body string
+		code                 int
+		fatal                bool
+	}{
+		{"wrong xls", "18.xls", "PK\x03\x04workbook", 200, false},
+		{"wrong doc", "10.doc", `{\rtf1 text}`, 200, false},
+		{"missing", "a.txt", "", 404, false},
+		{"forbidden", "a.txt", "", 403, true},
+		{"rate limit", "a.txt", "", 429, true},
+		{"source down", "a.txt", "", 503, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &catalogTestStore{}
+			report := &db.ImportReport{}
+			client := &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
+				code, body := tc.code, tc.body
+				if r.URL.Path == "/api/v1/task/number/18" {
+					code = 200
+					body = `[{"taskId":782,"number":18,"text":"First","key":"1","files":[{"name":"` + tc.filename + `","url":"/files/item"}]},{"taskId":726,"number":18,"text":"Next","key":"2"}]`
+				}
+				return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			err := readCatalog(context.Background(), client, store, t.TempDir(), []int{18}, catalogRefs{782: {0: true}, 726: {0: true}}, report)
+			if (err != nil) != tc.fatal || report.Errors != 1 || len(report.Details) != 1 || report.Details[0].Ref != "782" {
+				t.Fatalf("unexpected result: %v %+v", err, report)
+			}
+			if tc.fatal {
+				if len(store.saved) != 0 || report.Added != 0 {
+					t.Fatal("continued after fatal error")
+				}
+			} else if report.Added != 1 || len(store.saved) != 1 || !strings.HasSuffix(store.saved[0], "/726") || !strings.Contains(report.Details[0].Reason, "file_1") {
+				t.Fatalf("wrong block or missing reason: %v %+v", store.saved, report)
+			}
+		})
+	}
+}
+
+func TestReadMaterialLimit(t *testing.T) {
+	for _, declared := range []int64{-1, 2, 4} {
+		body := strings.NewReader("123456789")
+		if data, err := readMaterial(body, declared, 4); err == nil || data != nil || body.Len() != 4 {
+			t.Fatalf("declared %d: unexpected bytes read or oversize accepted: %q, %v", declared, data, err)
+		}
+	}
+	if data, err := readMaterial(strings.NewReader("1234"), 4, 4); err != nil || string(data) != "1234" {
+		t.Fatalf("rejected file at limit: %q, %v", data, err)
+	}
+	if _, err := readMaterial(strings.NewReader(""), -1, 4); err == nil {
+		t.Fatal("empty file accepted")
+	}
+}
+
+func TestCatalogSkipsOversizeWithoutDownloading(t *testing.T) {
+	store := &catalogTestStore{}
+	report := &db.ImportReport{}
+	body := strings.NewReader("unread")
+	client := &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/api/v1/task/number/24" {
+			rows := `[{"taskId":587,"number":24,"text":"First","key":"1","files":[{"name":"24.txt","url":"/files/item"}]},{"taskId":505,"number":24,"text":"Next","key":"2"}]`
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(rows))}, nil
+		}
+		return &http.Response{StatusCode: 200, ContentLength: 50084031, Body: io.NopCloser(body)}, nil
+	})}
+	err := readCatalog(context.Background(), client, store, t.TempDir(), []int{24}, catalogRefs{587: {0: true}, 505: {0: true}}, report)
+	if err != nil || body.Len() != len("unread") || len(store.saved) != 1 || !strings.HasSuffix(store.saved[0], "/505") {
+		t.Fatalf("oversize attachment was read or blocked the next task: %v %v", err, store.saved)
+	}
+	if len(report.Details) != 1 || report.Details[0].Ref != "587" || !strings.Contains(report.Details[0].Reason, "50084031") {
+		t.Fatalf("missing source size in import report: %+v", report)
+	}
+}
+
+func TestCatalogRejectsWholeGameAndKeepsSnapshotStrict(t *testing.T) {
+	client := &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/api/v1/task/number/19" {
+			t.Fatalf("unexpected request %s", r.URL)
+		}
+		body := `[{"taskId":91,"number":19,"key":"1","text":"Game","subTask":[{"number":20,"key":"2","text":"part 20"},{"number":21,"key":"3","text":"part 21 <img src='https://example.org/a.png'>"}]},{"taskId":92,"number":19,"text":"Next","key":"1"}]`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	store := &catalogTestStore{}
+	report := &db.ImportReport{}
+	refs := catalogRefs{91: {0: true, 20: true, 21: true}, 92: {0: true}, 93: {0: true}}
+	err := readCatalog(context.Background(), client, store, t.TempDir(), []int{19}, refs, report)
+	if err == nil || report.Errors != 2 || report.Details[0].Ref != "91" || report.Details[1].Ref != "93" || len(store.saved) != 1 || !strings.HasSuffix(store.saved[0], "/92") {
+		t.Fatalf("expected rejected game, saved successor and missing ID failure: %v %+v %v", err, report, store.saved)
+	}
+}
+
+func TestCatalogStopsOnDatabaseError(t *testing.T) {
+	client := &http.Client{Transport: testTransport(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`[{"taskId":1,"number":18,"text":"First","key":"1"},{"taskId":2,"number":18,"text":"Next","key":"2"}]`))}, nil
+	})}
+	report := &db.ImportReport{}
+	err := readCatalog(context.Background(), client, &catalogTestStore{err: io.ErrUnexpectedEOF}, t.TempDir(), []int{18}, nil, report)
+	if err == nil || report.Errors != 1 || report.Details[0].Ref != "1" {
+		t.Fatalf("expected immediate failure: %v %+v", err, report)
+	}
+}

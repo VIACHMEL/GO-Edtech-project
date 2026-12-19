@@ -287,7 +287,11 @@ func prepareBlock(source KompegeTask) ([]*db.Task, error) {
 	return tasks, nil
 }
 
-func importBlock(ctx context.Context, store *db.DB, client *http.Client, root string, id int, tasks []*db.Task, report *db.ImportReport) error {
+type blockStore interface {
+	ImportTasks(context.Context, []db.TaskImport) ([]db.AddTaskResult, error)
+}
+
+func importBlock(ctx context.Context, store blockStore, client *http.Client, root string, id int, tasks []*db.Task, report *db.ImportReport) error {
 	var entries []db.TaskImport
 	for _, task := range tasks {
 		materials, err := saveTaskMaterials(ctx, client, root, id, task)
