@@ -181,6 +181,7 @@
                 <div class="feature-copy" data-reveal="group">
                     <h2 id="lessons-title">К началу урока всё под рукой</h2>
                     <p>Прикрепите вариант к уроку в календаре и откройте задачи, ответы и доску из карточки занятия.</p>
+                    <p>Преподаватель может подключить Google Календарь, чтобы находить свободное время и переносить выбранные занятия в свой основной календарь.</p>
                 </div>
                 <div class="feature-scene" data-scene>
                     <div class="scene-orbit" aria-hidden="true"></div>
@@ -299,6 +300,10 @@
     </main>
     <footer class="site-footer wrap">
         <a class="brand" href="/"><img class="brand-mark" src="{% static 'lentium-mark.png' %}" width="40" height="40" alt=""> Lentium</a>
+        <nav aria-label="Документы">
+            <a href="{% url 'privacy' %}">Политика конфиденциальности</a>
+            <a href="{% url 'terms' %}">Пользовательское соглашение</a>
+        </nav>
         <a class="login" href="/login/">Войти</a>
     </footer>
 </body>

@@ -13,9 +13,10 @@
         <p>Администратор ещё не настроил подключение Google Календаря. Расписание Lentium доступно без подключения.</p>
     {% elif data.connected %}
         <p>Подключён основной календарь Google.</p>
+        <a class="text-link" href="{% url 'privacy' %}#google">Какие данные использует Lentium и как отозвать доступ</a>
         <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="secondary-button" name="action" value="disconnect">Отключить</button></form>
     {% else %}
-        <p>Подключите свой Google-аккаунт для проверки занятости и экспорта выбранных занятий. Для этого не нужно создавать собственный проект Google.</p>
+        <p>Lentium проверит занятость в основном календаре Google и сможет создавать и обновлять события для выбранных занятий. В Google передаются название и время занятия. <a class="text-link" href="{% url 'privacy' %}#google">Подробнее о данных и отключении</a></p>
         <form method="post">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}"><button class="button" name="action" value="connect">Подключить Google</button></form>
     {% endif %}
 </section>

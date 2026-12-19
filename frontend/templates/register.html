@@ -25,6 +25,7 @@
             <label><input type="radio" name="role" value="student"{% if fields.role == 'student' %} checked{% endif %} required> Ученик</label>
             <label><input type="radio" name="role" value="teacher"{% if fields.role == 'teacher' %} checked{% endif %}> Преподаватель</label>
         </fieldset>
+        <p class="auth-hint">Регистрируясь, вы принимаете <a href="{% url 'terms' %}">пользовательское соглашение</a>. Узнайте, <a href="{% url 'privacy' %}">как Lentium обрабатывает данные</a>.</p>
         <button class="button" type="submit">Зарегистрироваться</button>
     </form>
 {% endblock %}

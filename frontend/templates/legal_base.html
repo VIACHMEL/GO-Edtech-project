@@ -1,0 +1,31 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · Lentium</title>
+    <link rel="icon" href="{% static 'lentium-mark.png' %}">
+    <link rel="stylesheet" href="{% static 'legal.css' %}">
+</head>
+<body>
+<header>
+    <a class="brand" href="/"><img src="{% static 'lentium-mark.png' %}" width="40" height="40" alt="">Lentium</a>
+    <a href="/">На главную</a>
+</header>
+<main>
+    <p class="edition">Редакция от 19 декабря 2026 года</p>
+    {% block document %}{% endblock %}
+    <section id="contact">
+        <h2>Как связаться с нами</h2>
+        <p>Владелец Lentium и оператор персональных данных — Пологов Лев Павлович, Россия, г. Москва.</p>
+        <p>Поддержка, защита данных и удаление аккаунта — <a href="mailto:lengerdof2001@gmail.com">lengerdof2001@gmail.com</a>.</p>
+        <p>Для вопросов об аккаунте пишите с почты, указанной при регистрации. Опишите, что нужно проверить, исправить или удалить. Не отправляйте пароль, коды доступа или материалы учеников. Если обращается законный представитель, укажите, от чьего имени он действует.</p>
+    </section>
+</main>
+<footer>
+    <a href="{% url 'privacy' %}">Политика конфиденциальности</a>
+    <a href="{% url 'terms' %}">Пользовательское соглашение</a>
+</footer>
+</body>
+</html>

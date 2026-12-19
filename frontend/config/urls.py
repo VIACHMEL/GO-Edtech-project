@@ -3,6 +3,7 @@ from account_ui import account_settings, avatar_image, password_request, passwor
 from admin_ui import admin_account_action, admin_account_password, admin_cabinet, admin_login, admin_logout
 from people_ui import teacher_group_detail, teacher_groups, teacher_invite, teacher_student_detail, teacher_students
 from django.urls import path
+from django.views.generic import TemplateView
 
 from pages import login, logout, account
 from telegram_login_ui import telegram_login
@@ -43,6 +44,8 @@ urlpatterns = [
     path("settings/", account_settings, name="account-settings"),
     path("logout/", logout),
     path("", index),
+    path("privacy/", TemplateView.as_view(template_name="privacy.html"), name="privacy"),
+    path("terms/", TemplateView.as_view(template_name="terms.html"), name="terms"),
     path("register/", register),
     path("teacher/", account),
     path("teacher/students/", teacher_students, name="teacher-students"),
