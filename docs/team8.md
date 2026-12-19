@@ -1,6 +1,10 @@
 # Lentium на team8
 
-Публичное имя контейнера — `lentium.promodetector.top`. До согласованной остановки единственный сервер для рабочих записей — `edtech.promodetector.top`. Скрипты `ops/move-vps.sh` и обычный `bash deploy.sh` рассчитаны на VPS с systemd. Для team8 используйте явный флаг `--team8`.
+Рабочий сайт — https://lentium.promodetector.top/. С 19 декабря 2026 года единственная рабочая база Lentium — `edtech_stage_db` на team8. На прежнем VPS отключён автозапуск служб Go и Django. Не запускайте их параллельно с team8. Скрипты `ops/move-vps.sh` и обычный `bash deploy.sh` рассчитаны на VPS с systemd. Для team8 используйте явный флаг `--team8`.
+
+Для проверки работающего сайта с внешнего узла выполните `bash ops/team8/check-edge.sh live`. Проверка ожидает HTTPS 200 на /health и /login/ и прямой HTTP 403 на порту 8008. В Git файл public.conf содержит безопасную заглушку для подготовки. В работающем контейнере установлен public-live.conf.template как public.conf.
+
+Финальные копии при переносе хранятся на прежнем VPS в `/var/backups/edtech-stage/cutover-20261219-1059/` и на team8 в `/work/lentium/backup/cutover-20261219-1059/`. Прежняя тестовая база сохранена как `lentium_standby_1219`. Эти снимки не содержат последующие записи. Перед возвратом на другой сервер потребуется новая синхронизация.
 
 ## Доступ и диагностика
 
@@ -35,7 +39,7 @@ sudo supervisorctl -c /work/lentium/config/supervisor.conf status
 
 Контейнер стартует с sshd. После перезагрузки запустите `sudo /work/start.sh`, если администратор ещё не подключил автозапуск. Supervisor перезапускает процессы внутри работающего контейнера. После пересоздания контейнера с сохранённым /work проверьте процессы и PID-файлы. Для чистой Ubuntu 24.04 предусмотрен `sudo /work/lentium/recover.sh`, затем штатный запуск. Не запускайте восстановление поверх работающей БД.
 
-## Переключение
+## Порядок первоначального переключения (уже выполнено)
 
 1. A-запись lentium указывает на шлюз, edtech остаётся на старом VPS. Прокси завершает TLS и передаёт Host и Upgrade. Через HTTPS /health возвращает 200, остальные пути до публикации возвращают 503. Внутренний Nginx слушает 127.0.0.1:18082 с Host lentium.promodetector.top.
 2. Добавьте разрешённый URI `https://lentium.promodetector.top/teacher/calendar/google/callback/` в OAuth-клиент Google. Проверьте привязку домена у Telegram-бота. Не меняйте рабочие настройки старого домена до переключения.
